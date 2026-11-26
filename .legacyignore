@@ -1,0 +1,7 @@
+# Files and directories legacy-alchemy should ignore
+.venv/
+__pycache__/
+*.pyc
+.git/
+dist/
+build/

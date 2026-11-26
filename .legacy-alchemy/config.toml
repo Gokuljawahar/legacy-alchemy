@@ -1,0 +1,9 @@
+# legacy-alchemy project config
+
+[project]
+name        = "legacy-alchemy"
+description = ""
+created_at  = "2026-11-24T15:02:07.300406+00:00"
+
+[alchemy]
+version = "1"

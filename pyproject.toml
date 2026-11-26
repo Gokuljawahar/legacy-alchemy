@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "legacy-alchemy"
+version = "0.1.0"
+description = "Multi-agent pipeline that transforms legacy code into language-agnostic modernization specs"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Your Name", email = "you@example.com" }]
+dependencies = [
+    "click>=8.1",
+    "rich>=13.0",
+    "networkx>=3.0",       # kept for connected-components fallback; removed when relate covers it
+    "pathspec>=0.11",
+    "mcp[cli]>=1.0",
+    "sqlite-utils>=3.36",
+    "relate-db>=1.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov>=4.0",
+    "ruff>=0.4",
+    "mypy>=1.0",
+]
+
+[project.scripts]
+legacy-alchemy     = "legacy_alchemy.cli:main"
+legacy-alchemy-mcp = "legacy_alchemy.mcp_server:serve"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/legacy_alchemy"]
+
+[tool.ruff]
+src = ["src"]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=legacy_alchemy --cov-report=term-missing"

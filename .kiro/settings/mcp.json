@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "legacy-alchemy": {
+      "command": "/home/gokul/legacy-alchemy/.venv/bin/legacy-alchemy-mcp",
+      "args": [],
+      "env": {},
+      "disabled": false
+    }
+  }
+}

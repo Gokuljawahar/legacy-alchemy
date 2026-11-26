@@ -1,0 +1,145 @@
+{
+  "pipeline_status": "completed",
+  "started_at": "2026-11-24T14:20:22.246359+00:00",
+  "completed_at": "2026-11-24T14:20:22.262748+00:00",
+  "source_root": "src",
+  "modules": {
+    "legacy_alchemy/__init__.py": {
+      "relative_path": "legacy_alchemy/__init__.py",
+      "status": "spec_ready",
+      "language": "python",
+      "summary": "[HUB] legacy_alchemy/__init__.py (python, 4 lines)\n  Symbols  : none detected\n  Imports  : none\n  Used by  : none\n  Tier     : hub",
+      "business_rules": [
+        "Module classified as [HUB] \u2014 no specific business rules inferred"
+      ],
+      "spec_path": ".legacy-alchemy/specs/legacy_alchemy____init__.py.md",
+      "error": "",
+      "updated_at": "2026-11-24T14:20:22.260565+00:00"
+    },
+    "legacy_alchemy/agents/__init__.py": {
+      "relative_path": "legacy_alchemy/agents/__init__.py",
+      "status": "spec_ready",
+      "language": "python",
+      "summary": "[HUB] legacy_alchemy/agents/__init__.py (python, 2 lines)\n  Symbols  : none detected\n  Imports  : none\n  Used by  : none\n  Tier     : hub",
+      "business_rules": [
+        "Module classified as [HUB] \u2014 no specific business rules inferred"
+      ],
+      "spec_path": ".legacy-alchemy/specs/legacy_alchemy__agents____init__.py.md",
+      "error": "",
+      "updated_at": "2026-11-24T14:20:22.260680+00:00"
+    },
+    "legacy_alchemy/agents/archaeologist.py": {
+      "relative_path": "legacy_alchemy/agents/archaeologist.py",
+      "status": "spec_ready",
+      "language": "python",
+      "summary": "[HUB] legacy_alchemy/agents/archaeologist.py (python, 137 lines)\n  Symbols  : _classify_tier, _summarise, run\n  Imports  : graph, state\n  Used by  : none\n  Tier     : hub",
+      "business_rules": [
+        "Logging / audit trail"
+      ],
+      "spec_path": ".legacy-alchemy/specs/legacy_alchemy__agents__archaeologist.py.md",
+      "error": "",
+      "updated_at": "2026-11-24T14:20:22.260782+00:00"
+    },
+    "legacy_alchemy/agents/logic_miner.py": {
+      "relative_path": "legacy_alchemy/agents/logic_miner.py",
+      "status": "spec_ready",
+      "language": "python",
+      "summary": "[HUB] legacy_alchemy/agents/logic_miner.py (python, 114 lines)\n  Symbols  : _mine_rules, run\n  Imports  : graph, state\n  Used by  : none\n  Tier     : hub",
+      "business_rules": [
+        "Logging / audit trail"
+      ],
+      "spec_path": ".legacy-alchemy/specs/legacy_alchemy__agents__logic_miner.py.md",
+      "error": "",
+      "updated_at": "2026-11-24T14:20:22.260868+00:00"
+    },
+    "legacy_alchemy/agents/orchestrator.py": {
+      "relative_path": "legacy_alchemy/agents/orchestrator.py",
+      "status": "spec_ready",
+      "language": "python",
+      "summary": "[HUB] legacy_alchemy/agents/orchestrator.py (python, 145 lines)\n  Symbols  : _stage, run_pipeline\n  Imports  : graph, scanner, state\n  Used by  : none\n  Tier     : hub",
+      "business_rules": [
+        "Module classified as [HUB] \u2014 no specific business rules inferred"
+      ],
+      "spec_path": ".legacy-alchemy/specs/legacy_alchemy__agents__orchestrator.py.md",
+      "error": "",
+      "updated_at": "2026-11-24T14:20:22.260963+00:00"
+    },
+    "legacy_alchemy/agents/spec_writer.py": {
+      "relative_path": "legacy_alchemy/agents/spec_writer.py",
+      "status": "spec_ready",
+      "language": "python",
+      "summary": "[TEST] legacy_alchemy/agents/spec_writer.py (python, 199 lines)\n  Symbols  : _infer_endpoints, _rules_to_user_stories, _render_spec, run\n  Imports  : state\n  Used by  : none\n  Tier     : test",
+      "business_rules": [
+        "Test / quality-assurance code \u2014 not a production concern"
+      ],
+      "spec_path": ".legacy-alchemy/specs/legacy_alchemy__agents__spec_writer.py.md",
+      "error": "",
+      "updated_at": "2026-11-24T14:20:22.261057+00:00"
+    },
+    "legacy_alchemy/cli.py": {
+      "relative_path": "legacy_alchemy/cli.py",
+      "status": "spec_ready",
+      "language": "python",
+      "summary": "[ENTRY] legacy_alchemy/cli.py (python, 305 lines)\n  Symbols  : _require_init, main, init, info, analyze, status, spec, spec_list\u2026\n  Imports  : init\n  Used by  : none\n  Tier     : entry",
+      "business_rules": [
+        "Reporting / data export capability",
+        "Test / quality-assurance code \u2014 not a production concern"
+      ],
+      "spec_path": ".legacy-alchemy/specs/legacy_alchemy__cli.py.md",
+      "error": "",
+      "updated_at": "2026-11-24T14:20:22.261161+00:00"
+    },
+    "legacy_alchemy/graph.py": {
+      "relative_path": "legacy_alchemy/graph.py",
+      "status": "spec_ready",
+      "language": "python",
+      "summary": "[HUB] legacy_alchemy/graph.py (python, 135 lines)\n  Symbols  : CodeGraph\n  Imports  : scanner\n  Used by  : archaeologist, logic_miner, orchestrator\n  Tier     : hub",
+      "business_rules": [
+        "Logging / audit trail"
+      ],
+      "spec_path": ".legacy-alchemy/specs/legacy_alchemy__graph.py.md",
+      "error": "",
+      "updated_at": "2026-11-24T14:20:22.261248+00:00"
+    },
+    "legacy_alchemy/init.py": {
+      "relative_path": "legacy_alchemy/init.py",
+      "status": "spec_ready",
+      "language": "python",
+      "summary": "[CONFIG] legacy_alchemy/init.py (python, 110 lines)\n  Symbols  : _legacy_dir, is_initialized, _write_config, _write_ignore, run_init\n  Imports  : none\n  Used by  : cli\n  Tier     : config",
+      "business_rules": [
+        "Module classified as [CONFIG] \u2014 no specific business rules inferred"
+      ],
+      "spec_path": ".legacy-alchemy/specs/legacy_alchemy__init.py.md",
+      "error": "",
+      "updated_at": "2026-11-24T14:20:22.261365+00:00"
+    },
+    "legacy_alchemy/scanner.py": {
+      "relative_path": "legacy_alchemy/scanner.py",
+      "status": "spec_ready",
+      "language": "python",
+      "summary": "[TEST] legacy_alchemy/scanner.py (python, 152 lines)\n  Symbols  : FileNode, _load_ignore_spec, _sha256, _extract_python_symbols, scan\n  Imports  : none\n  Used by  : orchestrator, graph\n  Tier     : test",
+      "business_rules": [
+        "File / object storage interaction",
+        "Cryptographic operation",
+        "Test / quality-assurance code \u2014 not a production concern"
+      ],
+      "spec_path": ".legacy-alchemy/specs/legacy_alchemy__scanner.py.md",
+      "error": "",
+      "updated_at": "2026-11-24T14:20:22.261483+00:00"
+    },
+    "legacy_alchemy/state.py": {
+      "relative_path": "legacy_alchemy/state.py",
+      "status": "spec_ready",
+      "language": "python",
+      "summary": "[DATA] legacy_alchemy/state.py (python, 177 lines)\n  Symbols  : ModuleStatus, PipelineStatus, ModuleState, MigrationState\n  Imports  : none\n  Used by  : archaeologist, logic_miner, orchestrator, spec_writer\n  Tier     : data",
+      "business_rules": [
+        "Database migration / seeding logic",
+        "Logging / audit trail",
+        "Test / quality-assurance code \u2014 not a production concern"
+      ],
+      "spec_path": ".legacy-alchemy/specs/legacy_alchemy__state.py.md",
+      "error": "",
+      "updated_at": "2026-11-24T14:20:22.261606+00:00"
+    }
+  }
+}

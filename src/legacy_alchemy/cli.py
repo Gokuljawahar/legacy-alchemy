@@ -1,0 +1,479 @@
+"""Entry point for the legacy-alchemy CLI."""
+
+from __future__ import annotations
+
+import sys
+import tomllib
+from pathlib import Path
+
+import click
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
+from rich.tree import Tree
+
+from legacy_alchemy import __version__
+from legacy_alchemy.init import CONFIG_FILE, LEGACY_DIR, is_initialized, run_init
+from legacy_alchemy.install import run_install
+
+console = Console()
+
+
+def _require_init(cwd: Path) -> Path:
+    """Return the .legacy-alchemy/ path or abort with a friendly message."""
+    if not is_initialized(cwd):
+        console.print(
+            "[yellow]No legacy-alchemy project found.[/] "
+            "Run [bold cyan]legacy-alchemy init[/] first."
+        )
+        raise click.Abort()
+    return cwd / LEGACY_DIR
+
+
+# ---------------------------------------------------------------------------
+# Root group
+# ---------------------------------------------------------------------------
+
+@click.group()
+@click.version_option(version=__version__, prog_name="legacy-alchemy")
+def main() -> None:
+    """Legacy Alchemy — transform legacy code into modernisation specs.
+
+    \b
+    Workflow:
+      1. legacy-alchemy init            initialise project
+      2. legacy-alchemy analyze <src>   run the multi-agent pipeline
+      3. legacy-alchemy status          check progress
+      4. legacy-alchemy spec list       browse generated specs
+    """
+
+
+# ---------------------------------------------------------------------------
+# init
+# ---------------------------------------------------------------------------
+
+@main.command()
+@click.argument("directory", required=False, default=None)
+@click.option("--name",        "-n", default=None, help="Project name (default: directory name).")
+@click.option("--description", "-d", default="",   help="Short project description.")
+@click.option("--force",       "-f", is_flag=True, help="Reinitialise even if already set up.")
+def init(directory: str | None, name: str | None, description: str, force: bool) -> None:
+    """Initialise a legacy-alchemy project (like git init)."""
+    run_init(directory, name, description, force)
+
+
+# ---------------------------------------------------------------------------
+# info
+# ---------------------------------------------------------------------------
+
+@main.command()
+def info() -> None:
+    """Show project configuration and pipeline overview."""
+    cwd = Path.cwd()
+    legacy_dir = _require_init(cwd)
+
+    with open(legacy_dir / CONFIG_FILE, "rb") as f:
+        config = tomllib.load(f)
+
+    project = config.get("project", {})
+
+    table = Table(show_header=False, box=None, padding=(0, 2))
+    table.add_column(style="dim", width=14)
+    table.add_column(style="bold")
+    table.add_row("Name",        project.get("name", "—"))
+    table.add_row("Description", project.get("description") or "—")
+    table.add_row("Created",     project.get("created_at", "—"))
+    table.add_row("Version",     f"legacy-alchemy {__version__}")
+    table.add_row("Config",      str(legacy_dir / CONFIG_FILE))
+
+    # Show pipeline state if DB exists
+    from legacy_alchemy.state import DB_FILE, MigrationState
+    if (legacy_dir / DB_FILE).exists():
+        state = MigrationState()
+        state.load(legacy_dir)
+        prog = state.progress()
+        table.add_row("Pipeline",    f"{state.pipeline_status.value}  ({prog['total']} modules tracked)")
+        table.add_row("Source root", state.source_root or "—")
+
+    console.print()
+    console.print(f"  [bold green]legacy-alchemy[/] project")
+    console.print()
+    console.print(table)
+    console.print()
+
+
+# ---------------------------------------------------------------------------
+# analyze
+# ---------------------------------------------------------------------------
+
+@main.command()
+@click.argument("source", required=False, default=None,
+                metavar="SOURCE_DIR",
+                type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--force", "-f", is_flag=True,
+              help="Re-run even if pipeline already completed.")
+def analyze(source: Path | None, force: bool) -> None:
+    """Run the multi-agent analysis pipeline on SOURCE_DIR.
+
+    SOURCE_DIR defaults to the current directory.
+
+    \b
+    Agents:
+      Archaeologist  maps file boundaries and architectural tiers
+      Logic Miner    infers business rules and invariants
+      Spec Writer    generates Language-Agnostic Specs (Markdown)
+    """
+    from legacy_alchemy.agents.orchestrator import run_pipeline
+
+    cwd = Path.cwd()
+    legacy_dir = _require_init(cwd)
+    source_root = source or cwd
+
+    console.print(
+        Panel(
+            Text.from_markup(
+                f"[bold cyan]Source[/] : {source_root}\n"
+                f"[bold cyan]State  [/] : {legacy_dir}\n"
+            ),
+            title="[bold]Legacy Alchemy — analyze[/]",
+            border_style="cyan",
+        )
+    )
+
+    run_pipeline(source_root, legacy_dir, force=force)
+
+
+# ---------------------------------------------------------------------------
+# status
+# ---------------------------------------------------------------------------
+
+@main.command()
+def status() -> None:
+    """Show migration progress for every tracked module."""
+    from legacy_alchemy.state import DB_FILE, MigrationState
+
+    cwd = Path.cwd()
+    legacy_dir = _require_init(cwd)
+
+    if not (legacy_dir / DB_FILE).exists():
+        console.print("[yellow]No pipeline state found.[/] Run [bold cyan]legacy-alchemy analyze[/] first.")
+        return
+
+    state = MigrationState()
+    state.load(legacy_dir)
+
+    prog     = state.progress()
+    pipeline = state.pipeline_status.value
+    modules  = state.modules   # dict[str, ModuleState]
+
+    status_colors = {
+        "pending":    "dim",
+        "analyzing":  "yellow",
+        "analyzed":   "blue",
+        "spec_ready": "green",
+        "error":      "red",
+    }
+
+    # Progress table
+    prog_table = Table(show_header=True, header_style="bold", title="Pipeline Status")
+    prog_table.add_column("Status",  style="dim")
+    prog_table.add_column("Count",   justify="right")
+    prog_table.add_column("Bar")
+    total = prog.get("total", 1) or 1
+    for status_key, color in status_colors.items():
+        n = prog.get(status_key, 0)
+        bar = "█" * int(n / total * 20)
+        prog_table.add_row(status_key, str(n), f"[{color}]{bar}[/]")
+    prog_table.add_row("[bold]total[/]", str(prog.get("total", 0)), "")
+    prog_table.add_row("[bold]pipeline[/]", f"[cyan]{pipeline}[/]", "")
+
+    console.print()
+    console.print(prog_table)
+
+    # Module detail table
+    detail = Table(
+        show_header=True,
+        header_style="bold cyan",
+        title="Module Detail",
+        show_lines=False,
+    )
+    detail.add_column("Module",   no_wrap=False, max_width=50)
+    detail.add_column("Lang",     width=10)
+    detail.add_column("Status",   width=12)
+    detail.add_column("Rules",    justify="right", width=6)
+    detail.add_column("Spec",     width=6)
+
+    for rel, mod in sorted(modules.items()):
+        s        = mod.status.value
+        color    = status_colors.get(s, "white")
+        rules    = len(mod.business_rules)
+        has_spec = "✔" if mod.spec_path else "—"
+        detail.add_row(
+            rel,
+            mod.language or "—",
+            f"[{color}]{s}[/]",
+            str(rules),
+            f"[green]{has_spec}[/]" if has_spec == "✔" else has_spec,
+        )
+
+    console.print()
+    console.print(detail)
+    console.print()
+
+
+# ---------------------------------------------------------------------------
+# spec
+# ---------------------------------------------------------------------------
+
+@main.group()
+def spec() -> None:
+    """Browse and inspect generated Language-Agnostic Specs."""
+
+
+@spec.command(name="list")
+def spec_list() -> None:
+    """List all generated specs."""
+    cwd = Path.cwd()
+    legacy_dir = _require_init(cwd)
+    specs_dir = legacy_dir / "specs"
+
+    if not specs_dir.exists() or not any(specs_dir.iterdir()):
+        console.print("[yellow]No specs generated yet.[/] Run [bold cyan]legacy-alchemy analyze[/] first.")
+        return
+
+    tree = Tree(f"[bold cyan]{specs_dir}[/]")
+    for spec_file in sorted(specs_dir.glob("*.md")):
+        size = spec_file.stat().st_size
+        tree.add(f"[green]{spec_file.name}[/]  [dim]{size:,} bytes[/]")
+
+    console.print()
+    console.print(tree)
+    console.print()
+
+
+@spec.command(name="show")
+@click.argument("spec_name")
+def spec_show(spec_name: str) -> None:
+    """Print the content of a spec file.
+
+    SPEC_NAME is the filename (with or without .md) from `spec list`.
+    """
+    from rich.markdown import Markdown
+
+    cwd = Path.cwd()
+    legacy_dir = _require_init(cwd)
+    specs_dir  = legacy_dir / "specs"
+
+    name = spec_name if spec_name.endswith(".md") else spec_name + ".md"
+    path = specs_dir / name
+
+    if not path.exists():
+        console.print(f"[red]Spec not found:[/] {name}")
+        sys.exit(1)
+
+    md = Markdown(path.read_text())
+    console.print(md)
+
+
+@spec.command(name="export")
+@click.argument("output_dir", type=click.Path(path_type=Path))
+def spec_export(output_dir: Path) -> None:
+    """Copy all specs to OUTPUT_DIR."""
+    import shutil
+
+    cwd = Path.cwd()
+    legacy_dir = _require_init(cwd)
+    specs_dir  = legacy_dir / "specs"
+
+    if not specs_dir.exists():
+        console.print("[yellow]No specs to export.[/]")
+        return
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    count = 0
+    for spec_file in specs_dir.glob("*.md"):
+        shutil.copy2(spec_file, output_dir / spec_file.name)
+        count += 1
+
+    console.print(f"[green]✔[/] Exported [bold]{count}[/] spec(s) to [cyan]{output_dir}[/]")
+
+
+# ---------------------------------------------------------------------------
+# search  — FTS5 full-text search over module summaries
+# ---------------------------------------------------------------------------
+
+@main.command()
+@click.argument("query")
+@click.option("--limit", "-n", default=20, show_default=True,
+              help="Maximum number of results.")
+def search(query: str, limit: int) -> None:
+    """Full-text search over module summaries.
+
+    QUERY uses FTS5 syntax: words, AND, OR, NOT, phrase "exact match".
+
+    \b
+    Examples:
+      legacy-alchemy search payment
+      legacy-alchemy search "auth OR login"
+      legacy-alchemy search "NOT test"
+    """
+    from legacy_alchemy.state import DB_FILE, MigrationState
+    from rich.table import Table as RichTable
+
+    cwd = Path.cwd()
+    legacy_dir = _require_init(cwd)
+
+    if not (legacy_dir / DB_FILE).exists():
+        console.print("[yellow]No pipeline state found.[/] Run [bold cyan]legacy-alchemy analyze[/] first.")
+        return
+
+    state = MigrationState()
+    state.load(legacy_dir)
+    results = state.search_summaries(query, limit=limit)
+
+    if not results:
+        console.print(f"[yellow]No modules matched[/] [bold]{query!r}[/]")
+        return
+
+    table = RichTable(title=f"Search: {query!r}", header_style="bold cyan")
+    table.add_column("Module", no_wrap=False, max_width=55)
+    table.add_column("Snippet")
+
+    for r in results:
+        table.add_row(
+            f"[green]{r['relative_path']}[/]",
+            r.get("snippet", ""),
+        )
+
+    console.print()
+    console.print(table)
+    console.print(f"\n  [dim]{len(results)} result(s)[/]\n")
+
+
+# ---------------------------------------------------------------------------
+# install  — wire Legacy Alchemy into Kiro as an MCP server
+# ---------------------------------------------------------------------------
+
+@main.command()
+@click.argument("workspace", required=False, default=None,
+                metavar="WORKSPACE_DIR",
+                type=click.Path(file_okay=False, path_type=Path))
+@click.option("--force", "-f", is_flag=True,
+              help="Overwrite existing MCP entry and steering file.")
+def install(workspace: Path | None, force: bool) -> None:
+    """Install Legacy Alchemy as a Kiro MCP server in WORKSPACE_DIR.
+
+    \b
+    What this does:
+      1. Writes .kiro/settings/mcp.json  — registers legacy-alchemy-mcp
+      2. Writes .kiro/steering/legacy-alchemy.md  — teaches Kiro agents
+         which tools exist and how to use them
+
+    WORKSPACE_DIR defaults to the nearest .kiro or .git root (cwd if none found).
+
+    \b
+    After installing, open Kiro's command palette → "MCP: Restart Servers"
+    then ask the agent:  "Analyse src/ with legacy-alchemy"
+    """
+    run_install(str(workspace) if workspace else None, force=force)
+
+
+# ---------------------------------------------------------------------------
+# ask  — multi-agent Q&A on the analysed codebase
+# ---------------------------------------------------------------------------
+
+@main.command()
+@click.argument("question")
+@click.option("--role", "-r", default=None,
+              help="Ask a specific role agent (e.g. qa_engineer, sre, security_engineer).")
+@click.option("--max-roles", "-n", default=5, show_default=True,
+              help="Maximum number of agents to dispatch.")
+@click.option("--list-roles", "-l", is_flag=True,
+              help="List all available role agents and exit.")
+@click.option("--no-save", is_flag=True,
+              help="Print the answer but do not write a spec file.")
+def ask(question: str, role: str | None, max_roles: int,
+        list_roles: bool, no_save: bool) -> None:
+    """Ask a question about the codebase — answered by specialist agents.
+
+    \b
+    Examples:
+      legacy-alchemy ask "How do I modernise the payment module?"
+      legacy-alchemy ask "What is the test coverage story for auth?"
+      legacy-alchemy ask "How is this service deployed?" --role devops_engineer
+      legacy-alchemy ask "List roles" --list-roles
+    """
+    from rich.markdown import Markdown as RichMarkdown
+    from legacy_alchemy.agents.roles.registry import all_roles, REGISTRY
+    from legacy_alchemy.agents.router import describe_routing
+    from legacy_alchemy.agents.question import ask as qa_ask, ask_role
+    from legacy_alchemy.graph import GRAPH_FILE, CodeGraph
+    from legacy_alchemy.state import DB_FILE, MigrationState
+
+    if list_roles:
+        table = Table(title="Available Role Agents", header_style="bold cyan")
+        table.add_column("ID",          style="cyan",  no_wrap=True)
+        table.add_column("Label",        style="bold")
+        table.add_column("Description",  style="dim")
+        table.add_column("Keywords",     style="dim",  max_width=50)
+        for cls in all_roles():
+            table.add_row(
+                cls.role,
+                cls.role_label,
+                cls.description,
+                ", ".join(cls.trigger_keywords[:6]) + "…",
+            )
+        console.print(table)
+        return
+
+    cwd = Path.cwd()
+    legacy_dir = _require_init(cwd)
+
+    if not (legacy_dir / DB_FILE).exists():
+        console.print("[yellow]No pipeline state found.[/] Run [bold cyan]legacy-alchemy analyze[/] first.")
+        return
+
+    if not (legacy_dir / GRAPH_FILE).exists():
+        console.print("[yellow]No graph found.[/] Run [bold cyan]legacy-alchemy analyze[/] first.")
+        return
+
+    # Load state + graph (read-only for agents)
+    state = MigrationState()
+    state.load(legacy_dir)
+
+    graph = CodeGraph()
+    graph.load_readonly(legacy_dir)
+
+    if role:
+        # Single-role mode
+        cls = REGISTRY.get(role)
+        if cls is None:
+            console.print(f"[red]Unknown role:[/] {role!r}. Use --list-roles to see available roles.")
+            graph.close(); state.close()
+            return
+        console.print(f"\n  [cyan]Agent:[/] {cls.role_label}")
+        console.print(f"  [dim]Question:[/] {question}\n")
+        finding = ask_role(question, role, graph, state)
+        if finding:
+            md = finding.to_markdown_section()
+            console.print(RichMarkdown(md))
+    else:
+        # Multi-agent mode
+        routing_desc = describe_routing(question)
+        console.print(f"\n  [bold cyan]Routing[/]  {routing_desc}\n")
+        answer = qa_ask(
+            question, graph, state,
+            max_roles=max_roles,
+            legacy_dir=None if no_save else legacy_dir,
+        )
+        console.print(RichMarkdown(answer))
+        if not no_save:
+            from legacy_alchemy.agents.router import extract_topic
+            import re as _re
+            topic = extract_topic(question)
+            safe = _re.sub(r"[^a-z0-9]+", "-", topic.lower()).strip("-")
+            console.print(f"\n  [dim]Spec saved:[/] .legacy-alchemy/specs/{safe}.md\n")
+
+    graph.close()
+    state.close()
