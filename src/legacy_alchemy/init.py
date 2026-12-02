@@ -30,7 +30,7 @@ def is_initialized(cwd: Path) -> bool:
 
 def _write_config(cwd: Path, name: str, description: str) -> None:
     config_path = _legacy_dir(cwd) / CONFIG_FILE
-    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    now = datetime.datetime.now(datetime.UTC).isoformat()
     config_path.write_text(
         f"# legacy-alchemy project config\n"
         f"\n"

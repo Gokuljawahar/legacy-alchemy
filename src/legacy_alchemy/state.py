@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
 from typing import Any, cast
@@ -38,7 +38,7 @@ SCHEMA_VERSION = 2  # bump when adding a new migration step
 # ---------------------------------------------------------------------------
 
 
-class ModuleStatus(str, Enum):
+class ModuleStatus(str, Enum):  # noqa: UP042  # StrEnum would change str()/format()
     PENDING = "pending"
     ANALYZING = "analyzing"
     ANALYZED = "analyzed"
@@ -46,7 +46,7 @@ class ModuleStatus(str, Enum):
     ERROR = "error"
 
 
-class PipelineStatus(str, Enum):
+class PipelineStatus(str, Enum):  # noqa: UP042  # StrEnum would change str()/format()
     IDLE = "idle"
     RUNNING = "running"
     COMPLETED = "completed"
@@ -76,7 +76,7 @@ class ModuleState:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _tbl(db: sqlite_utils.Database, name: str) -> sqlite_utils.db.Table:

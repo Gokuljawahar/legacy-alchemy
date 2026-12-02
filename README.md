@@ -4,7 +4,7 @@ A CLI tool built with Python, [Click](https://click.palletsprojects.com/), and [
 
 ## Requirements
 
-- Python 3.10+
+- Python 3.11+
 - [uv](https://docs.astral.sh/uv/) (recommended) or pip
 
 ## Installation

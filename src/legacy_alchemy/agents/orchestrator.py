@@ -15,7 +15,7 @@ Each stage updates persistent state so the pipeline is fully resumable.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from rich.console import Console
@@ -77,7 +77,7 @@ def run_pipeline(
         db = state._ensure_db()
         db.execute(
             "UPDATE modules SET status = ?, updated_at = ? WHERE 1",
-            [ModuleStatus.PENDING.value, datetime.now(timezone.utc).isoformat()],
+            [ModuleStatus.PENDING.value, datetime.now(UTC).isoformat()],
         )
         db.execute("DELETE FROM business_rules")
         db.execute("DELETE FROM agent_memory")

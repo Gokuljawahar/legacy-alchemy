@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import sys
+import tomllib
 from pathlib import Path
 
 import click
-import tomllib  # type: ignore[import-not-found]  # 3.11+ only; see T1 report
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
