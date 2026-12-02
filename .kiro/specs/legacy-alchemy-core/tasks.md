@@ -10,11 +10,20 @@ Implements `requirements.md` and `design.md`. Work one task at a time, in order.
 - No new dependency without approval. None is planned. Dropping `networkx` or `sqlite-utils` later needs approval.
 - Report after the task: what changed, what is left, deviations from the design.
 
+## Behaviour-preservation checks
+
+Used for T1 and reusable for any refactor-only task (T14 especially). They are not yet automated in CI.
+
+1. **AST equality.** Hash `ast.dump(ast.parse(src))` per file before and after a formatting or string-wrapping step. Equal hashes prove no value or logic changed. T1 used this to show that 127 long-string splits changed no string. Build a reference tree (`git archive HEAD`, apply only the mechanical tools) and compare the working tree against it, so each step is checked separately from the hand edits.
+2. **CLI help snapshot.** `--help` for the root and every subcommand, diffed before and after.
+3. **MCP tool surface.** Names, descriptions and input schemas from `list_tools()`, diffed before and after.
+4. **End-to-end run.** `init`, `analyze`, `status`, `search`, `ask --no-save`, `spec list` on a small fixture with old and new code; compare output and generated specs.
+
 ## Status
 
 | Task | Status | Commit |
 |---|---|---|
-| T1 | done | `c6c849a` |
+| T1 | done | `c6c849a`, floor raised to 3.11 in a follow-up commit |
 | T2 | done (committed early, before T1, so T1 stays a pure lint commit) | `172bf45` |
 | T3 to T21 | not started | |
 
@@ -179,6 +188,7 @@ Done when: the T3 `ask` tests still pass and the new refusal tests pass.
 
 - `CodeGraph` and `MigrationState` become thin shims over the repositories. Public methods and the 21 plus T3 tests stay green.
 - `RoleAgent` gets `parent_agent` (mapping in design §5) and uses `GraphRepository` instead of `_cypher`. All 17 roles stay. `ask --role` and `--list-roles` unchanged, `--list-roles` also shows the parent agent.
+- `ModuleStatus` and `PipelineStatus` are `(str, Enum)` with a `noqa: UP042`, because `StrEnum` changes `str()` and `format()` output. When `MigrationState` is ported, decide whether to switch to `StrEnum` and check every place that formats a status.
 - Drop the `Symbol` label once no role queries it. Update the steering schema text.
 
 Done when: no module outside `graph/relate_repo.py` imports `relate`, and `ask` output for the T3 fixtures is unchanged except for the added `path:line` references.
@@ -239,6 +249,7 @@ Done when: a reader can follow the "add a parser" steps and see the conformance 
 
 - Query `agent_runs` for lens hit counts. List lenses with zero hits and the evidence.
 - **Ask the user before deleting anything.** No role is removed without confirmation (D3).
+- Also review three dead queries found in T1 and left untouched: `view_files` in `agents/roles/api_designer.py`, `query_files` in `agents/roles/performance_engineer.py`, `sdk_files` in `agents/roles/platform_engineer.py`. Each computes a file list that is never used (now named with a leading `_`). Decide per lens: wire it into the finding, or delete it.
 
 Done when: the report is delivered. Deletions happen only after the user says which.
 
