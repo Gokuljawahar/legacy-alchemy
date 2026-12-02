@@ -1,22 +1,32 @@
 """File scanner — walks a source directory and collects file metadata.
 
 Respects .legacyignore rules (pathspec gitignore semantics).
+
+Languages come from languages/catalog.toml (legacy languages, parsed with
+tree-sitter grammars) plus Python (parsed with the standard ``ast`` module).
+When several catalog languages share an extension, the first whose
+``content_pattern`` matches the start of the file wins.
 """
 
 from __future__ import annotations
 
+import codecs
 import hashlib
+import re
 from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path
 
 import pathspec
 
+from legacy_alchemy import grammars
 from legacy_alchemy.parsing import ParsedFile, parse
 
 IGNORE_FILE = ".legacyignore"
 
-# Languages we know how to parse structurally
-SUPPORTED_LANGUAGES: dict[str, str] = {
+# Languages outside the catalog. Python is parsed with ``ast``; the others are
+# inventoried (counted, hashed) but not parsed.
+EXTRA_LANGUAGES: dict[str, str] = {
     ".py":   "python",
     ".js":   "javascript",
     ".ts":   "typescript",
@@ -30,9 +40,58 @@ SUPPORTED_LANGUAGES: dict[str, str] = {
     ".h":    "c",
     ".hpp":  "cpp",
     ".vb":   "vb",
-    ".cob":  "cobol",
-    ".cbl":  "cobol",
 }
+
+_HEAD_BYTES = 4096
+
+
+@cache
+def _content_patterns() -> dict[str, re.Pattern[str]]:
+    return {lid: re.compile(spec.content_pattern)
+            for lid, spec in grammars.catalog().languages.items()
+            if spec.content_pattern}
+
+
+def detect_language(path: Path, head: str) -> str | None:
+    """Language id for *path* (``head`` = first few KB of its text), or None."""
+    candidates = grammars.catalog().by_extension().get(path.suffix.lower(), [])
+    if len(candidates) > 1:
+        patterns = _content_patterns()
+        for lid in candidates:
+            pat = patterns.get(lid)
+            if pat is not None and pat.search(head):
+                return lid
+        unpatterned = [lid for lid in candidates if lid not in patterns]
+        return unpatterned[0] if unpatterned else candidates[0]
+    if candidates:
+        return candidates[0]
+    return EXTRA_LANGUAGES.get(path.suffix.lower())
+
+
+def decode_source(data: bytes) -> str:
+    """Decode source bytes: BOM-marked UTF-8/UTF-16 (PowerBuilder exports are
+    often UTF-16LE), else UTF-8, else Windows-1252 (common for legacy code)."""
+    for bom, enc in ((codecs.BOM_UTF8, "utf-8-sig"), (codecs.BOM_UTF16_LE, "utf-16"),
+                     (codecs.BOM_UTF16_BE, "utf-16")):
+        if data.startswith(bom):
+            return data.decode(enc, errors="replace")
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data.decode("cp1252", errors="replace")
+
+
+def read_source(path: Path) -> str:
+    return decode_source(path.read_bytes())
+
+
+def source_lines(path: Path) -> list[str]:
+    """Lines of a source file, numbered like the parser numbers them (split
+    on newline only, so form feeds and other separators don't shift lines)."""
+    lines = [ln.rstrip("\r") for ln in read_source(path).split("\n")]
+    if lines and lines[-1] == "":
+        lines.pop()
+    return lines
 
 
 @dataclass
@@ -88,12 +147,6 @@ def _load_ignore_spec(root: Path) -> pathspec.PathSpec:
     return pathspec.PathSpec.from_lines("gitignore", patterns)
 
 
-def _sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    h.update(path.read_bytes())
-    return h.hexdigest()
-
-
 def scan(root: Path) -> list[FileNode]:
     """Walk *root* and return a FileNode for every recognised source file."""
     spec = _load_ignore_spec(root)
@@ -105,13 +158,14 @@ def scan(root: Path) -> list[FileNode]:
         rel = path.relative_to(root).as_posix()
         if spec.match_file(rel):
             continue
-        lang = SUPPORTED_LANGUAGES.get(path.suffix.lower())
+        data = path.read_bytes()
+        source = decode_source(data)
+        lang = detect_language(path, source[:_HEAD_BYTES])
         if lang is None:
             continue
 
-        source = path.read_text(errors="replace")
         lines = source.count("\n") + 1
-        sha = _sha256(path)
+        sha = hashlib.sha256(data).hexdigest()
 
         parsed = parse(lang, source)
 

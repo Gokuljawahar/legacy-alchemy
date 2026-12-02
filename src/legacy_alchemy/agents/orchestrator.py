@@ -2,18 +2,22 @@
 
 Pipeline stages:
   1. Scan      — discover source files, build FileNode list
-  2. Graph     — build dependency graph, persist to graph.json
+  2. Graph     — build dependency graph, persist to .legacy-alchemy/code.rl (relate)
   3. Register  — register files in migration state
   4. Archaeologist — structural analysis, produces summaries
-  5. LogicMiner    — business-rule inference, populates agentic memory
-  6. SpecWriter    — generates Language-Agnostic Specs (Markdown)
-  7. Done      — mark pipeline complete
+  5. Reconcile     — keep specs whose source is unchanged
+  6. Done      — mark pipeline complete
+
+Every stage is deterministic Python; no LLM is called. Modules end in
+ANALYZED, ready for the coding agent's LLM to write their specs through the
+la_spec_next / la_spec_context / la_spec_write MCP tools (see spec_writer).
 
 Each stage updates persistent state so the pipeline is fully resumable.
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -22,7 +26,7 @@ from rich.console import Console
 from rich.progress import BarColumn, Progress, SpinnerColumn, TaskProgressColumn, TextColumn
 from rich.table import Table
 
-from legacy_alchemy.agents import archaeologist, logic_miner, spec_writer
+from legacy_alchemy.agents import archaeologist, spec_writer
 from legacy_alchemy.graph import CodeGraph
 from legacy_alchemy.scanner import scan
 from legacy_alchemy.state import MigrationState, ModuleStatus, PipelineStatus
@@ -80,12 +84,11 @@ def run_pipeline(
         "Building dependency graph",
         "Registering modules",
         "Archaeologist  — mapping boundaries",
-        "Logic Miner    — inferring rules",
-        "Spec Writer    — generating specs",
+        "Reconciling existing specs",
     ]
 
     console.print()
-    state.mark_pipeline_running(str(source_root))
+    state.mark_pipeline_running(str(source_root.resolve()))
 
     with Progress(
         SpinnerColumn(),
@@ -99,6 +102,7 @@ def run_pipeline(
 
         # --- Stage 1: Scan ---
         nodes = scan(source_root)
+        parse_problems = Counter(n.parsed.error for n in nodes if n.parsed.error)
         progress.update(task, advance=1, description=f"[green]✔[/]  {stages[0]} ({len(nodes)} files)")
 
         if not nodes:
@@ -115,6 +119,7 @@ def run_pipeline(
 
         # --- Stage 3: Register ---
         language_map = {n.relative_path: n.language for n in nodes}
+        state.remove_missing({n.relative_path for n in nodes})
         state.register_modules([n.relative_path for n in nodes], language_map)
         state.save(legacy_dir)
         progress.update(task, advance=1, description=f"[green]✔[/]  {stages[2]} ({len(nodes)} modules)")
@@ -124,15 +129,11 @@ def run_pipeline(
         state.save(legacy_dir)
         progress.update(task, advance=1, description=f"[green]✔[/]  {stages[3]} ({n_arch})")
 
-        # --- Stage 5: Logic Miner ---
-        n_miner = logic_miner.run(graph, state)
+        # --- Stage 5: Reconcile specs written in earlier runs ---
+        n_waiting = spec_writer.reconcile(graph, state, legacy_dir)
         state.save(legacy_dir)
-        progress.update(task, advance=1, description=f"[green]✔[/]  {stages[4]} ({n_miner})")
-
-        # --- Stage 6: Spec Writer ---
-        n_specs = spec_writer.run(graph, state, legacy_dir)
-        state.save(legacy_dir)
-        progress.update(task, advance=1, description=f"[green]✔[/]  {stages[5]} ({n_specs} specs)")
+        progress.update(task, advance=1,
+                        description=f"[green]✔[/]  {stages[4]} ({n_waiting} need a spec)")
 
     state.mark_pipeline_complete()
     state.save(legacy_dir)
@@ -154,9 +155,15 @@ def run_pipeline(
 
     console.print()
     console.print(table)
-    console.print(
-        f"\n[bold green]✔ Done.[/] Specs written to "
-        f"[cyan]{legacy_dir / 'specs'}[/]\n"
-    )
+    for problem, count in parse_problems.most_common():
+        console.print(f"[yellow]⚠ {count} file(s) not parsed:[/] {problem.splitlines()[0]}")
+
+    waiting = prog.get("analyzed", 0)
+    console.print(f"\n[bold green]✔ Analysis done.[/] {waiting} module(s) need a spec.")
+    if waiting:
+        console.print(
+            "  Specs are written by your coding agent's LLM. In Kiro, ask:\n"
+            '  [italic cyan]"Write the legacy-alchemy specs for this project"[/]\n'
+        )
 
     return state

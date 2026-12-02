@@ -9,9 +9,8 @@ What this does
    know what tools are available without being told explicitly.
 4. Prints a clear summary of what was written and how to use it.
 
-The result: Kiro can call la_init, la_analyze, la_status, la_spec_list,
-la_spec_read, la_graph_stats, and la_graph_query directly in any session
-inside the workspace.
+The result: Kiro can call the la_* tools directly in any session inside the
+workspace, and writes the specs itself with la_spec_context / la_spec_write.
 """
 
 from __future__ import annotations
@@ -33,21 +32,25 @@ STEERING_CONTENT = """\
 ---
 inclusion: auto
 name: legacy-alchemy
-description: Legacy Alchemy is available as an MCP server in this workspace. Use it to analyse legacy codebases and generate Language-Agnostic Specs.
+description: Legacy Alchemy is available as an MCP server in this workspace. Use it to analyse legacy codebases and write Language-Agnostic Specs.
 ---
 
 # Legacy Alchemy — MCP Tools
 
-Legacy Alchemy is installed in this workspace. You can call its tools directly.
+Legacy Alchemy parses code and builds a code graph in plain Python. It never
+calls an LLM: **you write the specs**, from the context its tools return.
 
 ## Available tools
 
 | Tool | What it does |
 |------|-------------|
 | `la_init` | Initialise a legacy-alchemy project (`directory`, `name`, `description`, `force`) |
-| `la_analyze` | Run the full pipeline — Scan → Graph → Archaeologist → Logic Miner → Spec Writer (`directory`, `source`, `force`) |
-| `la_status` | Return migration progress as JSON (`directory`) |
-| `la_spec_list` | List all generated spec files (`directory`) |
+| `la_analyze` | Parse the source and build the graph — Scan → Graph → Archaeologist → Reconcile (`directory`, `source`, `force`) |
+| `la_status` | Migration progress as JSON (`directory`) |
+| `la_spec_next` | Modules that still need a spec, dependencies first (`directory`, `limit`) |
+| `la_spec_context` | Symbols, calls, imports, dependents, dependency specs, numbered source, template and rules for one module (`directory`, `relative_path`) |
+| `la_spec_write` | Validate and save the spec you wrote; returns errors to fix if invalid (`directory`, `relative_path`, `content`) |
+| `la_spec_list` | List saved specs (`directory`) |
 | `la_spec_read` | Read a spec by name (`directory`, `spec_name`) |
 | `la_graph_stats` | Graph statistics — file count, languages, hubs (`directory`) |
 | `la_graph_query` | Dependency query for a file (`directory`, `relative_path`, `direction`) |
@@ -55,15 +58,24 @@ Legacy Alchemy is installed in this workspace. You can call its tools directly.
 | `la_read_source` | Read source lines or one symbol, to ground claims in code (`directory`, `relative_path`, `start_line`, `end_line`, `symbol`) |
 | `la_graph_cypher` | Read-only Cypher over File/Symbol nodes and IMPORTS/DEFINES/CALLS edges (`directory`, `statement`, `params`) |
 
-## Typical workflow
+## Workflow
 
 ```
-1. la_init      directory="/path/to/project"
-2. la_analyze   directory="/path/to/project"  source="/path/to/legacy/src"
-3. la_status    directory="/path/to/project"
-4. la_spec_list directory="/path/to/project"
-5. la_spec_read directory="/path/to/project"  spec_name="<name from list>"
+1. la_init       directory="/path/to/project"
+2. la_analyze    directory="/path/to/project"  source="/path/to/legacy/src"
+3. la_spec_next  directory="/path/to/project"
+4. for each module in "next":
+     la_spec_context  directory=...  relative_path=<module>
+     write the spec yourself, following "template" and "instructions"
+     la_spec_write    directory=...  relative_path=<module>  content=<markdown>
+     if "saved" is false, fix the listed errors and call la_spec_write again
+5. repeat 3-4 until "remaining" is 0
 ```
+
+Rules for writing specs:
+- Only state what the context and source show. Read more with `la_read_source` if needed.
+- Every business rule ends with its source lines, e.g. (L42-L57).
+- Put anything unclear under "## Open Questions".
 
 The `directory` argument is always the project root where `.legacy-alchemy/` lives.
 """
