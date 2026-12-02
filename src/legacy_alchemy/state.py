@@ -295,6 +295,20 @@ class MigrationState:
             _sync_fts(db)
         return len(gone)
 
+    def reset_interrupted(self) -> int:
+        """Put modules a crashed run left 'analyzing' back to 'pending'.
+
+        A module is 'analyzing' only while a stage works on it. Seeing that
+        status at the start of a run means the previous run died mid-module;
+        without this, the module was never processed again. Returns the count.
+        """
+        db = self._ensure_db()
+        cursor = db.execute(
+            "UPDATE modules SET status = ?, updated_at = ? WHERE status = ?",
+            [ModuleStatus.PENDING.value, _now(), ModuleStatus.ANALYZING.value],
+        )
+        return int(cursor.rowcount)
+
     def clear_spec(self, relative_path: str) -> None:
         """Forget a module's spec path (its spec is missing or out of date)."""
         db = self._ensure_db()

@@ -88,6 +88,9 @@ def run_pipeline(
         db.conn.commit()
         _sync_fts_import(db)
 
+    # Modules a crashed run left half-done are processed again.
+    state.reset_interrupted()
+
     graph = CodeGraph()
 
     stages = [
