@@ -1,0 +1,26 @@
+$ legacy-alchemy ask who calls get_user? --role backend_engineer
+[exit 0]
+
+  Agent: Backend Engineer
+  Question: who calls get_user?
+
+Backend Engineer
+
+Concerns / findings
+
+ • No data model files detected — schema may be undocumented
+ • No API surface files found — entry points unclear
+
+Recommendations
+
+ • Define explicit API contracts (OpenAPI / protobuf) before rewriting
+ • Extract data access into a repository layer if not already present
+ • Run all DB migrations in a transaction with a rollback plan
+ • Pin ORM version and audit N+1 query patterns before migration
+
+Additional context
+
+ • model_files: 0
+ • api_files: 0
+ • migration_files: 0
+ • hub_files: ['models.py']

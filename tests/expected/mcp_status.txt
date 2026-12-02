@@ -1,0 +1,52 @@
+{
+ "completed_at": "<TS>",
+ "modules": [
+  {
+   "business_rules": [
+    "Module classified as [HUB] — no specific business rules inferred"
+   ],
+   "has_spec": true,
+   "language": "python",
+   "path": "models.py",
+   "rules_count": 1,
+   "spec_path": ".legacy-alchemy/specs/models.py.md",
+   "status": "spec_ready",
+   "summary_first_line": "[HUB] models.py (python, 6 lines)"
+  },
+  {
+   "business_rules": [
+    "Module classified as [SERVICE] — no specific business rules inferred"
+   ],
+   "has_spec": true,
+   "language": "python",
+   "path": "service.py",
+   "rules_count": 1,
+   "spec_path": ".legacy-alchemy/specs/service.py.md",
+   "status": "spec_ready",
+   "summary_first_line": "[SERVICE] service.py (python, 8 lines)"
+  },
+  {
+   "business_rules": [
+    "Test / quality-assurance code — not a production concern"
+   ],
+   "has_spec": true,
+   "language": "python",
+   "path": "test_models.py",
+   "rules_count": 1,
+   "spec_path": ".legacy-alchemy/specs/test_models.py.md",
+   "status": "spec_ready",
+   "summary_first_line": "[TEST] test_models.py (python, 3 lines)"
+  }
+ ],
+ "pipeline_status": "completed",
+ "progress": {
+  "analyzed": 0,
+  "analyzing": 0,
+  "error": 0,
+  "pending": 0,
+  "spec_ready": 3,
+  "total": 3
+ },
+ "source_root": "src",
+ "started_at": "<TS>"
+}

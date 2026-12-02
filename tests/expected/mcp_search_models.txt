@@ -1,0 +1,18 @@
+{
+ "count": 3,
+ "query": "models",
+ "results": [
+  {
+   "relative_path": "models.py",
+   "snippet": "[HUB] [models].py (python, 6 lines)\n  Symbols  : none detected\n  Imports…"
+  },
+  {
+   "relative_path": "test_models.py",
+   "snippet": "[TEST] test_[models].py (python, 3 lines)\n  Symbols  : none detected…"
+  },
+  {
+   "relative_path": "service.py",
+   "snippet": "…Symbols  : none detected\n  Imports  : [models]\n  Used by  : none\n  Tier     : service"
+  }
+ ]
+}

@@ -42,7 +42,7 @@ def initialised_project(
     (src / "models.py").write_text(MODELS_PY)
     (src / "test_models.py").write_text(TEST_PY)
     monkeypatch.chdir(tmp_path)
-    result = runner.invoke(main, ["init"])
+    result = runner.invoke(main, ["init", "--name", "demo"])
     assert result.exit_code == 0, result.output
     return tmp_path
 

@@ -1,0 +1,3 @@
+$ legacy-alchemy search zzzqq
+[exit 0]
+No modules matched 'zzzqq'

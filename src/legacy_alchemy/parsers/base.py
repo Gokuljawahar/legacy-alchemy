@@ -16,7 +16,6 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar, Literal, Protocol
 
 EntityKind = Literal["module", "class", "function", "method"]
-DependencyKind = Literal["internal", "stdlib", "third_party", "unknown"]
 
 #: `CallSite.callee_text` for calls whose target is not a plain dotted name,
 #: for example `handlers[name](x)` or `make()()`.
@@ -149,26 +148,6 @@ class CallSite:
 
 
 @dataclass(frozen=True)
-class Dependency:
-    """A file's dependency on a top-level package or module name."""
-
-    source_file: str
-    target: str
-    kind: DependencyKind
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "source_file": self.source_file,
-            "target": self.target,
-            "kind": self.kind,
-        }
-
-    @classmethod
-    def from_dict(cls, d: Mapping[str, Any]) -> Dependency:
-        return cls(d["source_file"], d["target"], d["kind"])
-
-
-@dataclass(frozen=True)
 class Diagnostic:
     path: str
     line: int | None
@@ -227,9 +206,15 @@ class ParsedFile:
 
 @dataclass(frozen=True)
 class ParsedProject:
+    """Parser output for a directory: files only.
+
+    Dependencies are not part of it. Whether an import is internal, standard
+    library or third party depends on resolving it against the whole project,
+    which is the resolver's job (`graph/resolver`).
+    """
+
     root: str
     files: tuple[ParsedFile, ...] = ()
-    dependencies: tuple[Dependency, ...] = ()
     #: languages that have source files but no registered parser
     unparsed_languages: tuple[str, ...] = ()
     parser_versions: Mapping[str, str] = field(default_factory=dict)
@@ -238,7 +223,6 @@ class ParsedProject:
         return {
             "root": self.root,
             "files": [f.to_dict() for f in self.files],
-            "dependencies": [d.to_dict() for d in self.dependencies],
             "unparsed_languages": list(self.unparsed_languages),
             "parser_versions": dict(sorted(self.parser_versions.items())),
         }
@@ -248,7 +232,6 @@ class ParsedProject:
         return cls(
             root=d["root"],
             files=tuple(ParsedFile.from_dict(f) for f in d["files"]),
-            dependencies=tuple(Dependency.from_dict(x) for x in d["dependencies"]),
             unparsed_languages=tuple(d["unparsed_languages"]),
             parser_versions=dict(d["parser_versions"]),
         )

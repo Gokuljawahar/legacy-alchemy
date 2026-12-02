@@ -18,10 +18,6 @@ def make_tree(root: Path, files: dict[str, str]) -> None:
         path.write_text(text)
 
 
-def deps(project: ParsedProject, source: str) -> dict[str, str]:
-    return {d.target: d.kind for d in project.dependencies if d.source_file == source}
-
-
 def test_parse_project_walks_sorted_and_honours_legacyignore(tmp_path: Path) -> None:
     make_tree(
         tmp_path,
@@ -76,36 +72,15 @@ def test_syntax_error_in_one_file_does_not_stop_the_rest(tmp_path: Path) -> None
     assert [e.name for e in by_path["good.py"].entities] == ["good", "ok"]
 
 
-def test_dependency_classification(tmp_path: Path) -> None:
-    make_tree(
-        tmp_path,
-        {
-            "app/main.py": (
-                "import os\nimport json.decoder\nimport requests\n"
-                "import app.util\nfrom util import helper\nfrom . import sibling\n"
-                "from .. import parent\n"
-            ),
-            "app/util.py": "",
-        },
-    )
+def test_parser_output_carries_no_dependency_classification(tmp_path: Path) -> None:
+    """Whether an import is internal, stdlib or third party needs whole-project
+    resolution. That lives in the resolver, so parser output must not offer a
+    guess that something could persist by accident."""
+    make_tree(tmp_path, {"a.py": "import os\nimport requests\n", "util.py": ""})
     project = parse_project(tmp_path)
-    got = deps(project, "app/main.py")
-    assert got == {
-        "os": "stdlib",
-        "json": "stdlib",
-        "requests": "third_party",
-        "app": "internal",
-        "util": "internal",
-        ".": "internal",
-    }
-
-
-def test_dependencies_are_unique_and_sorted(tmp_path: Path) -> None:
-    make_tree(tmp_path, {"m.py": "import os\nimport os\nimport abc\n"})
-    project = parse_project(tmp_path)
-    keys = [(d.source_file, d.target, d.kind) for d in project.dependencies]
-    assert keys == sorted(set(keys))
-    assert [d.target for d in project.dependencies] == ["abc", "os"]
+    assert not hasattr(project, "dependencies")
+    assert "dependencies" not in project.to_dict()
+    assert [i.target for i in project.files[0].imports] == ["os", "requests"]
 
 
 def test_parser_versions_are_recorded(tmp_path: Path) -> None:

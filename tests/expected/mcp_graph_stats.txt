@@ -1,0 +1,17 @@
+{
+ "stats": {
+  "components": 2,
+  "dependencies": 1,
+  "files": 3,
+  "languages": {
+   "python": 3
+  },
+  "total_lines": 17
+ },
+ "top_hubs": [
+  {
+   "file": "models.py",
+   "imported_by": 1
+  }
+ ]
+}

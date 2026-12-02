@@ -1,0 +1,19 @@
+$ legacy-alchemy search models
+[exit 0]
+
+                   Search: 'models'
+┏━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Module         ┃ Snippet                           ┃
+┡━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ models.py      │ [HUB] .py (python, 6 lines)       │
+│                │   Symbols  : none detected        │
+│                │   Imports…                        │
+│ test_models.py │ [TEST] test_.py (python, 3 lines) │
+│                │   Symbols  : none detected…       │
+│ service.py     │ …Symbols  : none detected         │
+│                │   Imports  :                      │
+│                │   Used by  : none                 │
+│                │   Tier     : service              │
+└────────────────┴───────────────────────────────────┘
+
+  3 result(s)

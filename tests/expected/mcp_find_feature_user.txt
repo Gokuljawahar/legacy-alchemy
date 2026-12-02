@@ -1,0 +1,18 @@
+{
+ "count": 2,
+ "files": [
+  {
+   "language": "python",
+   "lines": 6,
+   "path": "models.py",
+   "symbol": "User"
+  },
+  {
+   "language": "python",
+   "lines": 8,
+   "path": "service.py",
+   "symbol": "get_user"
+  }
+ ],
+ "keyword": "user"
+}

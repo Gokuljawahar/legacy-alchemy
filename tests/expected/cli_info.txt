@@ -1,0 +1,12 @@
+$ legacy-alchemy info
+[exit 0]
+
+  legacy-alchemy project
+
+  Name              demo
+  Description       —
+  Created           <TS>
+  Version           legacy-alchemy 0.1.0
+  Config            <ROOT>/.legacy-alchemy/config.toml
+  Pipeline          completed  (3 modules tracked)
+  Source root       src

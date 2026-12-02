@@ -1,0 +1,32 @@
+$ legacy-alchemy ask how is auth tested --role qa_engineer
+[exit 0]
+
+  Agent: QA Engineer
+  Question: how is auth tested
+
+QA Engineer
+
+Relevant files
+
+ • test_models.py
+
+Concerns / findings
+
+ • 2 production file(s) have no test file importing them
+ • No mock/stub files found — external dependencies may not be isolated in tests
+
+Recommendations
+
+ • Write characterisation tests (golden-master) on the legacy code before rewriting
+ • Identify all external dependencies and add test doubles before migration
+ • Prioritise contract tests on the API surface — they survive rewrites
+ • Add mutation testing after achieving basic coverage to find weak assertions
+ • Track coverage per module in CI to prevent regression during migration
+ • Highest risk: models.py — add tests here first
+
+Additional context
+
+ • test_files: 1
+ • untested_files: 2
+ • mock_files: 0
+ • untested_list: ['models.py', 'service.py']

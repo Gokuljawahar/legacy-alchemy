@@ -1,0 +1,3 @@
+$ legacy-alchemy search charge_payment
+[exit 0]
+No modules matched 'charge_payment'
