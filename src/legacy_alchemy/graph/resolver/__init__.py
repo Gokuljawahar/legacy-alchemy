@@ -60,7 +60,16 @@ def _edge_from_target(
     the dotted name with import aliases expanded (`np.zeros` -> `numpy.zeros`).
     """
     if isinstance(t, TNode):
-        return Edge(kind, src.node_id, t.node.node_id, text, line, t.label, t.reason)
+        return Edge(
+            kind,
+            src.node_id,
+            t.node.node_id,
+            text,
+            line,
+            t.label,
+            t.reason,
+            t.candidates,
+        )
     if isinstance(t, TModule):
         return Edge(kind, src.node_id, None, text, line, "unresolved", module_reason)
     if isinstance(t, TExternal):

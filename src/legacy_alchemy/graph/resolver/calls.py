@@ -43,6 +43,7 @@ class NameResolver:
         self._bases: dict[str, list[Target]] = {}
         self._module_level: dict[str, list[Node]] | None = None
         self._methods: dict[str, list[Node]] | None = None
+        self._subclasses: dict[str, list[Node]] | None = None
 
     # -- project-wide indexes (built on first use) --------------------------
 
@@ -259,11 +260,74 @@ class NameResolver:
             if cls is not None and self.lookup_name(from_node, first) is None:
                 if len(parts) > 2:
                     return TUnresolved("unknown-receiver", text)
-                return self.class_member(cls, parts[1], "self-method")
+                return self._with_overrides(
+                    cls, parts[1], self.class_member(cls, parts[1], "self-method")
+                )
         found = self.lookup_name(from_node, first)
         if found is not None:
             return self._walk(found, parts[1:], text)
         return self._unbound(from_node, first, parts, text, call)
+
+    # -- subclasses -----------------------------------------------------------
+
+    def _subclass_index(self) -> dict[str, list[Node]]:
+        """Direct project subclasses of each project class, by class node id."""
+        if self._subclasses is None:
+            table: dict[str, list[Node]] = {}
+            for n in self.ix.nodes:
+                if n.kind != "class" or n.path not in self.ix.python_files:
+                    continue
+                for base in self.bases_of(n):
+                    if isinstance(base, TNode) and base.node.kind == "class":
+                        table.setdefault(base.node.node_id, []).append(n)
+            self._subclasses = table
+        return self._subclasses
+
+    def overriders(self, cls: Node, name: str) -> list[Node]:
+        """Definitions of *name* in project subclasses of *cls*, at any depth.
+
+        `self.name()` inside *cls* runs the subclass's version whenever the
+        object is an instance of that subclass.
+        """
+        index = self._subclass_index()
+        found: dict[str, Node] = {}
+        seen = {cls.node_id}
+        queue = list(index.get(cls.node_id, []))
+        while queue:
+            sub = queue.pop(0)
+            if sub.node_id in seen:
+                continue
+            seen.add(sub.node_id)
+            own = [
+                n
+                for n in self.ix.named_children(sub, name)
+                if n.kind in _CALLABLE_KINDS
+            ]
+            if own:
+                found[own[-1].node_id] = own[-1]
+            queue.extend(index.get(sub.node_id, []))
+        return [found[k] for k in sorted(found)]
+
+    def _with_overrides(self, cls: Node, name: str, target: Target) -> Target:
+        """Downgrade a `self.name` target that a project subclass overrides.
+
+        Static binding to the class's own definition is only certain when no
+        subclass redefines the name. Otherwise the call may run the override,
+        so the label is at best `heuristic`, and the overrides are listed.
+        Subclasses outside the project cannot be seen and are not considered.
+        """
+        if not isinstance(target, TNode):
+            return target
+        over = self.overriders(cls, name)
+        if not over:
+            return target
+        reason = "may-be-overridden" if target.label == "exact" else target.reason
+        return replace(
+            target,
+            label="heuristic",
+            reason=reason,
+            candidates=tuple(n.node_id for n in over),
+        )
 
     def _unbound(
         self, from_node: Node, first: str, parts: list[str], text: str, call: bool

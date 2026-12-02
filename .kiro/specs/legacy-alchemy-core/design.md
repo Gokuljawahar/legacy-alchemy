@@ -181,7 +181,7 @@ An edge is `unresolved` exactly when `dst_id` is empty. A chain takes the weakes
 
 **Name resolution for calls and base classes**, in order:
 1. A definition or import binding in the visible scopes, innermost first. Enclosing class scopes are skipped from inside a method, as in Python. A name both defined and imported in one scope is `unresolved: multiple-bindings`. Two imports binding one name to different targets are `unresolved: ambiguous-binding`.
-2. `self.x` / `cls.x` in a method: the class, then its bases left to right. Own method `exact: self-method`; one base `exact: inherited`; several bases `heuristic: mro-approx`; a base that is external or unresolved makes a miss `unresolved: external-base`.
+2. `self.x` / `cls.x` in a method: the class, then its bases left to right. Own method `exact: self-method`; one base `exact: inherited`; several bases `heuristic: mro-approx`; a base that is external or unresolved makes a miss `unresolved: external-base`. **If any project subclass, at any depth, redefines `x`, the call may run the override, so the label drops to `heuristic: may-be-overridden`** (an existing heuristic keeps its own reason) and `candidates` lists the overriding definitions. A subclass on a different branch does not count, and `super().x()` and `Class.x(self)` name their target, so they stay `exact`.
 3. `super().x`: single resolved base `exact: super-single-base`, several `heuristic: super-mro-approx`.
 4. `module.name`, `Class.member`, re-exports through a package `__init__` (`exact: reexport`), and submodules.
 5. `from m import *`: names defined in a project module are `heuristic: star-import`; two stars supplying one name are `unresolved: ambiguous-star`; a name that might come from a star-imported module we cannot see (external, partial) is `unresolved: possible-star-import:<module>`. A star import that shadows a builtin is not detected.
@@ -191,9 +191,25 @@ An edge is `unresolved` exactly when `dst_id` is empty. A chain takes the weakes
 
 External targets are `unresolved: external:stdlib` or `external:third_party`, with `dst_ref` set to the dotted name with import aliases expanded (`np.zeros` becomes `numpy.zeros`). A call through a dynamic expression is `unresolved: dynamic`.
 
-**Reason codes** are a closed vocabulary, asserted by a test (`REASONS` in `tests/graph/test_resolver_project.py`): `containment, module, submodule, relative, relative-in-namespace-dir, package-over-module, shadows-stdlib, namespace-package, scope, import, module-attr, reexport, star-import, class-member, self-method, inherited, mro-approx, super-single-base, super-mro-approx, unique-name, unique-method-name, redefined:N` (resolved); `dynamic, builtin, external:stdlib, external:third_party, unknown-name, ambiguous-name, ambiguous-method, ambiguous-module, ambiguous-star, ambiguous-binding, multiple-bindings, unknown-receiver, attribute-not-found, external-base, module-not-found, relative-beyond-root, name-not-in-module, partial-module, possible-star-import:<m>, base-not-a-class, dynamic-base, function-attribute, call-of-module, import-cycle, super-outside-class` (unresolved). Persisting stores `reason` and `candidates` with each edge.
+**Reason codes** are a closed vocabulary, asserted by a test (`REASONS` in `tests/graph/test_resolver_project.py`): `containment, module, submodule, relative, relative-in-namespace-dir, package-over-module, shadows-stdlib, namespace-package, scope, import, module-attr, reexport, star-import, class-member, self-method, inherited, mro-approx, super-single-base, super-mro-approx, unique-name, unique-method-name, redefined:N, may-be-overridden` (resolved); `dynamic, builtin, external:stdlib, external:third_party, unknown-name, ambiguous-name, ambiguous-method, ambiguous-module, ambiguous-star, ambiguous-binding, multiple-bindings, unknown-receiver, attribute-not-found, external-base, module-not-found, relative-beyond-root, name-not-in-module, partial-module, possible-star-import:<m>, base-not-a-class, dynamic-base, function-attribute, call-of-module, import-cycle, super-outside-class` (unresolved). Persisting stores `reason` and `candidates` with each edge.
 
-**Known limits.** Polymorphism is not modelled: `self.save()` resolves to the class's own `save` even if a subclass overrides it. Variables are not typed, so `obj.method()` is only ever a heuristic or a refusal. Calls to a class resolve to the class node, not `__init__`. Names bound by assignment (`log = ...`) are not nodes, so `log.info()` is `unknown-receiver`. The builtin list is `dir(builtins)` of the running interpreter.
+**Known limits.** Polymorphism is modelled only through project subclasses: a subclass outside the project, or one created at run time, cannot be seen, so an `exact: self-method` is exact with respect to the project. A call to a hook that only subclasses define (template method) finds no definition in the class and is `unresolved: attribute-not-found`; the subclasses that define it are not listed. Variables are not typed, so `obj.method()` is only ever a heuristic or a refusal. Calls to a class resolve to the class node, not `__init__`. Names bound by assignment (`log = ...`) are not nodes, so `log.info()` is `unknown-receiver`. The builtin list is `dir(builtins)` of the running interpreter.
+
+**Mutation check.** `python tests/graph/mutation_check.py` applies each of these edits to the resolver in turn and fails unless `tests/graph` then fails. A pattern that is not found is an error, not a skip. It must report 11 of 11 caught before a resolver change is merged.
+
+| # | Mutation (what the resolver would do wrong) | Caught by |
+|---|---|---|
+| 1 | pick the first of several same-named functions | `test_two_mains_unimported_call_is_refused` |
+| 2 | pick the first of several same-named methods | `test_same_method_name_on_two_classes_is_refused_for_an_unknown_receiver` |
+| 3 | label a unique-method-name match `exact` | `test_method_name_that_exists_once_is_a_heuristic` |
+| 4 | make class-body names visible inside methods | `test_class_body_names_are_not_visible_inside_methods` |
+| 5 | label a star-import match `exact` | `test_name_supplied_by_one_star_import_is_a_heuristic` |
+| 6 | label a local module shadowing the stdlib `exact` | `test_local_module_shadowing_the_stdlib_is_a_heuristic` |
+| 7 | report a name missing from a partial module as undefined | `test_star_import_of_a_partial_module_is_refused` |
+| 8 | treat two bases as single inheritance | `test_inherited_method_with_two_bases_is_only_a_heuristic` |
+| 9 | keep a self call `exact` although a subclass overrides it | `test_self_call_that_a_subclass_overrides_is_only_a_heuristic` |
+| 10 | look for overrides in direct subclasses only | `test_override_two_levels_down_still_counts` |
+| 11 | pick the first of two import roots instead of refusing | `test_same_package_name_under_two_import_roots_is_refused` |
 
 **Parse errors and partial files.** A file with parse diagnostics keeps its module node, flagged `parse_status = "partial"`, and its symbols are *unknown*, not absent. The rules that follow from that:
 - a name looked up in a partial module and not found is `unresolved: partial-module`, never `name-not-in-module`;

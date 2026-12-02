@@ -222,6 +222,174 @@ def test_call_in_a_class_body_belongs_to_the_class_and_sees_module_names(
     expect(call(r, "k.K", "make"), "exact", "scope", "k.py::k.make")
 
 
+# --- subclass overrides --------------------------------------------------------
+
+OVERRIDES = {
+    "tpl.py": (
+        "class Base:\n"
+        "    def run(self):\n        return self.step()\n"
+        "    def step(self):\n        return 1\n"
+        "    def go(self):\n        return self.stable()\n"
+        "    def stable(self):\n        return 2\n"
+        "    def other(self):\n        return self.never_overridden()\n"
+        "    def never_overridden(self):\n        return 3\n"
+        "    def explicit(self):\n        return Base.step(self)\n\n"
+        "class Child(Base):\n"
+        "    def step(self):\n        return super().step() + 1\n"
+        "    def also(self):\n        return self.step()\n\n"
+        "class Grand(Child):\n"
+        "    def stable(self):\n        return 4\n\n"
+        "class Sibling(Base):\n"
+        "    def mine(self):\n        return self.step()\n"
+    ),
+    "chain.py": (
+        "class A:\n    def save(self):\n        return 1\n\n"
+        "class C(A):\n    def go(self):\n        return self.save()\n\n"
+        "class D(C):\n    def save(self):\n        return 2\n"
+    ),
+}
+
+
+def test_self_call_that_a_subclass_overrides_is_only_a_heuristic(
+    tmp_path: Path,
+) -> None:
+    """`Base.run` calls `self.step()`. `Child` redefines `step`, so for a Child
+    instance the call runs `Child.step`. `exact` would claim Base.step."""
+    r = resolve_tree(tmp_path, OVERRIDES)
+    expect(
+        call(r, "tpl.Base.run", "self.step"),
+        "heuristic",
+        "may-be-overridden",
+        "tpl.py::tpl.Base.step",
+        candidates=("tpl.py::tpl.Child.step",),
+    )
+
+
+def test_override_two_levels_down_still_counts(tmp_path: Path) -> None:
+    r = resolve_tree(tmp_path, OVERRIDES)
+    expect(
+        call(r, "tpl.Base.go", "self.stable"),
+        "heuristic",
+        "may-be-overridden",
+        "tpl.py::tpl.Base.stable",
+        candidates=("tpl.py::tpl.Grand.stable",),
+    )
+
+
+def test_self_call_with_no_override_stays_exact(tmp_path: Path) -> None:
+    r = resolve_tree(tmp_path, OVERRIDES)
+    expect(
+        call(r, "tpl.Base.other", "self.never_overridden"),
+        "exact",
+        "self-method",
+        "tpl.py::tpl.Base.never_overridden",
+        candidates=(),
+    )
+
+
+def test_a_class_below_the_override_is_not_affected(tmp_path: Path) -> None:
+    """`Child.also` calls `self.step()`. Child defines it itself and Grand does
+    not override it, so every receiver runs `Child.step`."""
+    r = resolve_tree(tmp_path, OVERRIDES)
+    expect(
+        call(r, "tpl.Child.also", "self.step"),
+        "exact",
+        "self-method",
+        "tpl.py::tpl.Child.step",
+    )
+
+
+def test_a_sibling_subclass_override_does_not_affect_other_branches(
+    tmp_path: Path,
+) -> None:
+    """`Sibling` and `Child` both extend `Base`, but a Sibling instance is never a
+    Child, so `Child.step` cannot be the target of `Sibling.mine`'s call. The
+    target is still Base's `step` and `Sibling` has no subclass that redefines it."""
+    r = resolve_tree(tmp_path, OVERRIDES)
+    expect(
+        call(r, "tpl.Sibling.mine", "self.step"),
+        "exact",
+        "inherited",
+        "tpl.py::tpl.Base.step",
+    )
+
+
+def test_super_and_explicit_class_calls_are_bound_statically(tmp_path: Path) -> None:
+    """`super().step()` and `Base.step(self)` name their target. An override
+    elsewhere cannot change them, so they stay `exact`."""
+    r = resolve_tree(tmp_path, OVERRIDES)
+    expect(
+        call(r, "tpl.Child.step", "super().step"),
+        "exact",
+        "super-single-base",
+        "tpl.py::tpl.Base.step",
+    )
+    expect(
+        call(r, "tpl.Base.explicit", "Base.step"),
+        "exact",
+        "class-member",
+        "tpl.py::tpl.Base.step",
+    )
+
+
+def test_inherited_target_overridden_further_down_is_a_heuristic(
+    tmp_path: Path,
+) -> None:
+    """`C.go` calls `self.save()`, found in `A`. `D(C)` redefines it."""
+    r = resolve_tree(tmp_path, OVERRIDES)
+    expect(
+        call(r, "chain.C.go", "self.save"),
+        "heuristic",
+        "may-be-overridden",
+        "chain.py::chain.A.save",
+        candidates=("chain.py::chain.D.save",),
+    )
+
+
+def test_two_override_candidates_are_all_listed(tmp_path: Path) -> None:
+    r = resolve_tree(
+        tmp_path,
+        {
+            "m.py": (
+                "class Base:\n    def run(self):\n        return self.hook()\n"
+                "    def hook(self):\n        return 0\n\n"
+                "class One(Base):\n    def hook(self):\n        return 1\n\n"
+                "class Two(Base):\n    def hook(self):\n        return 2\n"
+            )
+        },
+    )
+    expect(
+        call(r, "m.Base.run", "self.hook"),
+        "heuristic",
+        "may-be-overridden",
+        "m.py::m.Base.hook",
+        candidates=("m.py::m.One.hook", "m.py::m.Two.hook"),
+    )
+
+
+def test_an_existing_heuristic_keeps_its_own_reason_but_gains_the_candidates(
+    tmp_path: Path,
+) -> None:
+    r = resolve_tree(
+        tmp_path,
+        {
+            "m.py": (
+                "class A:\n    def hook(self):\n        return 0\n\n"
+                "class B:\n    def hook(self):\n        return 1\n\n"
+                "class D(A, B):\n    def run(self):\n        return self.hook()\n\n"
+                "class E(D):\n    def hook(self):\n        return 2\n"
+            )
+        },
+    )
+    expect(
+        call(r, "m.D.run", "self.hook"),
+        "heuristic",
+        "mro-approx",
+        "m.py::m.A.hook",
+        candidates=("m.py::m.E.hook",),
+    )
+
+
 # --- local modules that shadow other modules ----------------------------------
 
 

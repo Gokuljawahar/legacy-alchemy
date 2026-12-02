@@ -29,7 +29,7 @@ REASONS = re.compile(
     r"package-over-module|shadows-stdlib|namespace-package|scope|import|module-attr|"
     r"reexport|star-import|class-member|self-method|inherited|mro-approx|"
     r"super-single-base|super-mro-approx|unique-name|unique-method-name|"
-    r"redefined:\d+|dynamic|builtin|external:(stdlib|third_party)|unknown-name|"
+    r"redefined:\d+|may-be-overridden|dynamic|builtin|external:(stdlib|third_party)|unknown-name|"
     r"ambiguous-(name|method|module|star|binding)|multiple-bindings|"
     r"unknown-receiver|attribute-not-found|external-base|module-not-found|"
     r"relative-beyond-root|name-not-in-module|partial-module|"

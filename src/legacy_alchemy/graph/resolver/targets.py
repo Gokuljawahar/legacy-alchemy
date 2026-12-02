@@ -17,6 +17,8 @@ class TNode:
     node: Node
     label: Resolution
     reason: str
+    #: other project definitions the call may dispatch to (subclass overrides)
+    candidates: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
