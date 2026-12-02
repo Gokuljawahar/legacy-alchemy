@@ -283,11 +283,14 @@ class MigrationState:
     def remove_missing(self, keep: set[str]) -> int:
         """Drop tracked modules whose files are no longer in the scan."""
         db = self._ensure_db()
-        gone = [row["relative_path"] for row in db["modules"].rows
-                if row["relative_path"] not in keep]
+        gone = [
+            row["relative_path"]
+            for row in _tbl(db, "modules").rows
+            if row["relative_path"] not in keep
+        ]
         for rel in gone:
-            db["business_rules"].delete_where("relative_path = ?", [rel])
-            db["modules"].delete(rel)
+            _tbl(db, "business_rules").delete_where("relative_path = ?", [rel])
+            _tbl(db, "modules").delete(rel)
         if gone:
             _sync_fts(db)
         return len(gone)
@@ -295,7 +298,9 @@ class MigrationState:
     def clear_spec(self, relative_path: str) -> None:
         """Forget a module's spec path (its spec is missing or out of date)."""
         db = self._ensure_db()
-        db["modules"].update(relative_path, {"spec_path": "", "updated_at": _now()})
+        _tbl(db, "modules").update(
+            relative_path, {"spec_path": "", "updated_at": _now()}
+        )
 
     def set_module_status(
         self,

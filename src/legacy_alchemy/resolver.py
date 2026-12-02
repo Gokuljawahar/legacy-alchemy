@@ -25,15 +25,17 @@ from pathlib import PurePosixPath
 from legacy_alchemy.parsing import MODULE_SCOPE, ImportRef, SymbolDef
 from legacy_alchemy.scanner import FileNode
 
-SymbolKey = tuple[str, str]            # (relative_path, qualname)
-CallerKey = tuple[str, str | None]     # qualname None => module-level code
+SymbolKey = tuple[str, str]  # (relative_path, qualname)
+CallerKey = tuple[str, str | None]  # qualname None => module-level code
 
 
 @dataclass
 class Resolution:
     import_edges: set[tuple[str, str]] = field(default_factory=set)
     external_imports: dict[str, list[str]] = field(default_factory=dict)
-    call_edges: dict[tuple[CallerKey, SymbolKey], list[int]] = field(default_factory=dict)
+    call_edges: dict[tuple[CallerKey, SymbolKey], list[int]] = field(
+        default_factory=dict
+    )
     calls_total: int = 0
     calls_resolved: int = 0
 
@@ -43,9 +45,9 @@ class _ModuleIndex:
 
     def __init__(self, nodes: list[FileNode]) -> None:
         paths = {n.relative_path for n in nodes if n.language == "python"}
-        self.dotted: dict[str, str] = {}       # path -> dotted name
+        self.dotted: dict[str, str] = {}  # path -> dotted name
         self.is_package: dict[str, bool] = {}  # path -> is an __init__.py
-        self._root: dict[str, str] = {}        # path -> import root dir
+        self._root: dict[str, str] = {}  # path -> import root dir
         self._by_name: dict[str, list[str]] = {}
 
         for path in sorted(paths):
@@ -59,7 +61,7 @@ class _ModuleIndex:
             names = [self._dotted_name(rel), self._dotted_name(p)]
             self.is_package[path] = p.name == "__init__.py"
             self.dotted[path] = names[0]
-            for name in dict.fromkeys(names):   # de-duplicate, keep order
+            for name in dict.fromkeys(names):  # de-duplicate, keep order
                 if name:
                     self._by_name.setdefault(name, []).append(path)
 
@@ -94,7 +96,7 @@ class _ModuleIndex:
 @dataclass
 class _Binding:
     path: str
-    symbol: str | None = None   # None => the binding is a whole module
+    symbol: str | None = None  # None => the binding is a whole module
 
 
 def _prefixes(qualname: str) -> list[str]:
@@ -122,7 +124,9 @@ def resolve(nodes: list[FileNode]) -> Resolution:
         for ref in node.parsed.imports:
             target, binding_key, binding = _resolve_import(index, src, ref)
             if target is None:
-                if ref.level == 0:   # relative imports that miss are broken, not external
+                if (
+                    ref.level == 0
+                ):  # relative imports that miss are broken, not external
                     external.append(ref.module)
                 continue
             if target != src:
@@ -142,7 +146,7 @@ def resolve(nodes: list[FileNode]) -> Resolution:
             return None
         if b.symbol is not None:
             return follow(b.path, b.symbol + ("." + tail if tail else ""), depth + 1)
-        if tail:   # re-exported module, e.g. ``from . import sub`` then ``sub.func``
+        if tail:  # re-exported module, e.g. ``from . import sub`` then ``sub.func``
             return follow(b.path, tail, depth + 1)
         return None
 
@@ -197,7 +201,10 @@ def resolve(nodes: list[FileNode]) -> Resolution:
             dst = resolve_target(src, call.caller, call.target)
             if dst is None:
                 continue
-            caller_key: CallerKey = (src, None if call.caller == MODULE_SCOPE else call.caller)
+            caller_key: CallerKey = (
+                src,
+                None if call.caller == MODULE_SCOPE else call.caller,
+            )
             out.call_edges.setdefault((caller_key, dst), []).append(call.line)
             out.calls_resolved += 1
 

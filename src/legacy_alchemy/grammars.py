@@ -25,11 +25,11 @@ import shutil
 import subprocess
 import sys
 import tomllib
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
-from typing import Callable
 
 from tree_sitter import Language, Parser
 
@@ -48,12 +48,13 @@ class GrammarError(RuntimeError):
 # Catalog
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class GrammarSpec:
     id: str
     repo: str
     commit: str
-    path: str = "."           # grammar directory inside the repo (monorepos)
+    path: str = "."  # grammar directory inside the repo (monorepos)
     license: str = ""
 
     @property
@@ -67,12 +68,12 @@ class LanguageSpec:
     label: str
     family: str
     extensions: tuple[str, ...]
-    grammar: str | None              # None => indexed but not parsed (e.g. copybooks)
-    query: str | None = None         # file name in languages/queries/
+    grammar: str | None  # None => indexed but not parsed (e.g. copybooks)
+    query: str | None = None  # file name in languages/queries/
     case_insensitive: bool = True
-    status: str = "experimental"     # validated | experimental
+    status: str = "experimental"  # validated | experimental
     notes: str = ""
-    content_pattern: str = ""        # disambiguates shared extensions
+    content_pattern: str = ""  # disambiguates shared extensions
 
 
 @dataclass(frozen=True)
@@ -107,13 +108,19 @@ def catalog() -> Catalog:
     cat = Catalog()
     for gid, g in data.get("grammars", {}).items():
         cat.grammars[gid] = GrammarSpec(id=gid, **g)
-    for lid, l in data.get("languages", {}).items():
-        l = dict(l)
-        l["extensions"] = tuple(l.get("extensions", ()))
-        l["grammar"] = l.get("grammar") or None
-        cat.languages[lid] = LanguageSpec(id=lid, **l)
-        if cat.languages[lid].grammar and cat.languages[lid].grammar not in cat.grammars:
-            raise GrammarError(f"language {lid!r} references unknown grammar {cat.languages[lid].grammar!r}")
+    for lid, entry in data.get("languages", {}).items():
+        entry = dict(entry)
+        entry["extensions"] = tuple(entry.get("extensions", ()))
+        entry["grammar"] = entry.get("grammar") or None
+        cat.languages[lid] = LanguageSpec(id=lid, **entry)
+        if (
+            cat.languages[lid].grammar
+            and cat.languages[lid].grammar not in cat.grammars
+        ):
+            raise GrammarError(
+                f"language {lid!r} references unknown grammar "
+                f"{cat.languages[lid].grammar!r}"
+            )
     for uid, u in data.get("unsupported", {}).items():
         u = dict(u)
         u["extensions"] = tuple(u.get("extensions", ()))
@@ -124,6 +131,7 @@ def catalog() -> Catalog:
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
+
 
 def home() -> Path:
     return Path(os.environ.get("LEGACY_ALCHEMY_HOME", Path.home() / ".legacy-alchemy"))
@@ -145,11 +153,21 @@ def is_built(spec: GrammarSpec) -> bool:
 # External tools
 # ---------------------------------------------------------------------------
 
+
 def _run(cmd: list[str], cwd: Path | None = None, timeout: int = 3600) -> None:
-    proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace", timeout=timeout)
+    proc = subprocess.run(
+        cmd,
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+    )
     if proc.returncode != 0:
-        raise GrammarError(f"{' '.join(cmd[:4])}… failed ({proc.returncode}):\n{proc.stderr[-2000:]}")
+        raise GrammarError(
+            f"{' '.join(cmd[:4])}… failed ({proc.returncode}):\n{proc.stderr[-2000:]}"
+        )
 
 
 def _tree_sitter_cli() -> list[str]:
@@ -164,16 +182,19 @@ def _tree_sitter_cli() -> list[str]:
     if npx:
         return [npx, "--yes", f"tree-sitter-cli@{TREE_SITTER_CLI_VERSION}"]
     raise GrammarError(
-        "This grammar needs `tree-sitter generate`, but the tree-sitter CLI was not found. "
+        "This grammar needs `tree-sitter generate`, but the tree-sitter CLI was not "
+        "found. "
         "Install Node.js (for npx) or set LEGACY_ALCHEMY_TREE_SITTER to the CLI path."
     )
 
 
 def _zig_cc() -> list[str]:
     try:
-        import ziglang  # noqa: F401
-    except ImportError as exc:   # pragma: no cover - declared dependency
-        raise GrammarError("The `ziglang` package is required to compile grammars.") from exc
+        import ziglang  # type: ignore[import-untyped]  # noqa: F401
+    except ImportError as exc:  # pragma: no cover - declared dependency
+        raise GrammarError(
+            "The `ziglang` package is required to compile grammars."
+        ) from exc
     return [sys.executable, "-m", "ziglang", "cc"]
 
 
@@ -181,8 +202,13 @@ def _zig_cc() -> list[str]:
 # Build
 # ---------------------------------------------------------------------------
 
-def build(spec: GrammarSpec, *, force: bool = False,
-          log: Callable[[str], None] = lambda _m: None) -> Path:
+
+def build(
+    spec: GrammarSpec,
+    *,
+    force: bool = False,
+    log: Callable[[str], None] = lambda _m: None,
+) -> Path:
     """Clone, (generate,) compile and cache one grammar. Returns the library path."""
     if is_built(spec) and not force:
         return library_path(spec)
@@ -207,9 +233,16 @@ def build(spec: GrammarSpec, *, force: bool = False,
 
     # 2. tree-sitter generate, only if the repo doesn't ship parser.c
     if not (src / "parser.c").exists():
-        log(f"{spec.id}: generating parser.c (tree-sitter generate — can take many minutes)")
+        log(
+            f"{spec.id}: generating parser.c (tree-sitter generate — can take many "
+            f"minutes)"
+        )
         if (src / "grammar.json").exists():
-            _run([*_tree_sitter_cli(), "generate", "src/grammar.json"], cwd=gdir, timeout=7200)
+            _run(
+                [*_tree_sitter_cli(), "generate", "src/grammar.json"],
+                cwd=gdir,
+                timeout=7200,
+            )
         else:
             _run([*_tree_sitter_cli(), "generate"], cwd=gdir, timeout=7200)
 
@@ -220,22 +253,46 @@ def build(spec: GrammarSpec, *, force: bool = False,
         sources.append(scanner_c)
     elif scanner_cc.exists():
         sources.append(scanner_cc)
-    compiler = _zig_cc() if not scanner_cc.exists() else [sys.executable, "-m", "ziglang", "c++"]
+    compiler = (
+        _zig_cc()
+        if not scanner_cc.exists()
+        else [sys.executable, "-m", "ziglang", "c++"]
+    )
     lib = library_path(spec)
     log(f"{spec.id}: compiling {', '.join(s.name for s in sources)}")
     # -Wno-error=implicit-function-declaration: some upstream scanners omit
     # <ctype.h>; clang >= 16 rejects that by default, older compilers accepted it.
-    _run([*compiler, "-shared", "-O2", "-fPIC", "-w",
-          "-Wno-error=implicit-function-declaration",
-          f"-I{src}", *map(str, sources), "-o", str(lib)],
-         timeout=3600)
+    _run(
+        [
+            *compiler,
+            "-shared",
+            "-O2",
+            "-fPIC",
+            "-w",
+            "-Wno-error=implicit-function-declaration",
+            f"-I{src}",
+            *map(str, sources),
+            "-o",
+            str(lib),
+        ],
+        timeout=3600,
+    )
 
     # 4. record the exported symbol name
     name = json.loads((src / "grammar.json").read_text(encoding="utf-8"))["name"]
-    (out_dir / "meta.json").write_text(json.dumps({
-        "id": spec.id, "repo": spec.repo, "commit": spec.commit, "path": spec.path,
-        "symbol": f"tree_sitter_{name}", "license": spec.license,
-    }, indent=2))
+    (out_dir / "meta.json").write_text(
+        json.dumps(
+            {
+                "id": spec.id,
+                "repo": spec.repo,
+                "commit": spec.commit,
+                "path": spec.path,
+                "symbol": f"tree_sitter_{name}",
+                "license": spec.license,
+            },
+            indent=2,
+        )
+    )
     # keep the node-types for query authoring; drop the clone to save space
     shutil.copy2(src / "node-types.json", out_dir / "node-types.json")
     shutil.rmtree(work, ignore_errors=True)
@@ -243,8 +300,13 @@ def build(spec: GrammarSpec, *, force: bool = False,
     return lib
 
 
-def build_many(ids: list[str], *, force: bool = False, workers: int | None = None,
-               log: Callable[[str], None] = lambda _m: None) -> dict[str, str]:
+def build_many(
+    ids: list[str],
+    *,
+    force: bool = False,
+    workers: int | None = None,
+    log: Callable[[str], None] = lambda _m: None,
+) -> dict[str, str]:
     """Build several grammars in parallel. Returns {grammar_id: "ok" | error}."""
     cat = catalog()
     results: dict[str, str] = {}
@@ -253,7 +315,7 @@ def build_many(ids: list[str], *, force: bool = False, workers: int | None = Non
         try:
             build(cat.grammars[gid], force=force, log=log)
             return gid, "ok"
-        except Exception as exc:   # report, keep building the others
+        except Exception as exc:  # report, keep building the others
             return gid, str(exc)
 
     with ThreadPoolExecutor(max_workers=workers or min(8, os.cpu_count() or 2)) as pool:
@@ -269,7 +331,7 @@ def build_many(ids: list[str], *, force: bool = False, workers: int | None = Non
 _PyCapsule_New = ctypes.pythonapi.PyCapsule_New
 _PyCapsule_New.restype = ctypes.py_object
 _PyCapsule_New.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]
-_loaded_libs: list[ctypes.CDLL] = []   # keep DLL handles alive for the process
+_loaded_libs: list[ctypes.CDLL] = []  # keep DLL handles alive for the process
 
 
 @cache
@@ -277,7 +339,8 @@ def load_language(grammar_id: str) -> Language:
     spec = catalog().grammars[grammar_id]
     if not is_built(spec):
         raise GrammarError(
-            f"Grammar {grammar_id!r} is not built. Run `legacy-alchemy grammars build {grammar_id}`."
+            f"Grammar {grammar_id!r} is not built. Run `legacy-alchemy grammars build "
+            f"{grammar_id}`."
         )
     meta = json.loads((grammar_dir(spec) / "meta.json").read_text())
     lib = ctypes.CDLL(str(library_path(spec)))

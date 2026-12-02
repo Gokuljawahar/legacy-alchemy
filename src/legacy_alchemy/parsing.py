@@ -42,6 +42,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 from tree_sitter import Node, Query, QueryCursor, QueryError
 
@@ -55,39 +56,41 @@ class SymbolDef:
     name: str
     qualname: str
     kind: str
-    start_line: int           # 1-based, inclusive
-    end_line: int             # 1-based, inclusive
+    start_line: int  # 1-based, inclusive
+    end_line: int  # 1-based, inclusive
     parent: str | None = None
 
 
 @dataclass(frozen=True)
 class Reference:
-    kind: str                 # call | include | data
-    target: str               # normalised name
+    kind: str  # call | include | data
+    target: str  # normalised name
     line: int
-    caller: str | None        # qualname of the enclosing definition, None = file level
-    scope: str = "any"        # calls: local | program | any
-    data_kind: str = ""       # data: table | file | dataset | queue | screen
-    op: str = ""              # data: read | write | update | delete | access
-    via: str = ""             # variable the target was resolved through, if any
+    caller: str | None  # qualname of the enclosing definition, None = file level
+    scope: str = "any"  # calls: local | program | any
+    data_kind: str = ""  # data: table | file | dataset | queue | screen
+    op: str = ""  # data: read | write | update | delete | access
+    via: str = ""  # variable the target was resolved through, if any
 
 
 @dataclass(frozen=True)
 class ImportRef:
     """One imported name (Python). ``import a, b`` yields two ImportRefs."""
-    module: str               # "a.b"; "" for ``from . import x``
-    name: str | None = None   # None => ``import a.b``; "*" => star import
+
+    module: str  # "a.b"; "" for ``from . import x``
+    name: str | None = None  # None => ``import a.b``; "*" => star import
     alias: str | None = None
-    level: int = 0            # leading dots of a relative import
-    raw: str = ""             # source line as written
+    level: int = 0  # leading dots of a relative import
+    raw: str = ""  # source line as written
     line: int = 0
 
 
 @dataclass(frozen=True)
 class CallRef:
     """A call site whose callee is a plain dotted name (Python)."""
-    target: str               # e.g. "func", "self.save", "models.User"
-    caller: str               # enclosing qualname, or MODULE_SCOPE
+
+    target: str  # e.g. "func", "self.save", "models.User"
+    caller: str  # enclosing qualname, or MODULE_SCOPE
     line: int
 
 
@@ -98,16 +101,16 @@ class ParsedFile:
     references: list[Reference] = field(default_factory=list)
     imports: list[ImportRef] = field(default_factory=list)
     calls: list[CallRef] = field(default_factory=list)
-    parsed: bool = False      # False => no grammar for this language
+    parsed: bool = False  # False => no grammar for this language
     error_nodes: int = 0
-    error_lines: int = 0      # source lines covered by ERROR nodes
-    error: str = ""           # fatal problem (grammar missing, query broken…)
+    error_lines: int = 0  # source lines covered by ERROR nodes
+    error: str = ""  # fatal problem (grammar missing, query broken…)
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, d: dict) -> "ParsedFile":
+    def from_dict(cls, d: dict[str, Any]) -> ParsedFile:
         return cls(
             module_names=list(d.get("module_names", [])),
             symbols=[SymbolDef(**s) for s in d.get("symbols", [])],
@@ -141,8 +144,12 @@ _SQL_STRING = re.compile(r"'(?:[^']|'')*'")
 _SQL_NAME = r'"?[A-Za-z_#@$][\w#@$]*"?(?:\s*\.\s*"?[A-Za-z_#@$][\w#@$]*"?)?'
 _SQL_TABLE = re.compile(
     r"\b(FROM|JOIN|INTO|UPDATE)\s+("
-    + _SQL_NAME + r"(?:\s*(?:\w+\s*)?,\s*" + _SQL_NAME + r")*)",
-    re.I)
+    + _SQL_NAME
+    + r"(?:\s*(?:\w+\s*)?,\s*"
+    + _SQL_NAME
+    + r")*)",
+    re.I,
+)
 _SQL_LIST_ITEM = re.compile(_SQL_NAME)
 _SQL_NOT_TABLES = {"SELECT", "DUAL", "WHERE", "SET", "VALUES"}
 
@@ -153,12 +160,12 @@ def _sql_tables(sql: str, statement_op: str) -> list[tuple[str, str, int]]:
     Deterministic and approximate: FROM/JOIN -> read (delete in a DELETE),
     INTO -> write (skipped for SELECT … INTO :host-variables), UPDATE -> update.
     Comma lists after FROM are split; aliases are dropped."""
-    text = _SQL_STRING.sub(lambda m: " " * len(m.group(0)), sql)   # keep offsets
+    text = _SQL_STRING.sub(lambda m: " " * len(m.group(0)), sql)  # keep offsets
     out: list[tuple[str, str, int]] = []
     for m in _SQL_TABLE.finditer(text):
         kw = m.group(1).upper()
         if kw == "INTO" and statement_op == "read":
-            continue                        # SELECT … INTO :var is host variables
+            continue  # SELECT … INTO :var is host variables
         op = {"FROM": "read", "JOIN": "read", "INTO": "write", "UPDATE": "update"}[kw]
         if kw == "FROM" and statement_op == "delete":
             op = "delete"
@@ -187,7 +194,8 @@ def _count_errors(root: Node) -> tuple[int, int]:
     """(ERROR/MISSING node count, distinct source lines inside ERROR nodes)."""
     if not root.has_error:
         return 0, 0
-    nodes, lines = 0, set()
+    nodes = 0
+    lines: set[int] = set()
     stack = [root]
     while stack:
         n = stack.pop()
@@ -203,6 +211,7 @@ def _count_errors(root: Node) -> tuple[int, int]:
 # ---------------------------------------------------------------------------
 # Extraction
 # ---------------------------------------------------------------------------
+
 
 def _dotted(node: ast.expr) -> str | None:
     """``a.b.c`` for Name/Attribute chains, None for anything else."""
@@ -230,12 +239,21 @@ def _parse_python(source: str) -> ParsedFile:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             kind = "class" if isinstance(node, ast.ClassDef) else "function"
             qual = f"{scope}.{node.name}" if scope else node.name
-            out.symbols.append(SymbolDef(
-                node.name, qual, kind, node.lineno,
-                node.end_lineno or node.lineno, scope))
+            out.symbols.append(
+                SymbolDef(
+                    node.name,
+                    qual,
+                    kind,
+                    node.lineno,
+                    node.end_lineno or node.lineno,
+                    scope,
+                )
+            )
             # decorators and base classes are evaluated in the enclosing scope
-            outer = [*node.decorator_list,
-                     *(node.bases if isinstance(node, ast.ClassDef) else [])]
+            outer = [
+                *node.decorator_list,
+                *(node.bases if isinstance(node, ast.ClassDef) else []),
+            ]
             for expr in outer:
                 visit(expr, scope)
             for stmt in node.body:
@@ -244,12 +262,21 @@ def _parse_python(source: str) -> ParsedFile:
         if isinstance(node, ast.Import):
             for a in node.names:
                 out.imports.append(
-                    ImportRef(a.name, None, a.asname, 0, raw(node), node.lineno))
+                    ImportRef(a.name, None, a.asname, 0, raw(node), node.lineno)
+                )
             return
         if isinstance(node, ast.ImportFrom):
             for a in node.names:
-                out.imports.append(ImportRef(node.module or "", a.name, a.asname,
-                                             node.level or 0, raw(node), node.lineno))
+                out.imports.append(
+                    ImportRef(
+                        node.module or "",
+                        a.name,
+                        a.asname,
+                        node.level or 0,
+                        raw(node),
+                        node.lineno,
+                    )
+                )
             return
         if isinstance(node, ast.Call):
             target = _dotted(node.func)
@@ -279,7 +306,9 @@ def parse(language_id: str, source: str | bytes) -> ParsedFile:
     except grammars.GrammarError as exc:
         return ParsedFile(error=str(exc))
     except FileNotFoundError:
-        return ParsedFile(error=f"Query file {spec.query!r} for {language_id!r} is missing.")
+        return ParsedFile(
+            error=f"Query file {spec.query!r} for {language_id!r} is missing."
+        )
     except QueryError as exc:
         return ParsedFile(error=f"Query file {spec.query!r} is invalid: {exc}")
 
@@ -292,8 +321,8 @@ def parse(language_id: str, source: str | bytes) -> ParsedFile:
     ci = spec.case_insensitive
     # (start_byte, end_byte, kind, name, start_line, end_line)
     defs: list[tuple[int, int, str, str, int, int]] = []
-    headers: list[tuple[Node, str, str, int]] = []        # (node, kind, name, pattern)
-    refs: list[tuple[int, str, dict]] = []                # (byte, kind, attrs)
+    headers: list[tuple[Node, str, str, int]] = []  # (node, kind, name, pattern)
+    refs: list[tuple[int, str, dict[str, Any]]] = []  # (byte, kind, attrs)
     constant_values: dict[str, set[str]] = {}
 
     for pattern, caps in QueryCursor(query).matches(tree.root_node):
@@ -313,7 +342,8 @@ def parse(language_id: str, source: str | bytes) -> ParsedFile:
                 values = caps.get("constant.value", [])
                 if values:
                     constant_values.setdefault(normalise(_text(node), ci), set()).add(
-                        normalise(_text(values[0]), ci))
+                        normalise(_text(values[0]), ci)
+                    )
                 continue
             if cap == "constant.value" or name_node is None:
                 continue
@@ -327,39 +357,80 @@ def parse(language_id: str, source: str | bytes) -> ParsedFile:
                 if parts[-1] == "header":
                     headers.append((node, parts[1], target, pattern))
                 else:
-                    defs.append((node.start_byte, node.end_byte, parts[1], target,
-                                 node.start_point[0] + 1, node.end_point[0] + 1))
+                    defs.append(
+                        (
+                            node.start_byte,
+                            node.end_byte,
+                            parts[1],
+                            target,
+                            node.start_point[0] + 1,
+                            node.end_point[0] + 1,
+                        )
+                    )
             elif parts[:2] == ["reference", "call"]:
                 scope = parts[2] if len(parts) > 2 else "any"
-                refs.append((name_node.start_byte, "call",
-                             {"target": target, "line": name_node.start_point[0] + 1, "scope": scope}))
+                refs.append(
+                    (
+                        name_node.start_byte,
+                        "call",
+                        {
+                            "target": target,
+                            "line": name_node.start_point[0] + 1,
+                            "scope": scope,
+                        },
+                    )
+                )
             elif parts[:2] == ["reference", "include"]:
-                refs.append((name_node.start_byte, "include",
-                             {"target": target, "line": name_node.start_point[0] + 1}))
+                refs.append(
+                    (
+                        name_node.start_byte,
+                        "include",
+                        {"target": target, "line": name_node.start_point[0] + 1},
+                    )
+                )
             elif parts[:2] == ["reference", "inherit"]:
-                refs.append((name_node.start_byte, "inherit",
-                             {"target": target, "line": name_node.start_point[0] + 1}))
+                refs.append(
+                    (
+                        name_node.start_byte,
+                        "inherit",
+                        {"target": target, "line": name_node.start_point[0] + 1},
+                    )
+                )
             elif parts[:3] == ["reference", "data", "sql"]:
                 op = parts[3] if len(parts) > 3 else "read"
                 for table, table_op, offset in _sql_tables(_text(name_node), op):
-                    refs.append((name_node.start_byte, "data", {
-                        "target": normalise(table, ci),
-                        "line": name_node.start_point[0] + 1 + offset,
-                        "data_kind": "table", "op": table_op,
-                    }))
+                    refs.append(
+                        (
+                            name_node.start_byte,
+                            "data",
+                            {
+                                "target": normalise(table, ci),
+                                "line": name_node.start_point[0] + 1 + offset,
+                                "data_kind": "table",
+                                "op": table_op,
+                            },
+                        )
+                    )
             elif parts[:2] == ["reference", "data"]:
-                refs.append((name_node.start_byte, "data", {
-                    "target": target, "line": name_node.start_point[0] + 1,
-                    "data_kind": parts[2] if len(parts) > 2 else "unknown",
-                    "op": parts[3] if len(parts) > 3 else "access",
-                }))
+                refs.append(
+                    (
+                        name_node.start_byte,
+                        "data",
+                        {
+                            "target": target,
+                            "line": name_node.start_point[0] + 1,
+                            "data_kind": parts[2] if len(parts) > 2 else "unknown",
+                            "op": parts[3] if len(parts) > 3 else "access",
+                        },
+                    )
+                )
 
     defs.extend(_header_extents(headers))
 
     # ---- definitions: de-duplicate, nest by byte range ----------------
     seen: set[tuple[int, int, str]] = set()
     defs.sort(key=lambda d: (d[0], -d[1]))
-    stack: list[tuple[int, str]] = []    # (end_byte, qualname)
+    stack: list[tuple[int, str]] = []  # (end_byte, qualname)
     spans: list[tuple[int, int, str]] = []
     for start, end, kind, name, start_line, end_line in defs:
         if (start, end, name) in seen:
@@ -369,7 +440,9 @@ def parse(language_id: str, source: str | bytes) -> ParsedFile:
             stack.pop()
         parent = stack[-1][1] if stack else None
         qualname = f"{parent}.{name}" if parent else name
-        out.symbols.append(SymbolDef(name, qualname, kind, start_line, end_line, parent))
+        out.symbols.append(
+            SymbolDef(name, qualname, kind, start_line, end_line, parent)
+        )
         stack.append((end, qualname))
         spans.append((start, end, qualname))
 
@@ -386,16 +459,25 @@ def parse(language_id: str, source: str | bytes) -> ParsedFile:
 
     # A qualified match (SCHEMA.TABLE) also fires the unqualified pattern on
     # SCHEMA; drop that shadow match.
-    qualified = {(a["line"], a["target"].split(".")[0]) for _b, k, a in refs
-                 if k == "data" and "." in a["target"]}
+    qualified = {
+        (a["line"], a["target"].split(".")[0])
+        for _b, k, a in refs
+        if k == "data" and "." in a["target"]
+    }
 
-    unique: set[tuple] = set()
+    unique: set[tuple[Any, ...]] = set()
     for byte, kind, attrs in refs:
         if kind == "data" and (attrs["line"], attrs["target"]) in qualified:
             continue
         # Literal-valued variables: CALL WS-PGM / DATASET(WS-FILE) -> the literal
-        if (kind == "data" or attrs.get("scope") == "program") and attrs["target"] in constants:
-            attrs = {**attrs, "via": attrs["target"], "target": constants[attrs["target"]]}
+        if (kind == "data" or attrs.get("scope") == "program") and attrs[
+            "target"
+        ] in constants:
+            attrs = {
+                **attrs,
+                "via": attrs["target"],
+                "target": constants[attrs["target"]],
+            }
         ref = Reference(kind=kind, caller=enclosing(byte), **attrs)
         key = (ref.kind, ref.target, ref.line, ref.scope, ref.data_kind, ref.op)
         if key not in unique:
@@ -429,12 +511,20 @@ def _header_extents(
         group.sort(key=lambda h: h[0].start_byte)
         for gi, (node, kind, name, _p) in enumerate(group):
             last = siblings[-1]
-            for nxt, nkind, _, _p2 in group[gi + 1:]:
+            for nxt, nkind, _, _p2 in group[gi + 1 :]:
                 if rank[nkind] <= rank[kind]:
                     last = siblings[index[nxt.id] - 1]
                     break
-            out.append((node.start_byte, last.end_byte, kind, name,
-                        node.start_point[0] + 1, last.end_point[0] + 1))
+            out.append(
+                (
+                    node.start_byte,
+                    last.end_byte,
+                    kind,
+                    name,
+                    node.start_point[0] + 1,
+                    last.end_point[0] + 1,
+                )
+            )
     return out
 
 

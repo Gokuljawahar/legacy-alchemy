@@ -60,6 +60,7 @@ def _pb_built() -> bool:
 # Detection and decoding (no grammar needed)
 # ---------------------------------------------------------------------------
 
+
 def test_detect_language_from_catalog() -> None:
     assert detect_language(Path("w_main.srw"), "") == "powerbuilder"
     assert detect_language(Path("n_cst_app.SRU"), "") == "powerbuilder"
@@ -77,7 +78,8 @@ def test_decode_utf16_export() -> None:
 
 def test_scan_picks_up_powerbuilder_files(tmp_path: Path) -> None:
     (tmp_path / "w_orders.srw").write_bytes(
-        codecs.BOM_UTF16_LE + WINDOW.encode("utf-16-le"))
+        codecs.BOM_UTF16_LE + WINDOW.encode("utf-16-le")
+    )
     (tmp_path / "d_orders.srd").write_text("release 12;\n")
     langs = {n.relative_path: n.language for n in scan(tmp_path)}
     assert langs == {"w_orders.srw": "powerbuilder", "d_orders.srd": "datawindow"}
@@ -85,9 +87,13 @@ def test_scan_picks_up_powerbuilder_files(tmp_path: Path) -> None:
 
 def test_sql_tables() -> None:
     assert _sql_tables(' x INTO :v FROM "orders" o, dbo.items i', "read") == [
-        ("orders", "read", 0), ("dbo.items", "read", 0)]
+        ("orders", "read", 0),
+        ("dbo.items", "read", 0),
+    ]
     assert _sql_tables(" INTO audit (a) SELECT a FROM src", "write") == [
-        ("audit", "write", 0), ("src", "read", 0)]
+        ("audit", "write", 0),
+        ("src", "read", 0),
+    ]
     assert _sql_tables(" x\nFROM t WHERE n = 'FROM fake'", "read") == [("t", "read", 1)]
 
 
@@ -102,7 +108,8 @@ def test_grammars_list_command() -> None:
 # ---------------------------------------------------------------------------
 
 needs_grammar = pytest.mark.skipif(
-    not _pb_built(), reason="run `legacy-alchemy grammars build powerbuilder`")
+    not _pb_built(), reason="run `legacy-alchemy grammars build powerbuilder`"
+)
 
 
 @needs_grammar
@@ -123,10 +130,14 @@ def test_powerbuilder_structure() -> None:
 @needs_grammar
 def test_powerbuilder_references() -> None:
     pf = parse("powerbuilder", WINDOW)
-    refs = {(r.kind, r.scope if r.kind == "call" else r.data_kind, r.op, r.target,
-             r.caller) for r in pf.references}
-    assert any(r.kind == "inherit" and r.target == "W_SHEET" and r.caller == "W_ORDERS"
-               for r in pf.references)
+    refs = {
+        (r.kind, r.scope if r.kind == "call" else r.data_kind, r.op, r.target, r.caller)
+        for r in pf.references
+    }
+    assert any(
+        r.kind == "inherit" and r.target == "W_SHEET" and r.caller == "W_ORDERS"
+        for r in pf.references
+    )
     assert ("call", "any", "", "SUPER.OPEN", "W_ORDERS.OPEN") in refs
     assert ("call", "program", "", "W_ORDER_DETAIL", "W_ORDERS.OPEN") in refs
     assert ("call", "any", "", "PARENT.OF_SAVE", "W_ORDERS.DW_ORDERS.CLICKED") in refs

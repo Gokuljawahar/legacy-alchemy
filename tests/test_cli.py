@@ -184,6 +184,7 @@ def test_analyze_writes_no_specs(tmp_path: Path) -> None:
 # LLM spec loop (spec_writer): context -> LLM writes -> validate -> save
 # ---------------------------------------------------------------------------
 
+
 def _run(project_root: Path, args: list[str]):
     runner = CliRunner()
     orig = os.getcwd()
@@ -228,6 +229,7 @@ None.
 def _open(project_root: Path):
     from legacy_alchemy.graph import CodeGraph
     from legacy_alchemy.state import MigrationState
+
     ld = project_root / ".legacy-alchemy"
     state = MigrationState()
     state.load(ld)
@@ -244,16 +246,21 @@ def _analyzed(tmp_path: Path):
 
 def test_pending_modules_dependencies_first(tmp_path: Path) -> None:
     from legacy_alchemy.agents import spec_writer
+
     project_root, _ = _analyzed(tmp_path)
     ld, state, graph = _open(project_root)
     try:
-        assert spec_writer.pending_modules(graph, state, ld) == ["models.py", "service.py"]
+        assert spec_writer.pending_modules(graph, state, ld) == [
+            "models.py",
+            "service.py",
+        ]
     finally:
         graph.close()
 
 
 def test_context_has_graph_facts_and_numbered_source(tmp_path: Path) -> None:
     from legacy_alchemy.agents import spec_writer
+
     project_root, _ = _analyzed(tmp_path)
     ld, state, graph = _open(project_root)
     try:
@@ -268,6 +275,7 @@ def test_context_has_graph_facts_and_numbered_source(tmp_path: Path) -> None:
 
 def test_validate_rejects_missing_sections_and_bad_citations() -> None:
     from legacy_alchemy.agents import spec_writer
+
     errors = spec_writer.validate_spec("## Purpose\nx\n## Business Rules\n- rule\n", 3)
     assert any("Missing sections" in e for e in errors)
     assert any("no source citation" in e for e in errors)
@@ -279,6 +287,7 @@ def test_validate_rejects_missing_sections_and_bad_citations() -> None:
 def test_save_spec_marks_ready_and_feeds_dependents(tmp_path: Path) -> None:
     from legacy_alchemy.agents import spec_writer
     from legacy_alchemy.state import ModuleStatus
+
     project_root, _ = _analyzed(tmp_path)
     ld, state, graph = _open(project_root)
     try:
@@ -286,16 +295,22 @@ def test_save_spec_marks_ready_and_feeds_dependents(tmp_path: Path) -> None:
         assert errors == [] and path is not None and path.exists()
         mod = state.modules["models.py"]
         assert mod.status == ModuleStatus.SPEC_READY
-        assert mod.business_rules == ["Authentication currently always succeeds. (L2-L3)"]
+        assert mod.business_rules == [
+            "Authentication currently always succeeds. (L2-L3)"
+        ]
         assert spec_writer.pending_modules(graph, state, ld) == ["service.py"]
         ctx = spec_writer.build_context(graph, state, ld, "service.py")
-        assert ctx["context"]["dependency_specs"][0]["purpose"] == "Defines the User entity."
+        assert (
+            ctx["context"]["dependency_specs"][0]["purpose"]
+            == "Defines the User entity."
+        )
     finally:
         graph.close()
 
 
 def test_invalid_spec_is_not_saved(tmp_path: Path) -> None:
     from legacy_alchemy.agents import spec_writer
+
     project_root, _ = _analyzed(tmp_path)
     ld, state, graph = _open(project_root)
     try:
@@ -309,6 +324,7 @@ def test_invalid_spec_is_not_saved(tmp_path: Path) -> None:
 def test_reanalyze_keeps_unchanged_specs_and_requeues_changed(tmp_path: Path) -> None:
     from legacy_alchemy.agents import spec_writer
     from legacy_alchemy.state import ModuleStatus
+
     project_root, src_dir = _analyzed(tmp_path)
     ld, state, graph = _open(project_root)
     try:
@@ -339,6 +355,7 @@ def test_reanalyze_keeps_unchanged_specs_and_requeues_changed(tmp_path: Path) ->
 
 def _with_one_spec(tmp_path: Path) -> Path:
     from legacy_alchemy.agents import spec_writer
+
     project_root, _ = _analyzed(tmp_path)
     ld, state, graph = _open(project_root)
     try:
@@ -403,6 +420,7 @@ def test_spec_export(tmp_path: Path) -> None:
 
 def test_reanalyze_drops_deleted_files(tmp_path: Path) -> None:
     from legacy_alchemy.state import MigrationState
+
     project_root, src_dir = _analyzed(tmp_path)
     (src_dir / "service.py").unlink()
     _run(project_root, ["analyze", str(src_dir), "--force"])

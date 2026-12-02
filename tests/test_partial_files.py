@@ -41,12 +41,24 @@ def project_with_broken_file(
 @pytest.mark.parametrize(
     ("parsed", "expected"),
     [
-        (ParsedFile(error="SyntaxError: invalid syntax (<unknown>, line 3)"), "SyntaxError at line 3"),
+        (
+            ParsedFile(error="SyntaxError: invalid syntax (<unknown>, line 3)"),
+            "SyntaxError at line 3",
+        ),
         (ParsedFile(error="SyntaxError: something odd"), "SyntaxError"),
-        (ParsedFile(error="grammar 'powerscript' is not built"), "not parsed: grammar 'powerscript' is not built"),
-        (ParsedFile(parsed=True, error_nodes=4, error_lines=12), "parse errors on 12 line(s)"),
+        (
+            ParsedFile(error="grammar 'powerscript' is not built"),
+            "not parsed: grammar 'powerscript' is not built",
+        ),
+        (
+            ParsedFile(parsed=True, error_nodes=4, error_lines=12),
+            "parse errors on 12 line(s)",
+        ),
         (ParsedFile(parsed=True), ""),
-        (ParsedFile(), ""),  # no grammar for the language at all: inventoried, not broken
+        (
+            ParsedFile(),
+            "",
+        ),  # no grammar for the language at all: inventoried, not broken
     ],
 )
 def test_parse_problem(parsed: ParsedFile, expected: str) -> None:

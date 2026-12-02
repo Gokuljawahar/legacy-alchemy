@@ -23,7 +23,7 @@ header comment), so it is only rewritten when that source changes.
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -32,7 +32,7 @@ from legacy_alchemy.scanner import source_lines
 from legacy_alchemy.state import MigrationState, ModuleStatus
 
 SPECS_DIR = "specs"
-MAX_SOURCE_LINES = 800   # larger files: the LLM reads the rest via la_read_source
+MAX_SOURCE_LINES = 800  # larger files: the LLM reads the rest via la_read_source
 MAX_DEP_PURPOSE_CHARS = 600
 MAX_SPEC_BYTES = 200_000
 
@@ -104,6 +104,7 @@ _SECTION_RE = re.compile(r"^##\s+(.+?)\s*$", re.M)
 # Paths and header
 # ---------------------------------------------------------------------------
 
+
 def spec_filename(relative_path: str) -> str:
     return relative_path.replace("/", "__").replace("\\", "__") + ".md"
 
@@ -136,6 +137,7 @@ def source_root(state: MigrationState, project_dir: Path) -> Path:
 # Ordering
 # ---------------------------------------------------------------------------
 
+
 def _dependency_order(graph: CodeGraph, paths: list[str]) -> list[str]:
     """*paths* ordered so a file's internal dependencies come before it.
 
@@ -153,7 +155,7 @@ def _dependency_order(graph: CodeGraph, paths: list[str]) -> list[str]:
     remaining = sorted(paths)
     while remaining:
         ready = [p for p in remaining if deps[p] <= done]
-        if not ready:                     # cycle: take the first and move on
+        if not ready:  # cycle: take the first and move on
             ready = [remaining[0]]
         for p in ready:
             order.append(p)
@@ -186,6 +188,7 @@ def _spec_is_current(graph: CodeGraph, legacy_dir: Path, rel: str) -> bool:
 # Context
 # ---------------------------------------------------------------------------
 
+
 def _section(text: str, name: str) -> str:
     """Body of the '## <name>' section of a spec ('' if absent)."""
     body = _strip_header(text)
@@ -193,7 +196,7 @@ def _section(text: str, name: str) -> str:
     for i, m in enumerate(matches):
         if m.group(1).strip().lower() == name.lower():
             end = matches[i + 1].start() if i + 1 < len(matches) else len(body)
-            return body[m.end():end].strip()
+            return body[m.end() : end].strip()
     return ""
 
 
@@ -218,7 +221,8 @@ def build_context(
         if p.exists():
             purpose = _section(p.read_text(encoding="utf-8"), "Purpose")
             dependency_specs.append(
-                {"module": dep, "purpose": purpose[:MAX_DEP_PURPOSE_CHARS]})
+                {"module": dep, "purpose": purpose[:MAX_DEP_PURPOSE_CHARS]}
+            )
 
     root = source_root(state, legacy_dir.parent)
     target = (root / relative_path).resolve()
@@ -256,9 +260,13 @@ def build_context(
 # Validation and storage
 # ---------------------------------------------------------------------------
 
+
 def _bullets(section: str) -> list[str]:
-    return [ln.strip()[2:].strip() for ln in section.splitlines()
-            if ln.strip().startswith(("- ", "* "))]
+    return [
+        ln.strip()[2:].strip()
+        for ln in section.splitlines()
+        if ln.strip().startswith(("- ", "* "))
+    ]
 
 
 def business_rules(content: str) -> list[str]:
@@ -285,14 +293,16 @@ def validate_spec(content: str, total_lines: int) -> list[str]:
     for rule in business_rules(content):
         if not _CITATION_RE.search(rule):
             errors.append(
-                f"Business rule has no source citation (L<n>-L<m>): {rule[:80]}")
+                f"Business rule has no source citation (L<n>-L<m>): {rule[:80]}"
+            )
 
     for m in _CITATION_RE.finditer(content):
         start = int(m.group(1))
         end = int(m.group(2) or start)
         if not (1 <= start <= end <= total_lines):
             errors.append(
-                f"Citation {m.group(0)} is outside the file (1-{total_lines}).")
+                f"Citation {m.group(0)} is outside the file (1-{total_lines})."
+            )
     return errors
 
 
@@ -316,7 +326,7 @@ def save_spec(
 
     header = (
         f"<!-- legacy-alchemy: source_sha256={meta['sha256']} "
-        f"written_at={datetime.now(timezone.utc).isoformat()} author=llm -->\n"
+        f"written_at={datetime.now(UTC).isoformat()} author=llm -->\n"
     )
     path = spec_path(legacy_dir, relative_path)
     path.parent.mkdir(exist_ok=True)

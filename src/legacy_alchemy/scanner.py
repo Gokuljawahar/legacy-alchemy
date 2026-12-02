@@ -16,6 +16,7 @@ import re
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 import pathspec
 
@@ -27,19 +28,19 @@ IGNORE_FILE = ".legacyignore"
 # Languages outside the catalog. Python is parsed with ``ast``; the others are
 # inventoried (counted, hashed) but not parsed.
 EXTRA_LANGUAGES: dict[str, str] = {
-    ".py":   "python",
-    ".js":   "javascript",
-    ".ts":   "typescript",
+    ".py": "python",
+    ".js": "javascript",
+    ".ts": "typescript",
     ".java": "java",
-    ".cs":   "csharp",
-    ".go":   "go",
-    ".rb":   "ruby",
-    ".php":  "php",
-    ".c":    "c",
-    ".cpp":  "cpp",
-    ".h":    "c",
-    ".hpp":  "cpp",
-    ".vb":   "vb",
+    ".cs": "csharp",
+    ".go": "go",
+    ".rb": "ruby",
+    ".php": "php",
+    ".c": "c",
+    ".cpp": "cpp",
+    ".h": "c",
+    ".hpp": "cpp",
+    ".vb": "vb",
 }
 
 _HEAD_BYTES = 4096
@@ -47,9 +48,11 @@ _HEAD_BYTES = 4096
 
 @cache
 def _content_patterns() -> dict[str, re.Pattern[str]]:
-    return {lid: re.compile(spec.content_pattern)
-            for lid, spec in grammars.catalog().languages.items()
-            if spec.content_pattern}
+    return {
+        lid: re.compile(spec.content_pattern)
+        for lid, spec in grammars.catalog().languages.items()
+        if spec.content_pattern
+    }
 
 
 def detect_language(path: Path, head: str) -> str | None:
@@ -71,8 +74,11 @@ def detect_language(path: Path, head: str) -> str | None:
 def decode_source(data: bytes) -> str:
     """Decode source bytes: BOM-marked UTF-8/UTF-16 (PowerBuilder exports are
     often UTF-16LE), else UTF-8, else Windows-1252 (common for legacy code)."""
-    for bom, enc in ((codecs.BOM_UTF8, "utf-8-sig"), (codecs.BOM_UTF16_LE, "utf-16"),
-                     (codecs.BOM_UTF16_BE, "utf-16")):
+    for bom, enc in (
+        (codecs.BOM_UTF8, "utf-8-sig"),
+        (codecs.BOM_UTF16_LE, "utf-16"),
+        (codecs.BOM_UTF16_BE, "utf-16"),
+    ):
         if data.startswith(bom):
             return data.decode(enc, errors="replace")
     try:
@@ -98,17 +104,17 @@ def source_lines(path: Path) -> list[str]:
 class FileNode:
     """Represents a single source file discovered during scanning."""
 
-    path: Path                           # absolute path
-    relative_path: str                   # relative to project root
-    language: str                        # detected language
+    path: Path  # absolute path
+    relative_path: str  # relative to project root
+    language: str  # detected language
     size_bytes: int
     sha256: str
-    symbols: list[str] = field(default_factory=list)   # qualified names (all defs)
-    imports: list[str] = field(default_factory=list)   # raw import strings
+    symbols: list[str] = field(default_factory=list)  # qualified names (all defs)
+    imports: list[str] = field(default_factory=list)  # raw import strings
     lines: int = 0
     parsed: ParsedFile = field(default_factory=ParsedFile)  # full structural facts
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "path": str(self.path),
             "relative_path": self.relative_path,
@@ -122,7 +128,7 @@ class FileNode:
         }
 
     @classmethod
-    def from_dict(cls, d: dict) -> "FileNode":
+    def from_dict(cls, d: dict[str, Any]) -> FileNode:
         return cls(
             path=Path(d["path"]),
             relative_path=d["relative_path"],
@@ -162,12 +168,12 @@ def parse_problem(parsed: ParsedFile) -> str:
     return ""
 
 
-def _load_ignore_spec(root: Path) -> pathspec.PathSpec:
+def _load_ignore_spec(root: Path) -> pathspec.PathSpec[Any]:
     ignore_path = root / IGNORE_FILE
     patterns: list[str] = []
     if ignore_path.exists():
         lines = ignore_path.read_text().splitlines()
-        patterns = [l for l in lines if l.strip() and not l.startswith("#")]
+        patterns = [ln for ln in lines if ln.strip() and not ln.startswith("#")]
     # always ignore the .legacy-alchemy state dir itself
     patterns.append(".legacy-alchemy/")
     return pathspec.PathSpec.from_lines("gitignore", patterns)

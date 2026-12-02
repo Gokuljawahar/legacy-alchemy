@@ -138,7 +138,9 @@ def test_spec_list_before_any_spec_is_written(tmp_path: Path) -> None:
     assert json.loads(m.la_spec_list(d)) == {
         "error": "No specs generated yet. Run la_analyze first."
     }
-    assert m.la_spec_read(d, "models.py") == "Spec 'models.py.md' not found. Available: []"
+    assert (
+        m.la_spec_read(d, "models.py") == "Spec 'models.py.md' not found. Available: []"
+    )
 
 
 def test_spec_next_queues_every_analysed_module(tmp_path: Path) -> None:

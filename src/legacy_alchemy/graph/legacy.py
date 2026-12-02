@@ -33,7 +33,6 @@ New Cypher-powered query methods (used by agents):
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -80,7 +79,7 @@ class CodeGraph:
     def __del__(self) -> None:
         self.close()
 
-    def __enter__(self) -> "CodeGraph":
+    def __enter__(self) -> CodeGraph:
         return self
 
     def __exit__(self, *_: object) -> None:
@@ -97,15 +96,17 @@ class CodeGraph:
             # Older stores keyed Symbol on (name, kind), which merged same-named
             # symbols from different files. Drop it before applying the new key.
             "DROP CONSTRAINT symbol_name_unique IF EXISTS",
-            "CREATE CONSTRAINT file_path_unique IF NOT EXISTS FOR (f:File) REQUIRE f.path IS UNIQUE",
-            "CREATE CONSTRAINT symbol_id_unique IF NOT EXISTS FOR (s:Symbol) REQUIRE s.id IS UNIQUE",
+            "CREATE CONSTRAINT file_path_unique IF NOT EXISTS FOR (f:File) REQUIRE "
+            "f.path IS UNIQUE",
+            "CREATE CONSTRAINT symbol_id_unique IF NOT EXISTS FOR (s:Symbol) REQUIRE "
+            "s.id IS UNIQUE",
             "CREATE INDEX file_language IF NOT EXISTS FOR (f:File) ON (f.language)",
             "CREATE INDEX symbol_name IF NOT EXISTS FOR (s:Symbol) ON (s.name)",
         ]:
             try:
                 c.execute(stmt)
             except Exception:
-                pass   # constraint/index may already exist
+                pass  # constraint/index may already exist
 
     # ------------------------------------------------------------------
     # Building
@@ -136,30 +137,34 @@ class CodeGraph:
                     f.external_imports = r.external_imports,
                     f.parse_error      = r.parse_error
                 """,
-                {"rows": [
-                    {
-                        "path":             n.relative_path,
-                        "language":         n.language,
-                        "lines":            n.lines,
-                        "sha256":           n.sha256,
-                        "size_bytes":       n.size_bytes,
-                        "imports":          n.imports,
-                        "external_imports": resolution.external_imports.get(n.relative_path, []),
-                        "parse_error":      n.parsed.error,
-                    }
-                    for n in nodes
-                ]},
+                {
+                    "rows": [
+                        {
+                            "path": n.relative_path,
+                            "language": n.language,
+                            "lines": n.lines,
+                            "sha256": n.sha256,
+                            "size_bytes": n.size_bytes,
+                            "imports": n.imports,
+                            "external_imports": resolution.external_imports.get(
+                                n.relative_path, []
+                            ),
+                            "parse_error": n.parsed.error,
+                        }
+                        for n in nodes
+                    ]
+                },
             )
 
             symbol_rows = [
                 {
-                    "id":         f"{n.relative_path}::{s.qualname}",
-                    "path":       n.relative_path,
-                    "name":       s.name,
-                    "qualname":   s.qualname,
-                    "kind":       s.kind,
+                    "id": f"{n.relative_path}::{s.qualname}",
+                    "path": n.relative_path,
+                    "name": s.name,
+                    "qualname": s.qualname,
+                    "kind": s.kind,
                     "start_line": s.start_line,
-                    "end_line":   s.end_line,
+                    "end_line": s.end_line,
                 }
                 for n in nodes
                 for s in n.parsed.symbols
@@ -174,7 +179,7 @@ class CodeGraph:
                     WITH s, r
                     MATCH (f:File {path: r.path})
                     MERGE (f)-[:DEFINES]->(s)
-                    """,
+                    """,  # noqa: E501
                     {"rows": symbol_rows},
                 )
 
@@ -185,15 +190,26 @@ class CodeGraph:
                     MATCH (a:File {path: r.src}), (b:File {path: r.dst})
                     MERGE (a)-[:IMPORTS]->(b)
                     """,
-                    {"rows": [{"src": a, "dst": b} for a, b in sorted(resolution.import_edges)]},
+                    {
+                        "rows": [
+                            {"src": a, "dst": b}
+                            for a, b in sorted(resolution.import_edges)
+                        ]
+                    },
                 )
 
-            symbol_calls, module_calls = [], []
-            for ((src_path, src_qual), (dst_path, dst_qual)), lines in resolution.call_edges.items():
+            symbol_calls: list[dict[str, Any]] = []
+            module_calls: list[dict[str, Any]] = []
+            for (
+                (src_path, src_qual),
+                (dst_path, dst_qual),
+            ), lines in resolution.call_edges.items():
                 row = {
-                    "src_path": src_path, "src_id": f"{src_path}::{src_qual}",
+                    "src_path": src_path,
+                    "src_id": f"{src_path}::{src_qual}",
                     "dst_id": f"{dst_path}::{dst_qual}",
-                    "lines": sorted(set(lines)), "count": len(lines),
+                    "lines": sorted(set(lines)),
+                    "count": len(lines),
                 }
                 (module_calls if src_qual is None else symbol_calls).append(row)
             if symbol_calls:
@@ -206,7 +222,7 @@ class CodeGraph:
                     """,
                     {"rows": symbol_calls},
                 )
-            if module_calls:   # top-level code (scripts, entry points) calling a symbol
+            if module_calls:  # top-level code (scripts, entry points) calling a symbol
                 c.execute(
                     """
                     UNWIND $rows AS r
@@ -220,7 +236,10 @@ class CodeGraph:
             c.execute(
                 "MERGE (m:Meta {key: 'resolution'}) "
                 "SET m.calls_total = $total, m.calls_resolved = $resolved",
-                {"total": resolution.calls_total, "resolved": resolution.calls_resolved},
+                {
+                    "total": resolution.calls_total,
+                    "resolved": resolution.calls_resolved,
+                },
             )
             c.commit()
         except Exception:
@@ -228,6 +247,7 @@ class CodeGraph:
             raise
         finally:
             c.autocommit = True
+
     # ------------------------------------------------------------------
     # Persistence  (relate writes are immediate; save() is a no-op)
     # ------------------------------------------------------------------
@@ -237,7 +257,7 @@ class CodeGraph:
         pass
 
     def load(self, legacy_dir: Path) -> bool:
-        """Open the .rl store (creates it if absent). Returns True if already existed."""
+        """Open the .rl store, creating it if absent. Returns True if it existed."""
         existed = (legacy_dir / GRAPH_FILE).exists()
         self._open(legacy_dir, read_only=False)
         return existed
@@ -272,15 +292,15 @@ class CodeGraph:
         )
         return [
             {
-                "relative_path":    r["relative_path"],
-                "language":         r["language"] or "",
-                "lines":            r["lines"] or 0,
-                "sha256":           r["sha256"] or "",
-                "size_bytes":       r["size_bytes"] or 0,
-                "symbols":          symbols.get(r["relative_path"], []),
-                "imports":          list(r["imports"] or []),
+                "relative_path": r["relative_path"],
+                "language": r["language"] or "",
+                "lines": r["lines"] or 0,
+                "sha256": r["sha256"] or "",
+                "size_bytes": r["size_bytes"] or 0,
+                "symbols": symbols.get(r["relative_path"], []),
+                "imports": list(r["imports"] or []),
                 "external_imports": list(r["external_imports"] or []),
-                "parse_error":      r["parse_error"] or "",
+                "parse_error": r["parse_error"] or "",
             }
             for r in rows
         ]
@@ -288,26 +308,33 @@ class CodeGraph:
     def file_meta(self, relative_path: str) -> dict[str, Any] | None:
         """Metadata for one file (same shape as all_files() entries)."""
         c = self._c()
-        row = next(iter(c.execute(
-            "MATCH (f:File {path: $p}) RETURN f.path AS relative_path, f.language AS language, "
-            "f.lines AS lines, f.sha256 AS sha256, f.size_bytes AS size_bytes, "
-            "f.imports AS imports, f.external_imports AS external_imports, "
-            "f.parse_error AS parse_error",
-            {"p": relative_path},
-        )), None)
+        row = next(
+            iter(
+                c.execute(
+                    "MATCH (f:File {path: $p}) RETURN f.path AS relative_path, "
+                    "f.language AS language, "
+                    "f.lines AS lines, f.sha256 AS sha256, f.size_bytes AS size_bytes, "
+                    "f.imports AS imports, f.external_imports AS external_imports, "
+                    "f.parse_error AS parse_error",
+                    {"p": relative_path},
+                )
+            ),
+            None,
+        )
         if row is None:
             return None
         return {
-            "relative_path":    row["relative_path"],
-            "language":         row["language"] or "",
-            "lines":            row["lines"] or 0,
-            "sha256":           row["sha256"] or "",
-            "size_bytes":       row["size_bytes"] or 0,
-            "symbols":          self.symbols_of(relative_path),
-            "imports":          list(row["imports"] or []),
+            "relative_path": row["relative_path"],
+            "language": row["language"] or "",
+            "lines": row["lines"] or 0,
+            "sha256": row["sha256"] or "",
+            "size_bytes": row["size_bytes"] or 0,
+            "symbols": self.symbols_of(relative_path),
+            "imports": list(row["imports"] or []),
             "external_imports": list(row["external_imports"] or []),
-            "parse_error":      row["parse_error"] or "",
+            "parse_error": row["parse_error"] or "",
         }
+
     def files_by_language(self, language: str) -> list[dict[str, Any]]:
         rows = self._c().execute(
             "MATCH (f:File {language: $lang}) "
@@ -327,7 +354,8 @@ class CodeGraph:
     def dependents_of(self, relative_path: str) -> list[str]:
         """Files that import *relative_path*."""
         rows = self._c().execute(
-            "MATCH (importer:File)-[:IMPORTS]->(:File {path: $p}) RETURN importer.path AS path",
+            "MATCH (importer:File)-[:IMPORTS]->(:File {path: $p}) RETURN importer.path "
+            "AS path",
             {"p": relative_path},
         )
         return [row["path"] for row in rows]
@@ -385,32 +413,39 @@ class CodeGraph:
     def stats(self) -> dict[str, Any]:
         c = self._c()
         file_count = c.execute("MATCH (f:File) RETURN count(f) AS n").single()["n"]
-        edge_count = c.execute("MATCH ()-[r:IMPORTS]->() RETURN count(r) AS n").single()["n"]
-        total_lines = c.execute(
-            "MATCH (f:File) RETURN sum(f.lines) AS n"
-        ).single()["n"] or 0
-
-        lang_rows = c.execute(
-            "MATCH (f:File) RETURN f.language AS lang, count(f) AS n"
+        edge_count = c.execute(
+            "MATCH ()-[r:IMPORTS]->() RETURN count(r) AS n"
+        ).single()["n"]
+        total_lines = (
+            c.execute("MATCH (f:File) RETURN sum(f.lines) AS n").single()["n"] or 0
         )
+
+        lang_rows = c.execute("MATCH (f:File) RETURN f.language AS lang, count(f) AS n")
         langs = {row["lang"]: row["n"] for row in lang_rows if row["lang"]}
 
         symbol_count = c.execute("MATCH (s:Symbol) RETURN count(s) AS n").single()["n"]
-        call_count = c.execute("MATCH ()-[r:CALLS]->() RETURN count(r) AS n").single()["n"]
-        meta = next(iter(c.execute(
-            "MATCH (m:Meta {key: 'resolution'}) "
-            "RETURN m.calls_total AS total, m.calls_resolved AS resolved"
-        )), None)
+        call_count = c.execute("MATCH ()-[r:CALLS]->() RETURN count(r) AS n").single()[
+            "n"
+        ]
+        meta = next(
+            iter(
+                c.execute(
+                    "MATCH (m:Meta {key: 'resolution'}) "
+                    "RETURN m.calls_total AS total, m.calls_resolved AS resolved"
+                )
+            ),
+            None,
+        )
         return {
-            "files":        file_count,
-            "symbols":      symbol_count,
-            "calls":        call_count,
-            "calls_seen":   (meta["total"] if meta else 0),
+            "files": file_count,
+            "symbols": symbol_count,
+            "calls": call_count,
+            "calls_seen": (meta["total"] if meta else 0),
             "calls_resolved": (meta["resolved"] if meta else 0),
             "dependencies": edge_count,
-            "languages":    langs,
-            "total_lines":  total_lines,
-            "components":   len(self.connected_components()),
+            "languages": langs,
+            "total_lines": total_lines,
+            "components": len(self.connected_components()),
         }
 
     # ------------------------------------------------------------------
@@ -461,7 +496,7 @@ class CodeGraph:
             )
             RETURN [n IN nodes(path) | n.path] AS chain
             LIMIT 1
-            """,
+            """,  # noqa: E501
             {"src": from_path, "dst": to_path},
         )
         row = next(iter(rows), None)
@@ -486,17 +521,23 @@ class CodeGraph:
         )
         return [dict(r) for r in rows]
 
-    def callees_of(self, relative_path: str, qualname: str | None = None) -> list[dict[str, Any]]:
+    def callees_of(
+        self, relative_path: str, qualname: str | None = None
+    ) -> list[dict[str, Any]]:
         """Symbols called by a symbol, or by the module-level code of a file."""
         if qualname is None:
-            query = ("MATCH (a:File {path: $p})-[e:CALLS]->(b:Symbol) "
-                     "RETURN b.path AS path, b.qualname AS qualname, e.lines AS lines "
-                     "ORDER BY b.path, b.qualname")
+            query = (
+                "MATCH (a:File {path: $p})-[e:CALLS]->(b:Symbol) "
+                "RETURN b.path AS path, b.qualname AS qualname, e.lines AS lines "
+                "ORDER BY b.path, b.qualname"
+            )
             params: dict[str, Any] = {"p": relative_path}
         else:
-            query = ("MATCH (a:Symbol {id: $id})-[e:CALLS]->(b:Symbol) "
-                     "RETURN b.path AS path, b.qualname AS qualname, e.lines AS lines "
-                     "ORDER BY b.path, b.qualname")
+            query = (
+                "MATCH (a:Symbol {id: $id})-[e:CALLS]->(b:Symbol) "
+                "RETURN b.path AS path, b.qualname AS qualname, e.lines AS lines "
+                "ORDER BY b.path, b.qualname"
+            )
             params = {"id": f"{relative_path}::{qualname}"}
         return [dict(r) for r in self._c().execute(query, params)]
 
@@ -507,10 +548,11 @@ class CodeGraph:
             MATCH (a)-[e:CALLS]->(b:Symbol {id: $id})
             RETURN coalesce(a.path, '') AS path, a.qualname AS qualname, e.lines AS lines
             ORDER BY path, qualname
-            """,
+            """,  # noqa: E501
             {"id": f"{relative_path}::{qualname}"},
         )
         return [dict(r) for r in rows]
+
     def files_in_component(self, relative_path: str) -> list[str]:
         """All files in the same connected component as *relative_path*."""
         for component in self.connected_components():
