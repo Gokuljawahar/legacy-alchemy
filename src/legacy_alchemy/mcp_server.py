@@ -11,6 +11,12 @@ Tools exposed:
   la_spec_read     — read a specific spec by name
   la_graph_stats   — return graph statistics (file count, language breakdown, hubs)
   la_graph_query   — query the graph (dependencies/dependents of a file)
+  la_spec_next     — modules that still need a spec, dependencies first
+  la_spec_context  — graph context + numbered source + template for one module
+  la_spec_write    — validate and save a spec written by the calling agent's LLM
+
+Specs are written by the LLM of the agent calling these tools; this server
+never calls an LLM. Parsing, the graph and validation are plain Python.
 
 Usage:
   Started automatically by Kiro via .kiro/settings/mcp.json.
@@ -26,6 +32,8 @@ from mcp.server.mcpserver import MCPServer
 
 from legacy_alchemy import __version__
 from legacy_alchemy.graph import GRAPH_FILE, CodeGraph
+from legacy_alchemy.agents import spec_writer
+from legacy_alchemy.scanner import source_lines
 from legacy_alchemy.init import LEGACY_DIR, is_initialized, run_init
 from legacy_alchemy.state import DB_FILE, MigrationState
 
@@ -35,8 +43,10 @@ mcp = MCPServer(
     instructions=(
         "Legacy Alchemy analyses legacy source code and produces "
         "Language-Agnostic Specs (LAS). "
-        "Call la_init to set up a project, then la_analyze to run the pipeline. "
-        "Use la_status to track progress and la_spec_read to inspect output."
+        "Call la_init to set up a project, then la_analyze to parse the code and "
+        "build the graph. You (the calling agent) write the specs: loop over "
+        "la_spec_next, la_spec_context for each module, write the spec from that "
+        "context, and save it with la_spec_write. Use la_spec_read to inspect output."
     ),
 )
 
@@ -106,9 +116,9 @@ def la_init(
 
 
 @mcp.tool(description=(
-    "Run the full multi-agent analysis pipeline on a source tree. "
-    "Stages: Scan → Graph → Archaeologist → Logic Miner → Spec Writer. "
-    "Fully resumable — re-running continues from where it left off."
+    "Parse a source tree and build the code graph (deterministic, no LLM). "
+    "Stages: Scan → Graph → Archaeologist → Reconcile existing specs. "
+    "Afterwards, write specs with la_spec_next / la_spec_context / la_spec_write."
 ))
 def la_analyze(
     directory: str,
@@ -208,6 +218,87 @@ def la_spec_read(directory: str, spec_name: str) -> str:
         return f"Spec '{name}' not found. Available: {available}"
 
     return path.read_text()
+
+
+@mcp.tool(description=(
+    "List modules that still need a spec (never written, or source changed since), "
+    "ordered so dependencies come first. Work through them with la_spec_context "
+    "and la_spec_write."
+))
+def la_spec_next(directory: str, limit: int = 10) -> str:
+    """Args:
+        directory: Absolute path to the initialised project root.
+        limit:     Maximum modules to return (default 10).
+    """
+    state = _load_state(directory)
+    graph = _load_graph(directory)
+    if state is None or graph is None:
+        return json.dumps({"error": "No analysis found. Run la_analyze first."})
+    try:
+        todo = spec_writer.pending_modules(graph, state, _legacy_dir(directory))
+        return json.dumps({
+            "remaining": len(todo),
+            "next": todo[:max(limit, 1)],
+            "progress": state.progress(),
+        }, indent=2)
+    finally:
+        graph.close()
+
+
+@mcp.tool(description=(
+    "Get everything needed to write the spec for one module: symbols with line "
+    "ranges, calls and callers, imports and dependents, specs of its dependencies, "
+    "line-numbered source, the spec template and writing rules. Write the spec "
+    "yourself from this context, then save it with la_spec_write."
+))
+def la_spec_context(directory: str, relative_path: str) -> str:
+    """Args:
+        directory:     Absolute path to the initialised project root.
+        relative_path: Module path from la_spec_next.
+    """
+    state = _load_state(directory)
+    graph = _load_graph(directory)
+    if state is None or graph is None:
+        return json.dumps({"error": "No analysis found. Run la_analyze first."})
+    try:
+        ctx = spec_writer.build_context(graph, state, _legacy_dir(directory), relative_path)
+        return json.dumps(ctx, indent=2)
+    except (KeyError, FileNotFoundError) as exc:
+        return json.dumps({"error": str(exc)})
+    finally:
+        graph.close()
+
+
+@mcp.tool(description=(
+    "Save a spec you wrote for a module. It is checked first: all template "
+    "sections must be present and every business rule must cite real source "
+    "lines as (L<n>) or (L<start>-L<end>). On errors nothing is saved; fix them "
+    "and call again."
+))
+def la_spec_write(directory: str, relative_path: str, content: str) -> str:
+    """Args:
+        directory:     Absolute path to the initialised project root.
+        relative_path: Module path the spec describes.
+        content:       Full spec Markdown following the template from la_spec_context.
+    """
+    state = _load_state(directory)
+    graph = _load_graph(directory)
+    if state is None or graph is None:
+        return json.dumps({"error": "No analysis found. Run la_analyze first."})
+    try:
+        ld = _legacy_dir(directory)
+        errors, path = spec_writer.save_spec(graph, state, ld, relative_path, content)
+        if errors:
+            return json.dumps({"saved": False, "errors": errors}, indent=2)
+        remaining = len(spec_writer.pending_modules(graph, state, ld))
+        return json.dumps({
+            "saved": True,
+            "spec": str(path),
+            "business_rules": len(spec_writer.business_rules(content)),
+            "remaining": remaining,
+        }, indent=2)
+    finally:
+        graph.close()
 
 
 @mcp.tool(description=(
@@ -403,7 +494,7 @@ def la_read_source(
     if state is None or not state.source_root:
         return json.dumps({"error": "No pipeline state found. Run la_analyze first."})
 
-    root = Path(state.source_root).resolve()
+    root = spec_writer.source_root(state, Path(directory).resolve())
     target = (root / relative_path).resolve()
     if not target.is_relative_to(root):
         return json.dumps({"error": "Path escapes the source root."})
@@ -425,7 +516,7 @@ def la_read_source(
             return json.dumps({"error": f"Symbol '{symbol}' not found in {relative_path}."})
         start_line, end_line = match["start_line"], match["end_line"]
 
-    lines = target.read_text(errors="replace").splitlines()
+    lines = source_lines(target)
     first = max(start_line, 1)
     last = min(end_line, len(lines)) if end_line > 0 else len(lines)
     body = "\n".join(f"{n:>5}  {lines[n - 1]}" for n in range(first, last + 1))

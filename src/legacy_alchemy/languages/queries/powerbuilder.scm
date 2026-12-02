@@ -1,0 +1,100 @@
+; PowerBuilder PowerScript objects (.srw .sru .srm .sra .srf …) — grammar: pb-shrugged/tree-sitter-powerscript
+; Capture conventions: see legacy_alchemy/parsing.py
+;
+; Layout of an exported object: the object's `global type … end type` header,
+; then each nested control's `type … within … end type` header, with events and
+; functions written as flat siblings after the header they belong to. Objects
+; and controls are therefore headers: an object spans to the end of the file
+; (its pattern comes first, so it ranks outer), a control spans to the next
+; control. Events and functions nest inside by byte range, giving qualnames
+; like w_main.cb_ok.clicked.
+
+; ---------------------------------------------------------------- identity
+(export_header_identifier_content (file_name) @module.name)
+
+; ---------------------------------------------------------------- objects and controls
+; global type w_main from window          -> the object itself
+(class_file
+  (class_type_definition
+    (class_type_definition_statement
+      (global_keyword)
+      (class_type_name) @name)) @definition.object.header)
+
+; type cb_ok from commandbutton within w_main   -> nested control / inner type
+(class_file
+  (class_type_definition
+    (class_type_definition_statement
+      . (type_keyword)
+      (class_type_name) @name)) @definition.control.header)
+
+; ---------------------------------------------------------------- events and functions
+(event_definition
+  (event_definition_statement
+    (event_declaration (event_name) @name))) @definition.event
+
+; on w_main.create / on w_main.destroy
+(on_event_definition
+  (on_event_definition_statement
+    [(create_keyword) (destroy_keyword)] @name)) @definition.event
+
+(function_definition
+  (function_definition_statement (function_name) @name)) @definition.function
+
+(function_definition
+  (subroutine_definition_statement (subroutine_name) @name)) @definition.function
+
+; ---------------------------------------------------------------- inheritance
+; global type w_main from w_sheet  /  type cb_ok from u_cb within w_main
+(class_file
+  (class_type_definition
+    (class_type_definition_statement
+      (ancenstor_type_name) @name) @reference.inherit))
+
+; ---------------------------------------------------------------- calls
+; call super::open  /  call w_sheet::resize
+(call_statement (ancestor_name) @qualifier (event_name) @name) @reference.call
+
+; obj.of_refresh()  /  this.Event ue_save()  /  gnv_app.inv_error.of_message(…)
+(method_invocation (method_object) @qualifier (method_name) @name) @reference.call
+
+; of_refresh()  /  MessageBox(…)  /  SetPointer(…)
+(method_invocation . (method_name) @name) @reference.call
+
+; TriggerEvent(obj, "ue_save")  /  PostEvent("ue_refresh")
+(method_invocation
+  (method_name) @_m
+  (argument_list (r_value_expression (string_literal (string_content) @name)))
+  (#match? @_m "(?i)^(triggerevent|postevent)$")) @reference.call
+
+; Open(w_detail)  /  OpenWithParm(w_detail, …)  /  OpenSheet(w_detail, …)
+(method_invocation
+  . (method_name) @_m
+  (argument_list . (open_parenthesis) . (r_value_expression) @name)
+  (#match? @_m "(?i)^(open|openwithparm|opensheet|opensheetwithparm|openuserobject|openuserobjectwithparm)$")) @reference.call.program
+
+; lnv_x = create n_cst_x  (also this.cb_ok = create cb_ok for nested controls)
+(create_statement (type) @name) @reference.call
+
+; ---------------------------------------------------------------- DataWindow objects
+; dw_1.DataObject = "d_customer"
+(assignment_statement
+  (l_value (field_access (field_name) @_f))
+  (r_value (string_literal (string_content) @name))
+  (#match? @_f "(?i)^dataobject$")) @reference.data.datawindow.access
+
+; string DataObject = "d_customer"   (property in a control's type body)
+(inner_class_variable_declaration
+  (local_variable_declaration
+    (variable_declaration_list
+      (variable_declaration
+        (variable_name) @_v
+        (initial_value (string_literal (string_content) @name)))))
+  (#match? @_v "(?i)^dataobject$")) @reference.data.datawindow.access
+
+; ---------------------------------------------------------------- embedded SQL
+; SELECT / INSERT bodies are unparsed text: tables are pulled out of the SQL
+; by parsing._sql_tables (FROM/JOIN -> read, INTO -> write).
+(select_statement (rest_of_sql) @name) @reference.data.sql.read
+(insert_statement (rest_of_sql) @name) @reference.data.sql.write
+(update_statement (table_name) @name) @reference.data.table.update
+(delete_statement (table_name) @name) @reference.data.table.delete

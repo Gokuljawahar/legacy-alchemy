@@ -114,15 +114,19 @@ def info() -> None:
 @click.option("--force", "-f", is_flag=True,
               help="Re-run even if pipeline already completed.")
 def analyze(source: Path | None, force: bool) -> None:
-    """Run the multi-agent analysis pipeline on SOURCE_DIR.
+    """Parse SOURCE_DIR and build the code graph (deterministic, no LLM).
 
     SOURCE_DIR defaults to the current directory.
 
     \b
-    Agents:
-      Archaeologist  maps file boundaries and architectural tiers
-      Logic Miner    infers business rules and invariants
-      Spec Writer    generates Language-Agnostic Specs (Markdown)
+    Stages:
+      Scan / Parse   files, symbols, imports, calls
+      Graph          stored in .legacy-alchemy/code.rl
+      Archaeologist  file boundaries and architectural tiers
+      Reconcile      keeps specs whose source is unchanged
+
+    Specs are then written by your coding agent's LLM (e.g. Kiro)
+    through the la_spec_next / la_spec_context / la_spec_write MCP tools.
     """
     from legacy_alchemy.agents.orchestrator import run_pipeline
 
@@ -297,6 +301,87 @@ def spec_export(output_dir: Path) -> None:
         count += 1
 
     console.print(f"[green]✔[/] Exported [bold]{count}[/] spec(s) to [cyan]{output_dir}[/]")
+
+
+# ---------------------------------------------------------------------------
+# grammars  — build the tree-sitter grammars for legacy languages
+# ---------------------------------------------------------------------------
+
+@main.group(name="grammars")
+def grammars_group() -> None:
+    """List and build the tree-sitter grammars used to parse legacy languages."""
+
+
+@grammars_group.command(name="list")
+def grammars_list() -> None:
+    """Show every catalog language, its grammar and whether it is built."""
+    from legacy_alchemy import grammars
+
+    cat = grammars.catalog()
+    table = Table(show_header=True, header_style="bold cyan", title="Languages")
+    table.add_column("Language")
+    table.add_column("Extensions", max_width=34)
+    table.add_column("Grammar")
+    table.add_column("Query")
+    table.add_column("Built")
+    table.add_column("Status")
+    for lang in cat.languages.values():
+        built = "—"
+        if lang.grammar:
+            built = ("[green]yes[/]" if grammars.is_built(cat.grammars[lang.grammar])
+                     else "[yellow]no[/]")
+        query = "—"
+        if lang.query:
+            query = ("[green]yes[/]" if (grammars.QUERIES_DIR / lang.query).exists()
+                     else "[red]missing[/]")
+        table.add_row(lang.label, " ".join(lang.extensions), lang.grammar or "—",
+                      query, built, lang.status)
+    for u in cat.unsupported.values():
+        table.add_row(f"[dim]{u.label}[/]", " ".join(u.extensions), "—", "—", "—",
+                      "[dim]not parsed[/]")
+    console.print()
+    console.print(table)
+    console.print(f"\n  [dim]Cache:[/] {grammars.home() / 'grammars'}\n")
+
+
+@grammars_group.command(name="build")
+@click.argument("names", nargs=-1)
+@click.option("--all", "build_all", is_flag=True,
+              help="Build every grammar in the catalog.")
+@click.option("--force", "-f", is_flag=True, help="Rebuild even if already built.")
+def grammars_build(names: tuple[str, ...], build_all: bool, force: bool) -> None:
+    """Fetch and compile grammars. NAMES are grammar or language ids
+    (e.g. powerscript, powerbuilder, cobol)."""
+    from legacy_alchemy import grammars
+
+    cat = grammars.catalog()
+    if build_all:
+        ids = list(cat.grammars)
+    else:
+        ids = []
+        for n in names:
+            gid = n if n in cat.grammars else (cat.languages[n].grammar
+                                                if n in cat.languages else None)
+            if not gid:
+                console.print(f"[red]Unknown grammar or language:[/] {n}")
+                sys.exit(1)
+            if gid not in ids:
+                ids.append(gid)
+    if not ids:
+        console.print("Name one or more grammars, or use [bold cyan]--all[/]. "
+                      "See [bold cyan]legacy-alchemy grammars list[/].")
+        sys.exit(1)
+
+    results = grammars.build_many(ids, force=force,
+                                  log=lambda m: console.print(f"  [dim]{m}[/]"))
+    failed = {g: r for g, r in results.items() if r != "ok"}
+    for gid in ids:
+        if gid in failed:
+            console.print(f"  [red]✗[/] {gid}: {failed[gid].splitlines()[0]}")
+        else:
+            console.print(f"  [green]✔[/] {gid}")
+    if failed:
+        sys.exit(1)
 
 
 # ---------------------------------------------------------------------------

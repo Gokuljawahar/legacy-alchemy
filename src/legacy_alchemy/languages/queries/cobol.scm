@@ -24,37 +24,37 @@
 (perform_statement [(WORD) (numeric_name)] @name) @reference.call.local
 (call_statement . [(string_literal) (identifier) (WORD)] @name) @reference.call.program
 
-(cics_link (cics_option (WORD) @_k . (_) @name) (#match? @_k "^(?i)program$")) @reference.call.program
-(cics_xctl (cics_option (WORD) @_k . (_) @name) (#match? @_k "^(?i)program$")) @reference.call.program
-(cics_return (cics_option (WORD) @_k . (_) @name) (#match? @_k "^(?i)transid$")) @reference.data.transaction.access
+(cics_link (cics_option (WORD) @_k . (_) @name) (#match? @_k "(?i)^program$")) @reference.call.program
+(cics_xctl (cics_option (WORD) @_k . (_) @name) (#match? @_k "(?i)^program$")) @reference.call.program
+(cics_return (cics_option (WORD) @_k . (_) @name) (#match? @_k "(?i)^transid$")) @reference.data.transaction.access
 
 ; ---------------------------------------------------------------- includes
 (copy_statement . (_) @name) @reference.include
 (sql_include . (WORD) @name) @reference.include
 
 ; ---------------------------------------------------------------- CICS files / queues / screens
-(cics_read     (cics_option (WORD) @_k . (_) @name) (#match? @_k "^(?i)(dataset|file)$")) @reference.data.file.read
-(cics_readnext (cics_option (WORD) @_k . (_) @name) (#match? @_k "^(?i)(dataset|file)$")) @reference.data.file.read
-(cics_readprev (cics_option (WORD) @_k . (_) @name) (#match? @_k "^(?i)(dataset|file)$")) @reference.data.file.read
-(cics_startbr  (cics_option (WORD) @_k . (_) @name) (#match? @_k "^(?i)(dataset|file)$")) @reference.data.file.read
-(cics_write    (cics_option (WORD) @_k . (_) @name) (#match? @_k "^(?i)(dataset|file)$")) @reference.data.file.write
-(cics_rewrite  (cics_option (WORD) @_k . (_) @name) (#match? @_k "^(?i)(dataset|file)$")) @reference.data.file.update
-(cics_delete   (cics_option (WORD) @_k . (_) @name) (#match? @_k "^(?i)(dataset|file)$")) @reference.data.file.delete
-(cics_writeq   (cics_option (WORD) @_k . (_) @name) (#match? @_k "^(?i)(queue|qname)$")) @reference.data.queue.write
-(cics_send     (cics_option (WORD) @_k . (_) @name) (#match? @_k "^(?i)mapset$")) @reference.data.screen.write
-(cics_receive  (cics_option (WORD) @_k . (_) @name) (#match? @_k "^(?i)mapset$")) @reference.data.screen.read
+(cics_read     (cics_option (WORD) @_k . (_) @name) (#match? @_k "(?i)^(dataset|file)$")) @reference.data.file.read
+(cics_readnext (cics_option (WORD) @_k . (_) @name) (#match? @_k "(?i)^(dataset|file)$")) @reference.data.file.read
+(cics_readprev (cics_option (WORD) @_k . (_) @name) (#match? @_k "(?i)^(dataset|file)$")) @reference.data.file.read
+(cics_startbr  (cics_option (WORD) @_k . (_) @name) (#match? @_k "(?i)^(dataset|file)$")) @reference.data.file.read
+(cics_write    (cics_option (WORD) @_k . (_) @name) (#match? @_k "(?i)^(dataset|file)$")) @reference.data.file.write
+(cics_rewrite  (cics_option (WORD) @_k . (_) @name) (#match? @_k "(?i)^(dataset|file)$")) @reference.data.file.update
+(cics_delete   (cics_option (WORD) @_k . (_) @name) (#match? @_k "(?i)^(dataset|file)$")) @reference.data.file.delete
+(cics_writeq   (cics_option (WORD) @_k . (_) @name) (#match? @_k "(?i)^(queue|qname)$")) @reference.data.queue.write
+(cics_send     (cics_option (WORD) @_k . (_) @name) (#match? @_k "(?i)^mapset$")) @reference.data.screen.write
+(cics_receive  (cics_option (WORD) @_k . (_) @name) (#match? @_k "(?i)^mapset$")) @reference.data.screen.read
 
 ; ---------------------------------------------------------------- batch files (SELECT … ASSIGN TO ddname)
 (select_statement . (_) @name) @definition.file
 
 ; ---------------------------------------------------------------- DB2 tables
-(sql_select (WORD) @_k . (WORD) @name (#match? @_k "^(?i)(from|join)$")) @reference.data.table.read
-(sql_select (WORD) @_k . (WORD) @qualifier . "." . (WORD) @name (#match? @_k "^(?i)(from|join)$")) @reference.data.table.read
-(sql_declare_cursor (WORD) @_k . (WORD) @name (#match? @_k "^(?i)(from|join)$")) @reference.data.table.read
-(sql_declare_cursor (WORD) @_k . (WORD) @qualifier . "." . (WORD) @name (#match? @_k "^(?i)(from|join)$")) @reference.data.table.read
-(sql_insert (WORD) @_k . (WORD) @name (#match? @_k "^(?i)into$")) @reference.data.table.write
-(sql_insert (WORD) @_k . (WORD) @qualifier . "." . (WORD) @name (#match? @_k "^(?i)into$")) @reference.data.table.write
+(sql_select (WORD) @_k . (WORD) @name (#match? @_k "(?i)^(from|join)$")) @reference.data.table.read
+(sql_select (WORD) @_k . (WORD) @qualifier . "." . (WORD) @name (#match? @_k "(?i)^(from|join)$")) @reference.data.table.read
+(sql_declare_cursor (WORD) @_k . (WORD) @name (#match? @_k "(?i)^(from|join)$")) @reference.data.table.read
+(sql_declare_cursor (WORD) @_k . (WORD) @qualifier . "." . (WORD) @name (#match? @_k "(?i)^(from|join)$")) @reference.data.table.read
+(sql_insert (WORD) @_k . (WORD) @name (#match? @_k "(?i)^into$")) @reference.data.table.write
+(sql_insert (WORD) @_k . (WORD) @qualifier . "." . (WORD) @name (#match? @_k "(?i)^into$")) @reference.data.table.write
 (sql_update . (WORD) @name) @reference.data.table.update
 (sql_update . (WORD) @qualifier . "." . (WORD) @name) @reference.data.table.update
-(sql_delete_sql (WORD) @_k . (WORD) @name (#match? @_k "^(?i)from$")) @reference.data.table.delete
-(sql_delete_sql (WORD) @_k . (WORD) @qualifier . "." . (WORD) @name (#match? @_k "^(?i)from$")) @reference.data.table.delete
+(sql_delete_sql (WORD) @_k . (WORD) @name (#match? @_k "(?i)^from$")) @reference.data.table.delete
+(sql_delete_sql (WORD) @_k . (WORD) @qualifier . "." . (WORD) @name (#match? @_k "(?i)^from$")) @reference.data.table.delete

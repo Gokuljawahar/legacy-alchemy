@@ -316,6 +316,23 @@ class MigrationState:
             db["modules"].insert_all(new_rows, pk="relative_path", ignore=True)
             _sync_fts(db)
 
+    def remove_missing(self, keep: set[str]) -> int:
+        """Drop tracked modules whose files are no longer in the scan."""
+        db = self._ensure_db()
+        gone = [row["relative_path"] for row in db["modules"].rows
+                if row["relative_path"] not in keep]
+        for rel in gone:
+            db["business_rules"].delete_where("relative_path = ?", [rel])
+            db["modules"].delete(rel)
+        if gone:
+            _sync_fts(db)
+        return len(gone)
+
+    def clear_spec(self, relative_path: str) -> None:
+        """Forget a module's spec path (its spec is missing or out of date)."""
+        db = self._ensure_db()
+        db["modules"].update(relative_path, {"spec_path": "", "updated_at": _now()})
+
     def set_module_status(
         self,
         relative_path: str,

@@ -18,6 +18,8 @@ dependencies = [
     "mcp[cli]>=1.0",
     "sqlite-utils>=3.36",
     "relate-db>=1.2",
+    "tree-sitter>=0.25",   # parsing.py needs Query/QueryCursor (0.25+ API)
+    "ziglang>=0.13",       # C compiler used by grammars.py to build tree-sitter grammars
 ]
 
 [project.optional-dependencies]
