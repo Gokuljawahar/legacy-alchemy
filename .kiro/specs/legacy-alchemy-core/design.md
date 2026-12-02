@@ -1,0 +1,550 @@
+# Design: legacy-alchemy-core
+
+Implements `requirements.md`. Builds on the existing code; names the files that change.
+
+## 1. Architecture
+
+```
+                 ┌────────────────────────── Kiro (model + agent mode) ───────────────────────────┐
+                 │  steering: orchestrator · discovery · explainer · planner · migrator · verifier │
+                 └───────────────▲──────────────────────────────────────────────────┬─────────────┘
+                                 │ MCP tools (la_*)                                 │ hooks
+                 ┌───────────────┴────────────┐                                     ▼
+ CLI (click) ───►│  services (application)    │                          legacy-alchemy parse/test
+                 │  discovery · query · tasks │
+                 └──┬─────────────┬───────────┘
+                    │             │
+        ┌───────────▼───┐   ┌─────▼────────────┐      ┌────────────────────┐
+        │ parsers/      │   │ store/           │      │ graph/             │
+        │ registry      │   │ StateRepository  │      │ GraphRepository    │
+        │ python (ast)  │   │ SQLite + migr.   │      │ relate impl        │
+        └───────────────┘   └──────────────────┘      └────────────────────┘
+```
+
+Rules:
+- Dependencies point downward only. `cli.py` and `mcp_server.py` are thin adapters over `services/`.
+- Python code does deterministic work and persistence. The Kiro model does reasoning, and writes results back through validated MCP tools.
+- Agents never import `relate`, `sqlite3` or `sqlite_utils`.
+
+### Target package layout (new in bold)
+
+```
+src/legacy_alchemy/
+  cli.py  mcp_server.py  init.py  install.py          (existing, slimmed)
+  scanner.py                                          (existing; file walking + hashing only)
+  parsers/        base.py  registry.py  languages/python.py                       **new**
+  store/          base.py  sqlite.py  migrations/NNNN_*.sql                       **new**
+  graph/          base.py  relate_repo.py  builder.py  resolver.py                **new**
+  services/       discovery.py  query.py  tasks.py  runs.py                       **new**
+  agents/
+    contracts.py  registry.py  orchestrator.py                                    **new / extended**
+    archaeologist.py logic_miner.py spec_writer.py    (existing, become personas' tool helpers)
+    roles/ …                                          (existing 17, become lenses)
+  resources/steering/*.md                                                         **new**
+  graph.py  state.py                                  (existing; become thin shims, then deprecated)
+```
+
+`graph.py` and `state.py` keep their public classes during migration so the 21 existing tests and MCP tools stay green. They delegate to the new repositories.
+
+## 2. Parser layer (R1)
+
+### Normalized model (`parsers/base.py`)
+
+Frozen dataclasses, JSON-serializable.
+
+```python
+@dataclass(frozen=True)
+class Span:            path: str; start_line: int; end_line: int
+
+@dataclass(frozen=True)
+class Entity:
+    kind: Literal["module", "class", "function", "method"]
+    name: str
+    qualified_name: str            # "pkg.mod.Class.method"
+    span: Span
+    parent: str | None             # qualified_name of enclosing entity
+    signature: str | None
+    docstring: str | None
+    decorators: tuple[str, ...] = ()
+    bases: tuple[str, ...] = ()    # classes only, unresolved text
+
+@dataclass(frozen=True)
+class ImportRef:  source: str; target: str; names: tuple[str, ...]; level: int; line: int
+@dataclass(frozen=True)
+class CallSite:   caller: str; callee_text: str; line: int          # "self.save", "utils.fmt"
+@dataclass(frozen=True)
+class Dependency: source_file: str; target: str; kind: Literal["internal","stdlib","third_party","unknown"]
+@dataclass(frozen=True)
+class Diagnostic: path: str; line: int | None; message: str
+
+@dataclass(frozen=True)
+class ParsedFile:
+    path: str; language: str; sha256: str; lines: int
+    entities: tuple[Entity, ...]; imports: tuple[ImportRef, ...]
+    calls: tuple[CallSite, ...]; diagnostics: tuple[Diagnostic, ...]
+
+@dataclass(frozen=True)
+class ParsedProject:
+    root: str; files: tuple[ParsedFile, ...]
+    dependencies: tuple[Dependency, ...]; parser_versions: Mapping[str, str]
+```
+
+A parser returns **unresolved** names (`callee_text`, `bases`, import targets). Resolution is a separate deterministic step (§3) so parsers stay simple per language and resolution rules live in one place.
+
+### Interface
+
+```python
+class LanguageParser(Protocol):
+    language: ClassVar[str]               # "python"
+    extensions: ClassVar[tuple[str, ...]] # (".py",)
+    version: ClassVar[str]
+    def parse_file(self, path: Path, relative_path: str, source: str) -> ParsedFile: ...
+```
+
+The interface is per file so the framework owns walking, `.legacyignore`, hashing and incremental skipping. A parser that needs project-wide context may also implement `parse_project(root, files) -> ParsedProject`. The framework prefers it when present.
+
+### Registry (`parsers/registry.py`)
+
+- `parsers/languages/` is a package. On first use the registry imports every module in it (`pkgutil.iter_modules`) and collects classes that implement the protocol and decorate themselves with `@register`. Dropping in `languages/java.py` is enough.
+- Third-party parsers can register through the entry-point group `legacy_alchemy.parsers` (no new dependency, `importlib.metadata`).
+- `get_parser_for(path)` maps extension to parser. Duplicate extensions raise at load time with both module names.
+- Unregistered extensions yield a `ParsedFile` with no entities (R1.5). The existing `SUPPORTED_LANGUAGES` table moves to a `languages/_extensions.py` map that still names the 15 languages.
+
+### Python parser (`languages/python.py`)
+
+- `ast.parse` once per file; one `NodeVisitor` tracks a scope stack. It emits module, class, function and method entities with `lineno` / `end_lineno`, signature text via `ast.unparse` of the args, docstring, decorators, base-class text.
+- Imports: `Import`, `ImportFrom` including `level` for relative imports and the imported names.
+- Calls: `ast.Call` where the func is `Name` or a dotted `Attribute` chain. Dynamic calls (subscripts, call results) are recorded as `callee_text = "<dynamic>"`.
+- `SyntaxError` becomes a `Diagnostic` and an otherwise empty `ParsedFile` (R1.4).
+- Dependency classification: `sys.stdlib_module_names` (3.10+) for stdlib, project module index for internal, else third_party.
+
+### Conformance tests
+
+`tests/parsers/test_conformance.py` is parametrized over `registry.all_parsers()`. Each parser ships fixtures under `tests/parsers/fixtures/<language>/` and an `expected.json`. A new language gets the whole suite by existing. This also enforces R1.6 (no network, checked by running the suite with sockets disabled via a fixture).
+
+## 3. Code graph (R2)
+
+### Identity
+
+`node_id = f"{relative_path}::{qualified_name}"`. This replaces today's `(name, kind)` symbol identity, which merges every `main` in the repo.
+
+### Schema (relate)
+
+```
+(:Module   {id, path, language, lines, sha256})
+(:Class    {id, name, qname, path, start_line, end_line})
+(:Function {id, name, qname, path, start_line, end_line, is_method})
+(Module)-[:DEFINES]->(Class|Function)       (Class)-[:DEFINES]->(Function)
+(Module)-[:IMPORTS {line}]->(Module)
+(Function)-[:CALLS {line, resolution}]->(Function|Class)
+(Class)-[:INHERITS {line}]->(Class)
+```
+
+For backward compatibility with the existing steering file and role agents, a `File` label is kept as a second label on `Module` nodes during migration, and `Symbol` is dropped once roles are ported to the repository interface (T-tracked in tasks). The `la_graph_cypher` tool is unchanged apart from the documented schema.
+
+### Resolution (`graph/resolver.py`)
+
+Deterministic and testable without relate. Input `ParsedProject`, output `ResolvedEdges`:
+1. Import targets resolve through a module index (dotted path ↔ file). Relative imports resolve with `level`. The existing fuzzy `endswith` fallback is removed. An import that doesn't match exactly becomes `unresolved` and keeps its text.
+2. A call resolves in order: same-scope name, `self.`/`cls.` to enclosing class methods, imported name or alias, `module.func` through the import table, then unique-name match inside the project. A unique-name match gets `resolution="heuristic"`. Ambiguous or dynamic calls stay `unresolved`.
+3. Every edge stores `resolution ∈ {exact, heuristic, unresolved}` so agents can weigh confidence.
+
+### Repository interface (`graph/base.py`)
+
+```python
+class GraphRepository(Protocol):
+    def replace_files(self, project_id: int, files: Iterable[str], parsed: ResolvedProject) -> None
+    def entity(self, node_id: str) -> EntityView | None
+    def find_entities(self, text: str, kinds: Sequence[str] = (), limit: int = 20) -> list[EntityView]
+    def callers(self, node_id: str, depth: int = 1) -> list[EdgeView]
+    def callees(self, node_id: str, depth: int = 1) -> list[EdgeView]
+    def dependencies_of(self, path: str) -> list[str]
+    def dependents_of(self, path: str) -> list[str]
+    def import_chain(self, src: str, dst: str, max_depth: int = 10) -> list[str] | None
+    def hubs(self, top_n: int = 10) -> list[tuple[str, int]]
+    def topological_order(self, paths: Sequence[str]) -> list[list[str]]   # SCC-aware layers, leaves first
+    def read_cypher(self, statement: str, params: Mapping[str, Any] | None = None) -> list[dict[str, Any]]
+    def stats(self) -> GraphStats
+```
+
+`graph/relate_repo.py` is the only module importing `relate`. `read_cypher` runs on a connection opened with `read_only=True`, so the engine rejects writes (R2.6, verified in the spike). The existing MCP tool advertises read-only today. This enforces it in one place.
+
+`topological_order` feeds the Planner. It condenses cycles into one layer. It replaces the `networkx` connected-components fallback, which lets us drop `networkx` later (needs your approval then).
+
+### Incremental build (`graph/builder.py`, R2.7)
+
+1. Scanner lists files and `sha256` (existing behaviour).
+2. Compare with `source_files.sha256`. Changed or new files are parsed. Deleted files are removed.
+3. Entities and edges for those files are replaced in SQLite (canonical).
+4. The relate index is updated for the same files: delete nodes where `path IN changed`, re-insert, then re-resolve edges whose targets are in changed files (found via `edges.dst_ref`).
+5. `analyze --force` re-parses everything. `graph rebuild` drops the relate index and rebuilds it from SQLite, with no re-parse (§4.1).
+
+Writes use batched `UNWIND $rows` Cypher (2,000 rows per statement). The relate spike (below) confirmed this works.
+
+**Spike results** (relate-db 1.2.0, script kept outside the repo, synthetic graph, 3 CALLS edges per function):
+
+| Operation | Result |
+|---|---|
+| 3,000 nodes, per-row `MERGE` in one transaction | 0.22 s |
+| 3,000 nodes, one `UNWIND` statement | 0.06 s |
+| 50,000 nodes, batched `UNWIND` | 1.0 s |
+| 150,000 edges, batched `UNWIND` with `MATCH` on both ends | 4.3 s |
+| `DETACH DELETE` of 5 files' nodes by `path IN $p` | 0.03 s |
+| Rollback of an open transaction | works |
+| Write on a `read_only=True` connection | rejected by the engine (`WriteOnReadOnlyAccessDatabase`) |
+| Hard kill (`os._exit`) inside one uncommitted transaction (delete, partial insert, Meta update) | reopened store holds the old data and old generation |
+| Hard kill after a per-batch commit | reopened store holds a partial update (2,000 of 6,000 nodes) |
+| Single transaction: delete all, 50,000 nodes, 150,000 edges, Meta | 24.5 s (about 5x the empty-store autocommit load) |
+| Fetch 150,000 edges from relate, then sort and SHA-256 | 0.8 s plus 0.1 s |
+| Redirect one edge, edge count unchanged | edge checksum changed |
+
+Consequences: (1) a full rebuild of a 50k-function project is about 5 s of relate time, so `graph rebuild` is cheap and rebuild-instead-of-repair is the default recovery. (2) Per-row inserts are not needed. (3) Read-only enforcement uses a `read_only=True` connection, which is stronger than the keyword filter I first proposed, so `read_cypher` opens its own read-only connection and the keyword filter is dropped. Caveat: synthetic data, Python only, one machine. Real parse and resolve time will dominate and is not measured here.
+
+## 4. State store (R3)
+
+### Source of truth
+
+SQLite is canonical for parsed facts (entities, edges) and all modernization state. relate is a derived traversal index, rebuildable at any time. Edges live in two places by design, which buys incremental updates, rebuild-without-reparse, SQL joins between tasks and entities, and the ability to swap the graph engine. The cost is a consistency problem, handled by §4.1.
+
+### 4.1 Consistency between SQLite and relate
+
+Rules:
+
+1. **Write order.** SQLite first, then relate. In one SQLite transaction the builder writes the new entities and edges, bumps `graph_state.generation`, sets `graph_state.status='dirty'`, and inserts the affected paths into `graph_pending`. After that commit it applies the same change to relate in **one relate transaction**: delete the affected paths' nodes, insert the new nodes and edges in `UNWIND` batches, and set `(:Meta).generation`, all before a single `commit()`. The invariant is that relate holds either the old data with the old generation, or the full new data with the new generation, and never a mix. Only after the relate commit does the builder delete the `graph_pending` rows and set `status='synced'` in SQLite. A crash or relate failure at any earlier point leaves `dirty` and the pending rows in SQLite. Because the data and the generation share one relate transaction, a crash cannot leave current data under a stale generation, so `graph check` does not report `stale` for a correct graph.
+
+   Spike evidence (relate-db 1.2.0, `os._exit(137)` in a child process): with delete, a partial insert and the `Meta` update in one uncommitted transaction, the reopened store held the old 6,000 nodes and old generation. With one commit per batch, it held 2,000 nodes, a mixed state. So atomicity depends on using a single transaction, and the builder must not commit per batch.
+
+   **Full rebuilds do not use one big transaction.** Rewriting 50,000 nodes and 150,000 edges in one transaction (delete all, re-insert, Meta) took 24.5 s in the spike, against about 5 s for autocommit inserts into an empty store, with a 631 MB peak (an upper bound: that process had also built the original graph). `graph rebuild` and `ensure()` on a missing or corrupt store instead build into `code.rl.new` and then `os.replace()` it over `code.rl`, which is atomic on one filesystem. Incremental updates are small and use the single transaction. When the changed-file ratio is high enough that the transaction is slower than a rebuild, the builder uses the rebuild path. The benchmark (§4.2) sets that threshold.
+2. **Retry from SQLite.** Every command that needs the graph first calls `GraphSync.ensure()`. If `status='dirty'`, it re-applies the pending paths from SQLite (delete those paths' nodes in relate, re-insert from SQLite rows). This is idempotent. If the retry fails twice, it stops with the error and the repair command.
+3. **One-command rebuild.** `legacy-alchemy graph rebuild` drops the relate index and rebuilds it entirely from SQLite, with no re-parse. The same function backs `ensure()` when the relate file is missing or corrupt. About 5 s at 50k functions (spike).
+4. **Consistency check.** `legacy-alchemy graph check` (and `GraphSync.verify()`) compares:
+   - generation in `graph_state` and in the relate `Meta` node,
+   - node counts per label and edge counts per kind in both stores,
+   - **content checksums**: a SHA-256 over the sorted tuples `(id, label, path, start_line, end_line)` for nodes and `(src_id, kind, dst_id, line, resolution)` for edges, computed identically from SQLite rows and from relate. Counts and a sample cannot detect an edge that was redirected instead of deleted: the counts stay equal, and a 200-edge sample out of 150,000 hits one changed edge about 0.13% of the time. The checksum changes if any tuple changes,
+   - a deterministic sample of 200 node ids and 200 edges (the ids with the smallest hash of `id + seed`; the default seed is fixed, and `--seed N` selects a different slice), checking presence in the other store.
+   The sample is kept to report *which* ids differ once a mismatch is found. Checksums run in `graph check` and after every rebuild, not in `ask`.
+   It reports `ok`, `stale` (generation behind, fixable by retry) or `diverged` (counts, checksum or sample differ).
+5. **`ask` and the MCP read tools verify first.** They run the cheap generation and count comparison before answering. On `stale` they run the retry automatically. On `diverged`, or if the retry fails, they stop and print the mismatch (which counts or checksums differ, which sample ids are missing) and `legacy-alchemy graph rebuild`. They never answer from a graph that fails the check. The checksum and sample checks run in `graph check` and after every rebuild, not on every `ask`, to keep `ask` fast. A relate store altered outside the builder with equal counts and an equal generation is therefore caught by `graph check` and not by `ask`. That is a deliberate trade-off: relate is written only by the builder, so such a change needs someone editing the store by hand.
+6. **Direction of truth.** If the stores disagree, SQLite wins, and nothing is ever copied from relate into SQLite.
+
+7. **Cost of the check on `ask`.** Measured on the spike graph (50,000 functions, 150,000 edges; SQLite in memory with indexes on `(project_id, kind)`; relate opened read-only):
+
+   | Step | Time |
+   |---|---|
+   | Open relate (once per process; `ask` already pays this today) | about 475 ms |
+   | SQLite per-kind counts for entities and edges | about 38 ms |
+   | relate node count, edge count, `Meta` generation lookup | about 2 ms total |
+   | **Added by the check** | **about 40 ms** |
+
+   The check is a few `GROUP BY` counts plus one generation read. Opening relate is the dominant cost and is not new. The sample check (200 ids and 200 edges) is excluded from `ask` for that reason. Limits of this number: warm cache, in-memory SQLite, synthetic ids, one machine. A file-backed SQLite on a cold cache will be slower, so the benchmark in §4.2 re-measures it, and the check gets a budget there. If the budget is exceeded, the fallback is to compare only `generation` on `ask` (one row from each store) and run counts in `graph check`.
+
+Tables (added to migration 0003):
+
+```sql
+graph_state(project_id INTEGER PK FK, generation INT, status TEXT,   -- synced | dirty
+            entity_count INT, edge_count INT, synced_at TEXT)
+graph_pending(project_id FK, path TEXT, generation INT, PRIMARY KEY(project_id, path))
+```
+
+### 4.2 Crash-recovery tests and performance budgets
+
+**Crash window test.** Deleting the relate file is only the rebuild test. The recovery test kills a real process inside the write window:
+
+1. A test helper runs the build in a **subprocess**. Before running, it monkeypatches `RelateGraphRepository.replace_files` (in the child only, so no fault-injection code ships in `src/`) to call `os._exit(137)` immediately on entry. This is a hard exit, with no `finally`, no `atexit`, no connection close, which matches a `kill -9` at that point.
+2. Case A, **between the SQLite commit and the relate transaction**: the child dies on entry to `replace_files`. Parent asserts: SQLite has the new entities and edges, `graph_state.status='dirty'`, `graph_pending` lists the changed paths, and relate holds exactly the old data and old generation.
+3. Case B, **inside the relate transaction**: the patched method runs the delete and the first `UNWIND` batch (fixture larger than 2,000 rows), then dies before `commit()`. The assertion is the invariant, not a specific batching behaviour: relate holds **either exactly the old data with the old generation, or exactly the new data with the new generation, never a mix**. With a single transaction the expected outcome is the old data (spike), and the test accepts either, so it still passes if relate's commit behaviour changes. Any third outcome, such as partial nodes or new data under the old generation, fails the test and means the builder committed per batch.
+4. Case C, **after the relate commit, before `graph_pending` is cleared**: the child dies once `replace_files` returns. Parent asserts that relate data and generation are new, SQLite is still `dirty` with pending rows, and recovery is an idempotent re-apply that leaves relate unchanged.
+5. For each case the parent then runs `GraphSync.ensure()` through `ask`, and asserts: status `synced`, `graph_pending` empty, and `graph check` returns `ok` with equal counts and an equal sample. For cases A and B it also asserts that, before `ensure()` runs, relate does **not** match SQLite, so the test fails if the crash did not happen in the window. In case C relate already matches, and the test asserts `status='dirty'` instead.
+6. Rebuild test (separate): delete the relate store (`code.rl`), run `graph rebuild`, assert `ok`.
+7. Divergence tests (separate). (a) Delete one edge directly in relate: counts differ, `graph check` returns `diverged`, and `ask` prints the mismatch and does not answer. (b) **Redirect** one edge directly in relate so the counts stay equal: `graph check` returns `diverged` through the checksum. The test also asserts that the 200-edge sample alone would have passed, which documents why the checksum exists. (c) Change one edge's `resolution` property: `diverged`. For (b) and (c), `ask` is not expected to notice (§4.1 rule 5), and the test asserts exactly that, so the limitation stays visible.
+8. Atomic swap test: kill a `graph rebuild` child while it builds `code.rl.new`. Assert `code.rl` is untouched and the next `graph rebuild` succeeds, ignoring the stale `.new` file.
+
+Subprocess tests are marked `slow` and run in CI on Linux. Windows `os._exit` behaviour is not verified.
+
+**Measured budgets (first Phase 3 graph task, before the graph is wired into `ask`).** The spike numbers are synthetic. Before the budgets are fixed, a benchmark task runs on at least one real legacy repository and records, per phase:
+
+- scan and hash,
+- parse (Python `ast`),
+- resolve (imports and calls),
+- SQLite write,
+- relate write,
+- `graph rebuild` from SQLite (temp-file build plus swap),
+- single-transaction incremental update at 1%, 10% and 50% of files changed, to set the rebuild-instead threshold,
+- `graph check` including checksums, on both stores,
+- `ask` check cost with a file-backed, cold-cache SQLite,
+- peak memory.
+
+The results are written to `docs/analysis/benchmarks.md`. Budgets are then set at 1.5 times the measured value, recorded in this design, and enforced by a non-blocking benchmark test that warns above budget. Until measured, the 5 s rebuild, the 40 ms `ask` check and the 0.9 s relate-side checksum are estimates and not requirements. The SQLite-side checksum cost has not been measured at all. The task records the repository's commit SHA and line count, and fails if it has fewer than 50,000 Python lines. Repository choice: see Q6.
+
+### Repository (`store/base.py`)
+
+Small protocols per aggregate, one `Store` facade:
+
+```python
+class Store(Protocol):
+    projects: ProjectRepo; files: FileRepo; entities: EntityRepo; edges: EdgeRepo
+    tasks: TaskRepo; runs: RunRepo; decisions: DecisionRepo
+    legacy: LegacyStateRepo        # modules, business_rules, pipeline, agent_memory (existing)
+    def __enter__(self) -> "Store": ...
+    def __exit__(self, *exc: object) -> None: ...   # commit/rollback + close
+```
+
+`store/sqlite.py` uses stdlib `sqlite3` (WAL, busy_timeout as today), parameterized queries only, a `?`-style SQL kept in one module. Another engine means a second implementation of the same protocols. No new dependency. `sqlite-utils` stays for `MigrationState` until it is ported (then it can be dropped, with your approval).
+
+### Migrations (`store/migrations/`)
+
+- Files `NNNN_name.sql`, applied in order inside a transaction, recorded in `meta.schema_version` (the existing key) and `schema_migrations(version, name, applied_at, checksum)`.
+- `0001` and `0002` reproduce the current baseline and v2 (`CREATE TABLE IF NOT EXISTS`). On a database whose `meta.schema_version` is already 2, they are skipped. Existing data is untouched.
+- `0003` adds the new tables. Later changes are new files. Down-migrations are not supported. Backup is a copy of `state.db` taken automatically before any migration run (`state.db.bak-v<from>`).
+- Concurrency: one writer (WAL). MCP server and CLI open short-lived connections.
+
+### New tables (migration 0003)
+
+```sql
+projects(id INTEGER PK, name TEXT, root_path TEXT, source_root TEXT, created_at TEXT)
+
+source_files(id PK, project_id FK, path TEXT, language TEXT, sha256 TEXT, lines INT,
+             size_bytes INT, parser TEXT, parser_version TEXT, parsed_at TEXT,
+             diagnostics_json TEXT, UNIQUE(project_id, path))
+
+entities(id PK, project_id FK, file_id FK, node_id TEXT UNIQUE, kind TEXT, name TEXT,
+         qualified_name TEXT, parent_id INT NULL, start_line INT, end_line INT,
+         signature TEXT, docstring TEXT, decorators_json TEXT)
+  INDEX(project_id, qualified_name), INDEX(file_id), INDEX(name)
+
+edges(id PK, project_id FK, kind TEXT,                -- IMPORTS | CALLS | DEFINES | INHERITS
+      src_entity_id INT FK, dst_entity_id INT NULL FK, dst_ref TEXT,
+      line INT, resolution TEXT)                      -- exact | heuristic | unresolved
+  INDEX(src_entity_id), INDEX(dst_entity_id), INDEX(kind)
+
+mod_tasks(id PK, project_id FK, title TEXT, kind TEXT,        -- e.g. extract, rename, upgrade, port, test
+          target_node_id TEXT, scope_json TEXT,               -- allowed files/entities
+          status TEXT, priority INT, plan_json TEXT,
+          created_by_run INT FK, branch TEXT, result_json TEXT,
+          created_at TEXT, updated_at TEXT)
+task_deps(task_id FK, depends_on_id FK, PRIMARY KEY(task_id, depends_on_id))
+
+agent_runs(id PK, project_id FK, agent TEXT, persona TEXT NULL, lens TEXT NULL,
+           parent_run_id INT NULL FK, task_id INT NULL FK, contract TEXT,
+           input_json TEXT, output_json TEXT, status TEXT,   -- started|succeeded|failed|rejected
+           error TEXT, started_at TEXT, finished_at TEXT)
+
+decisions(id PK, project_id FK, task_id INT NULL FK, run_id INT NULL FK,
+          kind TEXT,                                          -- decision | note | risk | assumption
+          body TEXT, author TEXT, created_at TEXT)
+```
+
+Task status machine, enforced in `TaskRepo.transition`:
+
+```
+proposed → approved → in_progress → verifying → done
+              │            │            └──────→ failed
+              └→ rejected  └────────────────────→ failed
+failed → approved (retry, new run)      any → blocked (dependency failed)
+```
+
+`approved` is set only by a human (CLI `legacy-alchemy plan approve <id>` or an explicit user instruction recorded as a decision). Agents cannot self-approve (R4.5).
+
+Existing `modules.status` keeps tracking analysis. Modernization status lives only in `mod_tasks`. `modules` is folded into `source_files` in a later migration, not in this iteration.
+
+## 5. Agent layer (R4)
+
+### Runtime model
+
+An "agent" is the triple **steering file + allowed tool list + input/output contract**. The Kiro model executes it. Python provides: data tools, contract validation, run recording. No agent logic is a hand-written reasoner.
+
+Lifecycle of one run, identical for every agent:
+
+1. `la_run_start(agent, input_json, parent_run_id?, task_id?) → run_id` validates `input_json` against the agent's input contract.
+2. The agent reads data with read tools, reasons, and may write via its allowed write tools.
+3. `la_run_finish(run_id, output_json, status)` validates against the output contract. A malformed payload is rejected with the failing field path, and the run is marked `rejected`, not silently stored (R4.3).
+
+### Contracts (`agents/contracts.py`)
+
+Dataclasses with `from_dict` validation (stdlib, no pydantic). Common envelope `{ "contract": "<name>@1", "run_id": int, "parent_run_id": int|null, "task_id": int|null, ... }`. References use `Ref = {path, start_line, end_line, node_id?}`.
+
+| Agent | Responsibility | Reads | Writes | Input | Output |
+|---|---|---|---|---|---|
+| **Orchestrator** | Classify a request, choose the first agent, hand off, track chain | run history, task list | agent_runs | `UserRequest {text, project}` | `RoutingDecision {intent, agent, reason, input: <next contract>}` |
+| **Discovery** | Run parsers via tool, build graph, summarize structure | parser output, graph stats | summary decision, `source_files`/entities (through the service, not the model) | `DiscoveryRequest {source_dir, force}` | `DiscoveryReport {languages[], file_count, entity_counts, hubs[], entry_points[Ref], unparsed_languages[], diagnostics[]}` |
+| **Explainer** | Answer "how does X work" with evidence | entities, callers/callees, source excerpts, business rules | answer record, decisions | `ExplainRequest {question, focus_node_ids[], lens?}` | `Explanation {answer_md, claims[{text, refs[Ref]}], entities_used[], confidence, open_questions[]}` |
+| **Planner** | Propose an ordered plan for a module | graph (`topological_order`, dependents), tests present, business rules | `mod_tasks`, `task_deps` (status `proposed`) | `PlanRequest {target_paths[], goal, constraints[]}` | `ModernizationPlan {tasks[{title, kind, target, scope, rationale, depends_on[], risk, verify_with[]}], ordering_rationale}` |
+| **Migrator** | Execute **one** approved task, in scope, on a branch | task, source excerpts, steering/spec guidance | edits to files in scope, `result_json`, status `verifying` | `MigrateRequest {task_id}` | `MigrationResult {task_id, branch, files_changed[], summary, deviations[], notes}` |
+| **Verifier** | Check tests and behavior parity after the step | test runner output, diff, baseline | `result_json`, status `done`/`failed`, decisions | `VerifyRequest {task_id, migration_run_id}` | `Verification {task_id, passed, tests{before, after}, parity_checks[{name, passed, evidence}], regressions[], recommendation: accept|retry|rollback}` |
+
+Handoff rules:
+- Orchestrator → X: the Orchestrator output's `input` field is exactly X's input contract, validated before X starts.
+- Planner → Migrator: only through `mod_tasks`. The Migrator receives a `task_id`, never free text.
+- Migrator → Verifier: automatic. The Migrator's steering requires calling the Verifier next. `la_task_update` refuses `done` unless a succeeded Verifier run with `passed=true` is linked to the task.
+- Verifier `rollback` is a recommendation. The user performs or confirms reverts.
+- Depth limit: a chain longer than 6 runs without user-visible output halts and asks the user.
+
+### Existing code placement (D3, D4)
+
+Personas (deterministic helper stays, steering supplies the model persona):
+
+| Existing module | Folds into | Python role after change | Steering file |
+|---|---|---|---|
+| `archaeologist.py` | Discovery | tier/summary **seed** data tool (`la_discovery_seed`) the model refines | `archaeologist.md` (new, Q2) |
+| `logic_miner.py` | Explainer | candidate business-rule **seed** (regex hits) the model confirms or rejects | `logic-miner.md` (new, Q2) |
+| `spec_writer.py` | Planner | renders LAS and plan documents from recorded results | `spec-writer.md` (new, Q2) |
+
+`analyze` keeps running the same three modules in the same order, so the CLI behaves as before. Their `run(...)` signatures are unchanged.
+
+Role lenses (the 17 existing agents). A lens is an Explainer/Planner/Verifier context preset (its keywords, its graph queries, its checklist). `ask --role X` keeps selecting a lens.
+
+| Parent agent | Lenses (role ids) |
+|---|---|
+| Explainer | `backend_engineer`, `frontend_engineer`, `api_designer`, `database_admin`, `data_engineer`, `ml_engineer`, `business_analyst`, `documentation_writer` |
+| Planner | `solution_architect`, `tech_lead`, `devops_engineer`, `cloud_engineer`, `platform_engineer` |
+| Verifier | `qa_engineer`, `security_engineer`, `performance_engineer`, `sre` |
+
+Implementation: `RoleAgent` gets a `parent_agent` class attribute and its graph access moves from `CodeGraph._cypher` to `GraphRepository`. `Finding` stays and is embedded in `Explanation.claims`/notes. **Deletion:** all 17 are imported by `roles/registry.py` and reachable via `ask`, so none is provably unused. I propose deleting none now. After the ported lenses have run in Phase 3, I'll list any lens with zero hits across the `agent_runs` table and ask you before removing.
+
+## 6. Kiro integration (R5)
+
+### Steering files (`.kiro/steering/`, shipped from `resources/steering/`)
+
+| File | Inclusion | Content |
+|---|---|---|
+| `legacy-alchemy.md` (exists) | auto | tool catalogue, graph schema, workflow. Updated for new tools and schema. `greet` never appears. |
+| `agent-orchestrator.md` | auto | routing table, handoff rules, depth limit, how to start/finish runs |
+| `agent-discovery.md`, `agent-explainer.md`, `agent-planner.md`, `agent-migrator.md`, `agent-verifier.md` | manual (pulled in by the orchestrator via `#`) | role, allowed tools, procedure, exact output JSON, refusal rules |
+| `archaeologist.md`, `logic-miner.md`, `spec-writer.md` | manual | persona instructions that extend Discovery/Explainer/Planner |
+| `lens-<role_id>.md` (17) | manual | generated from each `RoleAgent`'s description, keywords and checklist, so they cannot drift |
+| `conventions.md` | always | citation format `path:start-end`, never invent a reference, never parse source yourself, one task at a time |
+
+Each file has front-matter with `name` and `description`. `install` copies these from package resources (R5.6). The Python string `STEERING_CONTENT` is deleted.
+
+### How each agent is invoked through Kiro's model
+
+There is no API call from Python. Two paths, both inside Kiro:
+
+1. **Chat/agent mode** (primary). The user talks to Kiro. `agent-orchestrator.md` (auto-included) instructs Kiro to classify the request, call `la_run_start`, load the matching steering file, use only that agent's tools, and finish with `la_run_finish`.
+2. **Hook-triggered**. A hook prompts Kiro with a fixed instruction (e.g. "re-run Discovery for changed files").
+
+The CLI cannot call the model (hard constraint). So `legacy-alchemy ask` produces deterministic evidence and a Kiro-ready prompt (see §7). Open question Q1 covers whether a Kiro CLI shell-out is acceptable.
+
+### MCP tools
+
+Existing 13 stay. New (all take `directory`):
+
+| Tool | Kind | Purpose |
+|---|---|---|
+| `la_entity_find(text, kinds?, limit?)` | read | search entities by name/qualified name |
+| `la_entity_get(node_id)` | read | entity detail with span |
+| `la_callers(node_id, depth?)` / `la_callees(...)` | read | call graph with `resolution` and line |
+| `la_source_excerpt(path, start_line, end_line, context?)` | read | numbered lines from disk, path-confined to the source root |
+| `la_plan_order(paths[])` | read | dependency-ordered layers for planning |
+| `la_task_list(status?)` / `la_task_get(id)` | read | tasks and deps |
+| `la_task_propose(plan_json)` | write | create `proposed` tasks (Planner) |
+| `la_task_update(id, status, result_json?)` | write | enforces state machine and verifier gate |
+| `la_run_start` / `la_run_finish` | write | run recording and contract validation |
+| `la_decision_add(kind, body, task_id?, run_id?)` | write | notes/decisions |
+| `la_discovery_seed`, `la_rule_candidates(path?)` | read | persona seed data |
+
+`la_source_excerpt` rejects paths that resolve outside the source root. Write tools write only to SQLite. Source edits by the Migrator happen through Kiro's normal file tools, restricted by steering to the task `scope_json` and verified by comparing `git diff --name-only` against it in the Verifier step.
+
+### Hooks (`.kiro/hooks/`)
+
+| Hook | Trigger | Action |
+|---|---|---|
+| `reparse-on-save` | save of `src/**/*.py` (pattern follows project languages) | run `legacy-alchemy parse --changed` (incremental) |
+| `tests-on-save` | save of `tests/**/*.py` | run `pytest -q --no-cov` on that file |
+| `verify-reminder` | task moved to `verifying` | prompt Kiro to run Verifier for the task |
+
+I'll create these with Kiro's hook tool in Phase 3 rather than hand-writing the file format.
+
+### Modernization transforms (R5.4)
+
+`src/` contains no rewrite logic. A task's `kind` selects guidance, not code: `.kiro/specs/` and steering describe how to perform, for example, "extract function" or "replace deprecated API". The Migrator follows task `plan_json` plus those documents. Per-kind guidance files live in `.kiro/steering/transforms/<kind>.md` and are added as needed.
+
+## 7. Query interface (R6)
+
+`legacy-alchemy ask "<question>"` flow:
+
+1. **Preconditions.** Missing init or analysis prints the next command and exits 1 without a traceback (R6.3).
+2. **Orchestrator route** (`agents/orchestrator.py`, deterministic): classify intent from the question with the existing keyword scorer extended with entity detection. Identifiers in the question (`foo`, `Class.method`, `path.py`) are looked up via `find_entities`. Intents: `explain`, `plan`, `status`, `verify`, `discover`. Selected lens candidates come from the existing `router.route`.
+3. **Evidence build** (`services/query.py`, deterministic): for each matched entity, collect span, signature, docstring, callers, callees (depth 1, with resolution), source excerpt (bounded, default 40 lines), related business-rule candidates, and applicable lens findings.
+4. **Output.** Rich markdown:
+   - `Routing`: intent, agent, lenses.
+   - `Evidence`: per entity `path:start-end`, excerpt, `Called by: a.py:12, b.py:40`, `Calls: …`.
+   - `Findings`: the existing `Finding` sections with file references upgraded to `path:line` where an entity is known.
+   - `Hand to Kiro`: a ready prompt that names the steering file to load and includes the entity ids, so Kiro's model produces the narrative answer.
+5. Records an `agent_runs` row (`agent=orchestrator`, output = routing decision). `--no-save` skips writing the topic spec and skips the run record.
+
+Inside Kiro, the same service is exposed as MCP `la_ask`, so a chat question runs steps 2 to 3 and the model writes the answer with the same references. All references come from graph spans, so they can be checked. A claim without a `Ref` is rejected by the `Explanation` contract.
+
+`--role`, `--list-roles`, `--max-roles`, `--no-save` are unchanged.
+
+## 8. Developer workflow (R7)
+
+### Add a parser
+1. Create `src/legacy_alchemy/parsers/languages/<lang>.py` with a class implementing `LanguageParser`, decorated `@register`.
+2. Add fixtures and `expected.json` under `tests/parsers/fixtures/<lang>/`.
+3. Run `pytest tests/parsers -k <lang>`. The conformance suite picks it up automatically.
+No other file changes.
+
+### Add an agent
+1. Add its contracts to `agents/contracts.py`, and an entry in `agents/registry.py` (name, tools, input/output contract names).
+2. Add `resources/steering/agent-<name>.md`.
+3. Add contract round-trip tests. `legacy-alchemy install --force` refreshes steering.
+
+### Add a lens (existing role style)
+Subclass `RoleAgent` with a `parent_agent`, add to `roles/registry.py`. The `lens-<role>.md` steering file is generated by `legacy-alchemy steering sync`.
+
+### Add a steering file
+Put it in `src/legacy_alchemy/resources/steering/` with front-matter. `steering sync --check` (used in CI and pre-commit) fails if the repo `.kiro/steering/` differs from the package copy.
+
+### Add a migration
+`store/migrations/NNNN_name.sql`, plus a test that migrates a fixture DB from the previous version.
+
+### Add a command
+Add a function in `cli/` command module (the single `cli.py` is split by group when it grows; this iteration only adds `parse`, `plan`, `graph`, `steering`, `ask` upgrades). The command calls a service and prints.
+
+### Run everything locally
+```bash
+uv venv && source .venv/bin/activate && uv pip install -e ".[dev]"
+pytest && ruff check src tests && mypy src
+legacy-alchemy init && legacy-alchemy analyze ./examples/sample
+legacy-alchemy ask "how does checkout work?"
+legacy-alchemy install .     # then restart MCP servers in Kiro
+```
+
+The README "How to contribute" section will carry these steps in Phase 3.
+
+### New CLI commands (additive)
+
+| Command | Purpose |
+|---|---|
+| `parse [--changed]` | run parsers and update SQLite + graph incrementally |
+| `graph rebuild` | rebuild relate from SQLite, no re-parse |
+| `graph check` | compare SQLite and relate (§4.1), exit non-zero on `stale` or `diverged` |
+| `plan list|show|approve|reject` | inspect and approve modernization tasks |
+| `steering sync [--check]` | sync packaged steering to `.kiro/steering/` |
+| `runs list|show` | inspect agent runs and handoff chains |
+
+No existing command is renamed or removed.
+
+## 9. Testing and quality
+
+- Test first per task. Consistency tests follow §4.2: hard process kill (`os._exit`) at three points in the write window, rebuild after deleting relate, and divergence detected by `ask`.
+- Test first per task. Unit tests for parser, resolver, contracts, state machine, migrations (in-memory SQLite, fixture DB at v2). Graph repository tests run against relate in `tmp_path`. A fake `GraphRepository` lets agent and service tests run without relate.
+- A guard test fails if any module outside `graph/relate_repo.py` imports `relate`, and if any `src` file imports `openai`, `anthropic`, `requests`, `httpx` or `urllib.request` (R5.2).
+- Keep the existing 21 tests as the regression net. Add tests for `search`, `ask`, `install` and the MCP tools, which have none today.
+- Coverage is reported (existing `addopts`), no threshold set until you ask for one.
+
+## 10. Risks
+
+| Risk | Mitigation |
+|---|---|
+| relate and SQLite diverge | write order and retry (§4.1), generation marker, `graph check`, `ask` refuses to answer from a failing graph; relate is rebuildable in about 5 s at 50k functions |
+| relate batch performance | verified in spike (§3), not a risk at this scale |
+| Large single relate transaction is slow and memory-heavy | full rebuilds use temp-file build plus atomic swap; incremental updates use one transaction; the benchmark sets the switch-over threshold |
+| Counts and sample miss a redirected edge | content checksums in `graph check` (§4.1), tested with a redirect that keeps counts equal |
+| Call resolution heuristics mislead the model | every edge carries `resolution`, steering tells agents to cite it and never state heuristic edges as fact |
+| Model skips contract steps | validation lives in MCP tools (`la_run_finish`, `la_task_update`), so bad outputs are rejected server-side |
+| Migrator edits outside scope | Verifier compares `git diff --name-only` with `scope_json`, mismatch fails the task |
+| Steering drift between package and `.kiro/` | `steering sync --check` in CI |
+| 17 lens steering files bloat context | `manual` inclusion, loaded only on demand |
+| Existing `.legacy-alchemy/` DBs from before migration | automatic backup before migration, v2 to v3 is additive |
