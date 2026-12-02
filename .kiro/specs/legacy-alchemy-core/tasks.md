@@ -10,6 +10,18 @@ Implements `requirements.md` and `design.md`. Work one task at a time, in order.
 - No new dependency without approval. None is planned. Dropping `networkx` or `sqlite-utils` later needs approval.
 - Report after the task: what changed, what is left, deviations from the design.
 
+## Known quirks from T3 (pinned by tests, owner task)
+
+| # | Quirk | Disposition |
+|---|---|---|
+| 1 | `la_analyze` resolved a relative `source` against the server's cwd | **Fixed** after T3, before T4 (`la_analyze` and tests flipped) |
+| 2 | Graph paths are relative to the analyze source root, tool docs say `src/models.py` | T7: decide the path format, fix tool docs, update the pinned tests |
+| 3 | `ask` routing line ignores `--max-roles` (shows 5, 2 run) | T17 (routing is rewritten there) |
+| 4 | `ask --role <unknown>` exited 0 | **Fixed** after T3, before T4 |
+| 5 | `search` with an unbalanced FTS5 phrase says "No modules matched" | Backlog (low). Revisit in T6 when state access moves to the repository |
+| 6 | `install` silently discards an unparseable `mcp.json`, **losing user data** | T18 (it rewrites `install`): back up to `mcp.json.bak` and warn instead of overwriting. Do not defer past T18 |
+| 7 | `ask` cites files with no line numbers | T17 (R6.1) |
+
 ## Behaviour-preservation checks
 
 Used for T1 and reusable for any refactor-only task (T14 especially). Checks 2 and 3 become pytest tests in T3. Checks 1 and 4 stay manual.
@@ -26,6 +38,7 @@ Used for T1 and reusable for any refactor-only task (T14 especially). Checks 2 a
 | T1 | done | `c6c849a`, floor raised to 3.11 in a follow-up commit |
 | T2 | done (committed early, before T1, so T1 stays a pure lint commit) | `172bf45` |
 | T3 | done | (this commit) |
+| T3 follow-up | quirks 1 and 4 fixed | see `git log` |
 | T4 to T21 | not started | |
 
 ## Order and mapping
