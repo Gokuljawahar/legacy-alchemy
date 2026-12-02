@@ -10,6 +10,14 @@ Implements `requirements.md` and `design.md`. Work one task at a time, in order.
 - No new dependency without approval. None is planned. Dropping `networkx` or `sqlite-utils` later needs approval.
 - Report after the task: what changed, what is left, deviations from the design.
 
+## Status
+
+| Task | Status | Commit |
+|---|---|---|
+| T1 | done | `c6c849a` |
+| T2 | done (committed early, before T1, so T1 stays a pure lint commit) | `172bf45` |
+| T3 to T21 | not started | |
+
 ## Order and mapping
 
 Tasks T1–T2, T4, T6–T12, T13, T18–T20 are your list in your order. Tasks marked **added** fill gaps your list does not cover, and each is needed by something that follows it.
