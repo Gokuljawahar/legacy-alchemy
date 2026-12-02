@@ -39,7 +39,8 @@ Used for T1 and reusable for any refactor-only task (T14 especially). Checks 2 a
 | T2 | done (committed early, before T1, so T1 stays a pure lint commit) | `172bf45` |
 | T3 | done | (this commit) |
 | T3 follow-up | quirks 1 and 4 fixed | see `git log` |
-| T4 to T21 | not started | |
+| T4 | done | (this commit) |
+| T5 to T21 | not started | |
 
 ## Order and mapping
 

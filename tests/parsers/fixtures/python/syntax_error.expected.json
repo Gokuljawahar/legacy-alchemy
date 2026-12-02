@@ -1,0 +1,32 @@
+{
+ "path": "syntax_error.py",
+ "language": "python",
+ "lines": 5,
+ "sha256": "",
+ "entities": [
+  {
+   "kind": "module",
+   "name": "syntax_error",
+   "qualified_name": "syntax_error",
+   "span": {
+    "path": "syntax_error.py",
+    "start_line": 1,
+    "end_line": 5
+   },
+   "parent": null,
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  }
+ ],
+ "imports": [],
+ "calls": [],
+ "diagnostics": [
+  {
+   "path": "syntax_error.py",
+   "line": 3,
+   "message": "SyntaxError: invalid syntax"
+  }
+ ]
+}

@@ -38,6 +38,8 @@ packages = ["src/legacy_alchemy"]
 [tool.ruff]
 src = ["src"]
 line-length = 88
+# Fixtures are inputs for parsers: deliberately odd or broken code, never reformatted.
+extend-exclude = ["tests/fixtures", "tests/parsers/fixtures"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]

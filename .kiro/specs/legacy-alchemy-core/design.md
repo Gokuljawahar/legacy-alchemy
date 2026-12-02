@@ -69,7 +69,8 @@ class Entity:
     bases: tuple[str, ...] = ()    # classes only, unresolved text
 
 @dataclass(frozen=True)
-class ImportRef:  source: str; target: str; names: tuple[str, ...]; level: int; line: int
+class ImportRef:  source: str; target: str; names: tuple[str, ...]; aliases: tuple[tuple[str, str], ...]
+                  level: int; line: int; scope: str; top_level: bool
 @dataclass(frozen=True)
 class CallSite:   caller: str; callee_text: str; line: int          # "self.save", "utils.fmt"
 @dataclass(frozen=True)
@@ -98,7 +99,7 @@ class LanguageParser(Protocol):
     language: ClassVar[str]               # "python"
     extensions: ClassVar[tuple[str, ...]] # (".py",)
     version: ClassVar[str]
-    def parse_file(self, path: Path, relative_path: str, source: str) -> ParsedFile: ...
+    def parse_file(self, relative_path: str, source: str) -> ParsedFile: ...
 ```
 
 The interface is per file so the framework owns walking, `.legacyignore`, hashing and incremental skipping. A parser that needs project-wide context may also implement `parse_project(root, files) -> ParsedProject`. The framework prefers it when present.
@@ -117,6 +118,19 @@ The interface is per file so the framework owns walking, `.legacyignore`, hashin
 - Calls: `ast.Call` where the func is `Name` or a dotted `Attribute` chain. Dynamic calls (subscripts, call results) are recorded as `callee_text = "<dynamic>"`.
 - `SyntaxError` becomes a `Diagnostic` and an otherwise empty `ParsedFile` (R1.4).
 - Dependency classification: `sys.stdlib_module_names` (3.10+) for stdlib, project module index for internal, else third_party.
+
+### As built (T4)
+
+Deviations from the sketch above, and details it did not settle:
+
+- `parse_file(relative_path, source)` takes no `Path`, so a parser cannot touch the file system. `ParsedFile.sha256` is left empty by parsers and filled by the framework (`parsers/lookup.py: parse_bytes`) from the raw bytes, so it always equals the scanner's hash.
+- `ImportRef` gained `aliases` (`import a as b`, `from m import x as y`), `scope` (qualified name of the enclosing entity) and `top_level` (a direct statement of the module body, not inside `def`, `class`, `if` or `try`). `top_level` exists so the scanner can keep its historical behaviour exactly.
+- `ParsedProject` gained `unparsed_languages` (R1.5) and carries `parser_versions`.
+- Module layout: `parsers/base.py` (model, protocol), `registry.py`, `lookup.py` (`language_for`, `parse_bytes`, no scanner import), `project.py` (`parse_project`, imports the scanner), `languages/python.py`, `languages/_extensions.py` (the 15-language table).
+- Registration: `@register` only marks a class (own attribute, so subclasses are not picked up). A `ParserRegistry` imports every non-underscore module of its package and the `legacy_alchemy.parsers` entry points, then adds marked classes defined in those modules. A module that fails to import is recorded in `registry.load_errors` and the rest still load. A conflicting extension or language raises `ParserRegistryError` naming both classes.
+- Dependency `kind` in `parse_project` is a coarse test: an import is `internal` if its first component equals a directory name or file stem in the project, or if it is relative. Exact resolution is T5.
+- Python parser: a function directly inside a class is a `method`; a function inside a method is a `function`. A span starts at the first decorator. A syntax error yields a diagnostic plus the module entity only. `super().x()` is kept as callee text `super().x`. `SyntaxWarning`s from `ast.parse` are suppressed.
+- The scanner now delegates to the registry. `FileNode.symbols` and `imports` are derived from parser output with the old semantics (golden-file test `tests/test_scanner_parity.py`).
 
 ### Conformance tests
 

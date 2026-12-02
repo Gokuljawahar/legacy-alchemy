@@ -1,0 +1,39 @@
+"""Per-file helpers shared by the scanner and the project driver.
+
+Kept apart from `project.py` so the scanner can use them without a cycle.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+from pathlib import PurePosixPath
+
+from legacy_alchemy.parsers.base import ParsedFile
+from legacy_alchemy.parsers.languages._extensions import EXTENSION_LANGUAGES
+from legacy_alchemy.parsers.registry import ParserRegistry, default_registry
+
+
+def language_for(path: str, registry: ParserRegistry | None = None) -> str | None:
+    """Language of *path*: a registered parser wins, then the extension table."""
+    reg = registry or default_registry()
+    parser = reg.get_parser_for(path)
+    if parser is not None:
+        return parser.language
+    return EXTENSION_LANGUAGES.get(PurePosixPath(path).suffix.lower())
+
+
+def parse_bytes(
+    relative_path: str, raw: bytes, registry: ParserRegistry | None = None
+) -> ParsedFile | None:
+    """Parse one file's bytes, or return None if no parser handles its suffix.
+
+    Decoding uses `errors="replace"`, as the scanner does. The sha256 is taken
+    from the raw bytes.
+    """
+    reg = registry or default_registry()
+    parser = reg.get_parser_for(relative_path)
+    if parser is None:
+        return None
+    parsed = parser.parse_file(relative_path, raw.decode("utf-8", errors="replace"))
+    return dataclasses.replace(parsed, sha256=hashlib.sha256(raw).hexdigest())

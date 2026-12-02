@@ -5,34 +5,24 @@ Respects .legacyignore rules (pathspec gitignore semantics).
 
 from __future__ import annotations
 
-import ast
 import hashlib
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import pathspec
 
+from legacy_alchemy.parsers.base import ParsedFile
+from legacy_alchemy.parsers.languages._extensions import EXTENSION_LANGUAGES
+from legacy_alchemy.parsers.lookup import language_for, parse_bytes
+from legacy_alchemy.parsers.registry import ParserRegistry
+
 IGNORE_FILE = ".legacyignore"
 
-# Languages we know how to parse structurally
-SUPPORTED_LANGUAGES: dict[str, str] = {
-    ".py": "python",
-    ".js": "javascript",
-    ".ts": "typescript",
-    ".java": "java",
-    ".cs": "csharp",
-    ".go": "go",
-    ".rb": "ruby",
-    ".php": "php",
-    ".c": "c",
-    ".cpp": "cpp",
-    ".h": "c",
-    ".hpp": "cpp",
-    ".vb": "vb",
-    ".cob": "cobol",
-    ".cbl": "cobol",
-}
+# Suffix -> language for every recognised file. Lives with the parsers now;
+# kept under its old name for callers that import it from here.
+SUPPORTED_LANGUAGES: dict[str, str] = EXTENSION_LANGUAGES
 
 
 @dataclass
@@ -85,68 +75,66 @@ def _load_ignore_spec(root: Path) -> pathspec.PathSpec[Any]:
     return pathspec.PathSpec.from_lines("gitignore", patterns)
 
 
-def _sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    h.update(path.read_bytes())
-    return h.hexdigest()
+def _symbols_and_imports(parsed: ParsedFile) -> tuple[list[str], list[str]]:
+    """Top-level symbol names and import targets, as `FileNode` has always held them.
 
-
-def _extract_python_symbols(source: str) -> tuple[list[str], list[str]]:
-    """Return (top_level_symbol_names, import_strings) for a Python source."""
-    symbols: list[str] = []
-    imports: list[str] = []
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
-        return symbols, imports
-
-    for node in ast.iter_child_nodes(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            symbols.append(node.name)
-        elif isinstance(node, ast.Import):
-            for alias in node.names:
-                imports.append(alias.name)
-        elif isinstance(node, ast.ImportFrom):
-            module = node.module or ""
-            imports.append(module)
+    Symbols are the module's direct functions and classes. Imports are the
+    module-body import statements only: imports inside functions, classes, `if`
+    or `try` blocks are not included, and `from . import x` contributes "".
+    """
+    module = next((e for e in parsed.entities if e.kind == "module"), None)
+    symbols = [
+        e.name
+        for e in parsed.entities
+        if module is not None
+        and e.parent == module.qualified_name
+        and e.kind in ("function", "class")
+    ]
+    imports = [i.target for i in parsed.imports if i.top_level]
     return symbols, imports
 
 
-def scan(root: Path) -> list[FileNode]:
-    """Walk *root* and return a FileNode for every recognised source file."""
-    spec = _load_ignore_spec(root)
-    nodes: list[FileNode] = []
+def iter_source_files(
+    root: Path, registry: ParserRegistry | None = None
+) -> Iterator[tuple[Path, str, str]]:
+    """Yield `(absolute_path, relative_path, language)` for each recognised file.
 
+    Sorted by path. Honours `.legacyignore`. Shared by `scan` and `parse_project`
+    so both see the same files.
+    """
+    spec = _load_ignore_spec(root)
     for path in sorted(root.rglob("*")):
         if not path.is_file():
             continue
         rel = path.relative_to(root).as_posix()
         if spec.match_file(rel):
             continue
-        lang = SUPPORTED_LANGUAGES.get(path.suffix.lower())
-        if lang is None:
+        language = language_for(rel, registry)
+        if language is None:
             continue
+        yield path, rel, language
 
-        source = path.read_text(errors="replace")
-        lines = source.count("\n") + 1
-        sha = _sha256(path)
 
+def scan(root: Path) -> list[FileNode]:
+    """Walk *root* and return a FileNode for every recognised source file."""
+    nodes: list[FileNode] = []
+    for path, rel, lang in iter_source_files(root):
+        raw = path.read_bytes()
         symbols: list[str] = []
         imports: list[str] = []
-        if lang == "python":
-            symbols, imports = _extract_python_symbols(source)
-
+        parsed = parse_bytes(rel, raw)
+        if parsed is not None:
+            symbols, imports = _symbols_and_imports(parsed)
         nodes.append(
             FileNode(
                 path=path,
                 relative_path=rel,
                 language=lang,
                 size_bytes=path.stat().st_size,
-                sha256=sha,
+                sha256=hashlib.sha256(raw).hexdigest(),
                 symbols=symbols,
                 imports=imports,
-                lines=lines,
+                lines=raw.decode("utf-8", errors="replace").count("\n") + 1,
             )
         )
-
     return nodes

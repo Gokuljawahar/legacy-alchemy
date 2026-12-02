@@ -1,0 +1,50 @@
+[
+ {
+  "imports": [],
+  "language": "python",
+  "lines": 1,
+  "relative_path": "pkg/__init__.py",
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "size_bytes": 0,
+  "symbols": []
+ },
+ {
+  "imports": [],
+  "language": "python",
+  "lines": 5,
+  "relative_path": "pkg/broken.py",
+  "sha256": "eabaa1e3f779e4ce7ea1e6e20bc3832cd93b419b968bc4c831d9fda5e8617b76",
+  "size_bytes": 33,
+  "symbols": []
+ },
+ {
+  "imports": [
+   "os",
+   "sys",
+   "pkg.helpers",
+   "",
+   "sub",
+   "pkg.models",
+   "typing"
+  ],
+  "language": "python",
+  "lines": 48,
+  "relative_path": "pkg/core.py",
+  "sha256": "79260538771fe0a7f848b3898ffd8ee709981c08493d137726da7a5a305b5842",
+  "size_bytes": 765,
+  "symbols": [
+   "top_function",
+   "top_async",
+   "Service"
+  ]
+ },
+ {
+  "imports": [],
+  "language": "javascript",
+  "lines": 2,
+  "relative_path": "web/app.js",
+  "sha256": "2c1a23c772bcff5b8897fa77b542fb486a89bdbbf456e2033011e7729bf5b4fd",
+  "size_bytes": 30,
+  "symbols": []
+ }
+]
