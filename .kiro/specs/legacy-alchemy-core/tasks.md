@@ -43,7 +43,8 @@ Used for T1 and reusable for any refactor-only task (T14 especially). Checks 2 a
 | T5 | done | `e7adc2b` (prep), then the resolver commit |
 | T5 follow-up | self calls that a subclass overrides are `heuristic: may-be-overridden`; mutation check as a script (11 of 11) | `6735bf1` |
 | T5 follow-up | interim partial-file marker in `ask` | see `git log` |
-| T6 to T21 | not started | |
+| T6 | done | see `git log` (store, migrations 0001-0003, legacy durability fix) |
+| T7 to T21 | not started | |
 
 ## Order and mapping
 
@@ -153,6 +154,7 @@ Done when: repository tests pass against relate in `tmp_path`, `la_graph_cypher`
 ## T8. Builder write order, `GraphSync.ensure()`, `parse`
 
 - `graph/builder.py`: compare `sha256` with `source_files`, parse only new or changed files, remove deleted ones (R2.14).
+- Use the T6 store: `files.upsert` (with `parse_status` and diagnostics), `entities.replace_for_file`, `edges.replace_all`, and the `dependencies` table, inside one store session. `tests/store/test_resolver_roundtrip.py` already shows the mapping from `ResolvedProject`; move it into the builder and keep the test.
 - Write order per design §4.1: one SQLite transaction (entities, edges, generation bump, `status='dirty'`, `graph_pending` rows), then **one relate transaction** (delete the paths' nodes, `UNWIND` batches of 2,000, `Meta.generation`, a single commit), then clear pending and set `synced`. No per-batch commits.
 - Remove the interim partial-file marker: `FileNode.parse_error`, the `parse_partial:` entries in `agent_memory`, `MigrationState.partial_files()` and its use in `ask` give way to `parse_status` and diagnostics stored with the file. `tests/test_partial_files.py` keeps passing against the new source, so the visible behaviour is unchanged.
 - The builder consumes `graph.resolver.resolve()` output. It does not read any parser-side dependency or classification (those were removed in T5). A module node is written for every scanned file, including unparsed languages, and `parse_status` and diagnostics are persisted with the file.
@@ -212,6 +214,7 @@ Done when: the T3 `ask` tests still pass and the new refusal tests pass.
 
 ## T14. Port shims, roles and lenses to the repositories (added)
 
+- `MigrationState` becomes a thin shim over the store. Then remove `state.py` from `SQL_IMPORT_ALLOWED` and `state.py` and `agents/orchestrator.py` from `RAW_DB_ACCESS_ALLOWED` in `tests/store/test_no_sql_outside_store.py` (the test fails until the entries are deleted). Dropping `sqlite-utils` after that needs the user's approval.
 - `CodeGraph` and `MigrationState` become thin shims over the repositories. Public methods and the 21 plus T3 tests stay green.
 - `RoleAgent` gets `parent_agent` (mapping in design §5) and uses `GraphRepository` instead of `_cypher`. All 17 roles stay. `ask --role` and `--list-roles` unchanged, `--list-roles` also shows the parent agent.
 - `ModuleStatus` and `PipelineStatus` are `(str, Enum)` with a `noqa: UP042`, because `StrEnum` changes `str()` and `format()` output. When `MigrationState` is ported, decide whether to switch to `StrEnum` and check every place that formats a status.

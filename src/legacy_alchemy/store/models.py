@@ -1,0 +1,184 @@
+"""Plain records the store returns and accepts. No SQL here, no engine types."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import Any, Literal
+
+EntityKind = Literal["module", "class", "function", "method"]
+EdgeKind = Literal["DEFINES", "IMPORTS", "INHERITS", "CALLS"]
+Resolution = Literal["exact", "heuristic", "unresolved"]
+ParseStatus = Literal["parsed", "partial", "unparsed"]
+DecisionKind = Literal["decision", "note", "risk", "assumption"]
+RunStatus = Literal["started", "succeeded", "failed", "rejected"]
+
+
+class StoreError(Exception):
+    """A request the store cannot honour (unknown id, invalid reference)."""
+
+
+class TaskStatus(StrEnum):
+    PROPOSED = "proposed"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    IN_PROGRESS = "in_progress"
+    VERIFYING = "verifying"
+    DONE = "done"
+    FAILED = "failed"
+    BLOCKED = "blocked"
+
+
+@dataclass(frozen=True)
+class Project:
+    id: int
+    name: str
+    root_path: str
+    source_root: str
+    created_at: str
+
+
+@dataclass(frozen=True)
+class FileInput:
+    path: str
+    language: str
+    sha256: str
+    lines: int = 0
+    size_bytes: int = 0
+    parser: str | None = None
+    parser_version: str | None = None
+    parse_status: ParseStatus = "parsed"
+    diagnostics: tuple[dict[str, Any], ...] = ()
+
+
+@dataclass(frozen=True)
+class SourceFile:
+    id: int
+    project_id: int
+    path: str
+    language: str
+    sha256: str
+    lines: int
+    size_bytes: int
+    parser: str | None
+    parser_version: str | None
+    parse_status: ParseStatus
+    diagnostics: tuple[dict[str, Any], ...]
+    parsed_at: str | None
+
+
+@dataclass(frozen=True)
+class EntityInput:
+    node_id: str
+    kind: EntityKind
+    name: str
+    qualified_name: str
+    start_line: int
+    end_line: int
+    parent_node_id: str | None = None
+    signature: str | None = None
+    docstring: str | None = None
+    decorators: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class EntityRow:
+    id: int
+    project_id: int
+    file_id: int
+    path: str
+    node_id: str
+    kind: EntityKind
+    name: str
+    qualified_name: str
+    parent_id: int | None
+    start_line: int
+    end_line: int
+    signature: str | None
+    docstring: str | None
+    decorators: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class EdgeInput:
+    kind: EdgeKind
+    src_node_id: str
+    dst_node_id: str | None
+    dst_ref: str
+    line: int
+    resolution: Resolution
+    reason: str
+    candidates: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class EdgeRow:
+    id: int
+    project_id: int
+    kind: EdgeKind
+    src_node_id: str
+    dst_node_id: str | None
+    dst_ref: str
+    line: int
+    resolution: Resolution
+    reason: str
+    candidates: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Task:
+    id: int
+    project_id: int
+    title: str
+    kind: str
+    target_node_id: str | None
+    scope: dict[str, Any]
+    status: TaskStatus
+    priority: int
+    plan: dict[str, Any]
+    created_by_run: int | None
+    branch: str | None
+    result: dict[str, Any] | None
+    created_at: str
+    updated_at: str
+
+
+@dataclass(frozen=True)
+class AgentRun:
+    id: int
+    project_id: int
+    agent: str
+    persona: str | None
+    lens: str | None
+    parent_run_id: int | None
+    task_id: int | None
+    contract: str
+    input: Any
+    output: Any | None
+    status: RunStatus
+    error: str | None
+    started_at: str
+    finished_at: str | None
+
+
+@dataclass(frozen=True)
+class Decision:
+    id: int
+    project_id: int
+    task_id: int | None
+    run_id: int | None
+    kind: DecisionKind
+    body: str
+    author: str
+    created_at: str
+
+
+@dataclass(frozen=True)
+class Counts:
+    """Row counts by kind, for consistency checks against the graph index."""
+
+    by_kind: dict[str, int] = field(default_factory=dict)
+
+    @property
+    def total(self) -> int:
+        return sum(self.by_kind.values())

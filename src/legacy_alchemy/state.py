@@ -21,6 +21,7 @@ changes.
 from __future__ import annotations
 
 import json
+import sqlite3
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import Enum
@@ -28,6 +29,9 @@ from pathlib import Path
 from typing import Any, cast
 
 import sqlite_utils
+
+from legacy_alchemy.store.migrate import migrate
+from legacy_alchemy.store.sqlite import enable_wal
 
 DB_FILE = "state.db"
 SCHEMA_VERSION = 2  # bump when adding a new migration step
@@ -86,92 +90,30 @@ def _tbl(db: sqlite_utils.Database, name: str) -> sqlite_utils.db.Table:
 
 
 def _open_db(legacy_dir: Path) -> sqlite_utils.Database:
+    _migrate(legacy_dir / DB_FILE)
     db = sqlite_utils.Database(legacy_dir / DB_FILE)
-    # WAL mode: allows concurrent readers alongside a writer
-    db.conn.execute("PRAGMA journal_mode=WAL")
     db.conn.execute("PRAGMA busy_timeout=5000")
-    _migrate(db)
+    # WAL mode: allows concurrent readers alongside a writer
+    enable_wal(db.conn)
     return db
 
 
-def _migrate(db: sqlite_utils.Database) -> None:
-    """Apply schema migrations in order.  Idempotent — safe to call every open."""
+def _migrate(db_path: Path) -> None:
+    """Bring the database to the current schema with the store's migrator.
 
-    # ── v1: baseline schema ──────────────────────────────────────────────────
-    if "meta" not in db.table_names():
-        _tbl(db, "meta").insert({"key": "schema_version", "value": "0"}, pk="key")
-
-    current = int(_tbl(db, "meta").get("schema_version")["value"])
-
-    if current < 1:
-        _tbl(db, "modules").create(
-            {
-                "relative_path": str,
-                "status": str,
-                "language": str,
-                "summary": str,
-                "spec_path": str,
-                "error": str,
-                "updated_at": str,
-            },
-            pk="relative_path",
-            if_not_exists=True,
-        )
-        _tbl(db, "business_rules").create(
-            {
-                "id": int,
-                "relative_path": str,
-                "rule": str,
-                "created_at": str,
-            },
-            pk="id",
-            foreign_keys=[("relative_path", "modules", "relative_path")],
-            if_not_exists=True,
-        )
-        _tbl(db, "pipeline").create(
-            {
-                "key": str,
-                "value": str,
-            },
-            pk="key",
-            if_not_exists=True,
-        )
-        for k, v in [
-            ("pipeline_status", PipelineStatus.IDLE.value),
-            ("source_root", ""),
-            ("started_at", ""),
-            ("completed_at", ""),
-        ]:
-            _tbl(db, "pipeline").insert({"key": k, "value": v}, pk="key", ignore=True)
-
-        _tbl(db, "meta").upsert({"key": "schema_version", "value": "1"}, pk="key")
-
-    # ── v2: agent_memory + FTS5 on summaries ─────────────────────────────────
-    if current < 2:
-        _tbl(db, "agent_memory").create(
-            {
-                "key": str,
-                "value": str,
-                "agent": str,
-                "updated_at": str,
-            },
-            pk="key",
-            if_not_exists=True,
-        )
-        # FTS5 virtual table for fast full-text search over summaries
-        if "modules_fts" not in db.table_names():
-            db.conn.execute("""
-                CREATE VIRTUAL TABLE modules_fts
-                USING fts5(relative_path, summary, content=modules, content_rowid=rowid)
-            """)
-            # populate from existing rows
-            db.conn.execute("INSERT INTO modules_fts(modules_fts) VALUES('rebuild')")
-        # Index for common agent queries
-        _tbl(db, "modules").create_index(["status"], if_not_exists=True)
-        _tbl(db, "modules").create_index(["language"], if_not_exists=True)
-        _tbl(db, "business_rules").create_index(["relative_path"], if_not_exists=True)
-
-        _tbl(db, "meta").upsert({"key": "schema_version", "value": "2"}, pk="key")
+    The migrator (`legacy_alchemy.store.migrate`) owns the schema. It runs on its
+    own autocommit connection, commits each migration, and backs up an existing
+    database before changing it. The tables this class uses (meta, modules,
+    business_rules, pipeline, agent_memory, modules_fts) are migrations 0001 and
+    0002, unchanged from the schema this class used to create itself.
+    """
+    conn = sqlite3.connect(db_path, isolation_level=None)
+    try:
+        conn.execute("PRAGMA busy_timeout=5000")
+        enable_wal(conn)
+        migrate(conn, db_path)
+    finally:
+        conn.close()
 
 
 def _sync_fts(db: sqlite_utils.Database) -> None:
@@ -214,8 +156,20 @@ class MigrationState:
         return self
 
     def close(self) -> None:
-        """Explicitly close the DB connection."""
+        """Commit pending writes and close.
+
+        Writes used to be durable only if `save()` ran before `close()`: with
+        sqlite-utils 4 some calls commit by themselves and others leave an
+        implicit transaction open, which closing the connection rolled back (lost
+        business rules, a lost schema version bump). Committing here makes every
+        write durable. This class is not transactional: there is no way to undo
+        a group of writes. Atomic sessions live in `legacy_alchemy.store`.
+        """
         if self._db is not None:
+            try:
+                self._db.conn.commit()
+            except Exception:
+                pass
             try:
                 self._db.conn.close()
             except Exception:

@@ -366,6 +366,30 @@ class Store(Protocol):
 - `0003` adds the new tables. Later changes are new files. Down-migrations are not supported. Backup is a copy of `state.db` taken automatically before any migration run (`state.db.bak-v<from>`).
 - Concurrency: one writer (WAL). MCP server and CLI open short-lived connections.
 
+### As built (T6)
+
+Package `legacy_alchemy/store/`: `models.py` (plain records, no engine types), `base.py` (one protocol per aggregate plus `Store`), `repos.py` (all application SQL, `?` parameters only), `sqlite.py` (`SqliteStore`), `migrate.py` and `migrations/NNNN_*.sql`. `open_store(path)` is the only place that names the engine.
+
+Differences from the sketch above:
+
+- **No `legacy` repository.** `MigrationState` keeps its own sqlite-utils connection for `modules`, `business_rules`, `pipeline` and `agent_memory` until T14 ports it. It no longer creates its schema: `_open_db` runs the store migrator first, so there is one schema authority.
+- **Sessions.** `open_store` returns an open session. Leaving the `with` block commits, an exception rolls back, the connection is always closed. `store.transaction()` is a savepoint and nests. Repositories never commit. Foreign keys are on for every connection. `Store` exposes the repositories as read-only properties, so an implementation may narrow their types. Integrity and CHECK violations surface as `StoreError`, never as `sqlite3` errors. Duplicate-tolerant inserts use `ON CONFLICT ... DO NOTHING`, not `OR IGNORE`, which would also swallow CHECK violations.
+- **Repositories.** `projects`, `files`, `entities`, `edges`, `tasks`, `runs`, `decisions`. Lists are `for_project(...)`. `edges.replace_all` replaces a whole project's edges, because resolution is whole-project. `entities.find` matches the text literally (`%`, `_` escaped) and ranks an exact name first. `TaskStatus` is a `StrEnum`. The status machine and the verifier gate are T16; T6 only stores the status.
+- **Schema additions to the table list below:** `dependencies` (resolver output: `kind` in `internal|stdlib|third_party|unresolved`, `target_file_id` set exactly for internal ones), `edges.reason`, `edges.candidates_json`, `source_files.parse_status`, and CHECK constraints for every enumerated column, for span order, for "an edge has a target exactly when it is not unresolved", and for "a task cannot depend on itself". Deleting a file cascades to its entities, the edges into and out of them, and its dependencies.
+
+Migration rules, as built (`store/migrate.py`):
+
+- Each migration runs in one `BEGIN IMMEDIATE` transaction with its bookkeeping (`meta.schema_version`, a `schema_migrations` row with the file's SHA-256). A failure rolls the whole migration back.
+- **Legacy databases are adopted.** A database written before T6 has `meta.schema_version` but no `schema_migrations`. Its versions are recorded with `adopted = 1` and not re-run. 0001 and 0002 are idempotent, so a version row that lags its tables is also safe.
+- **Backup** with SQLite's online backup API (WAL contents included) to `state.db.bak-v<from>`, never overwriting an existing file (`.2`, `.3`, ...). Nothing is written before the version check and the backup, so the backup is exactly what was on disk and a refused database is untouched.
+- **Refusals:** a database newer than the code (`SchemaTooNew`), an edited migration that was already applied (`ChecksumMismatch`), migration files with gaps.
+- **Concurrency:** the version check, adoption and backup happen under one write lock; each migration re-checks the version under its own lock and skips if another process applied it. Switching to WAL needs an exclusive lock and does not use the busy timeout, so `enable_wal` retries with backoff (also used by `MigrationState`).
+- A test pins the SHA-256 of each shipped migration, so editing one fails in CI before it fails on a user's database.
+
+**Legacy durability fix.** With sqlite-utils 4.2 on Python 3.14, some calls commit by themselves and others leave an implicit transaction open, which `close()` rolled back. Measured on the pre-T6 code: on a fresh database every write was lost unless `save()` ran first, including the v2 version bump; on a migrated database, business rules written right after `register_modules` were lost. `analyze` was not affected (it calls `save()` after every stage). `MigrationState.close()` now commits. The class stays non-transactional by design; atomic work goes through the store.
+
+**Verification.** `python tests/store/mutation_check.py` breaks 13 guarantees one at a time and requires the store tests to fail for each: 13 of 13 caught. The race "another process migrated meanwhile" is tested deterministically by interleaving two connections; the subprocess test (six processes) depends on timing and mainly exercises the WAL switch.
+
 ### New tables (migration 0003)
 
 ```sql

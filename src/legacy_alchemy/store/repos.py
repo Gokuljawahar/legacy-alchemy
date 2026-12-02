@@ -1,0 +1,744 @@
+"""SQLite implementations of the repository protocols.
+
+All SQL for the application tables lives in this module, parameterised with `?`.
+Values are never formatted into a statement; the only text interpolated is a
+fixed column list or a count of placeholders. Repositories do not commit: they
+write into the store's current transaction.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
+
+from legacy_alchemy.store.models import (
+    AgentRun,
+    Counts,
+    Decision,
+    DecisionKind,
+    EdgeInput,
+    EdgeKind,
+    EdgeRow,
+    EntityInput,
+    EntityKind,
+    EntityRow,
+    FileInput,
+    Project,
+    RunStatus,
+    SourceFile,
+    StoreError,
+    Task,
+    TaskStatus,
+)
+
+Clock = Callable[[], str]
+
+
+def _dumps(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=False)
+
+
+def _like(text: str) -> str:
+    """Escape LIKE wildcards so user text is matched literally (ESCAPE '\\')."""
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+class _Repo:
+    def __init__(self, conn: sqlite3.Connection, clock: Clock) -> None:
+        self._conn = conn
+        self._clock = clock
+
+    def _one(self, sql: str, params: Sequence[Any] = ()) -> sqlite3.Row | None:
+        row: sqlite3.Row | None = self._conn.execute(sql, params).fetchone()
+        return row
+
+    def _all(self, sql: str, params: Sequence[Any] = ()) -> list[sqlite3.Row]:
+        return list(self._conn.execute(sql, params).fetchall())
+
+
+# -- projects -------------------------------------------------------------------
+
+
+class SqliteProjects(_Repo):
+    _COLS = "id, name, root_path, source_root, created_at"
+
+    @staticmethod
+    def _map(r: sqlite3.Row) -> Project:
+        return Project(
+            r["id"], r["name"], r["root_path"], r["source_root"], r["created_at"]
+        )
+
+    def create(self, name: str, root_path: str, source_root: str = "") -> Project:
+        try:
+            cur = self._conn.execute(
+                "INSERT INTO projects (name, root_path, source_root, created_at) "
+                "VALUES (?, ?, ?, ?)",
+                (name, root_path, source_root, self._clock()),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise StoreError(f"A project already exists for {root_path!r}") from exc
+        project = self.get(int(cur.lastrowid or 0))
+        assert project is not None
+        return project
+
+    def get(self, project_id: int) -> Project | None:
+        row = self._one(
+            f"SELECT {self._COLS} FROM projects WHERE id = ?", (project_id,)
+        )
+        return self._map(row) if row else None
+
+    def get_by_root(self, root_path: str) -> Project | None:
+        row = self._one(
+            f"SELECT {self._COLS} FROM projects WHERE root_path = ?", (root_path,)
+        )
+        return self._map(row) if row else None
+
+    def ensure(self, name: str, root_path: str, source_root: str = "") -> Project:
+        existing = self.get_by_root(root_path)
+        if existing is not None:
+            if existing.source_root != source_root or existing.name != name:
+                self._conn.execute(
+                    "UPDATE projects SET name = ?, source_root = ? WHERE id = ?",
+                    (name, source_root, existing.id),
+                )
+                refreshed = self.get(existing.id)
+                assert refreshed is not None
+                return refreshed
+            return existing
+        return self.create(name, root_path, source_root)
+
+
+# -- files ----------------------------------------------------------------------
+
+
+class SqliteFiles(_Repo):
+    _COLS = (
+        "id, project_id, path, language, sha256, lines, size_bytes, parser, "
+        "parser_version, parse_status, diagnostics_json, parsed_at"
+    )
+
+    @staticmethod
+    def _map(r: sqlite3.Row) -> SourceFile:
+        return SourceFile(
+            r["id"],
+            r["project_id"],
+            r["path"],
+            r["language"],
+            r["sha256"],
+            r["lines"],
+            r["size_bytes"],
+            r["parser"],
+            r["parser_version"],
+            r["parse_status"],
+            tuple(json.loads(r["diagnostics_json"])),
+            r["parsed_at"],
+        )
+
+    def upsert(self, project_id: int, file: FileInput) -> SourceFile:
+        try:
+            self._upsert(project_id, file)
+        except sqlite3.IntegrityError as exc:
+            raise StoreError(f"Cannot store file {file.path!r}: {exc}") from exc
+        saved = self.get(project_id, file.path)
+        assert saved is not None
+        return saved
+
+    def _upsert(self, project_id: int, file: FileInput) -> None:
+        self._conn.execute(
+            "INSERT INTO source_files (project_id, path, language, sha256, lines, "
+            "size_bytes, parser, parser_version, parse_status, diagnostics_json, "
+            "parsed_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT (project_id, path) DO UPDATE SET language = "
+            "excluded.language, "
+            "sha256 = excluded.sha256, lines = excluded.lines, "
+            "size_bytes = excluded.size_bytes, parser = excluded.parser, "
+            "parser_version = excluded.parser_version, parse_status = "
+            "excluded.parse_status, "
+            "diagnostics_json = excluded.diagnostics_json, parsed_at = "
+            "excluded.parsed_at",
+            (
+                project_id,
+                file.path,
+                file.language,
+                file.sha256,
+                file.lines,
+                file.size_bytes,
+                file.parser,
+                file.parser_version,
+                file.parse_status,
+                _dumps(list(file.diagnostics)),
+                self._clock(),
+            ),
+        )
+
+    def get(self, project_id: int, path: str) -> SourceFile | None:
+        row = self._one(
+            f"SELECT {self._COLS} FROM source_files WHERE project_id = ? AND path = ?",
+            (project_id, path),
+        )
+        return self._map(row) if row else None
+
+    def for_project(self, project_id: int) -> list[SourceFile]:
+        rows = self._all(
+            f"SELECT {self._COLS} FROM source_files WHERE project_id = ? ORDER BY path",
+            (project_id,),
+        )
+        return [self._map(r) for r in rows]
+
+    def delete(self, project_id: int, path: str) -> bool:
+        cur = self._conn.execute(
+            "DELETE FROM source_files WHERE project_id = ? AND path = ?",
+            (project_id, path),
+        )
+        return cur.rowcount > 0
+
+    def hashes(self, project_id: int) -> dict[str, str]:
+        rows = self._all(
+            "SELECT path, sha256 FROM source_files WHERE project_id = ? ORDER BY path",
+            (project_id,),
+        )
+        return {r["path"]: r["sha256"] for r in rows}
+
+    def partial(self, project_id: int) -> list[SourceFile]:
+        rows = self._all(
+            f"SELECT {self._COLS} FROM source_files "
+            "WHERE project_id = ? AND parse_status = 'partial' ORDER BY path",
+            (project_id,),
+        )
+        return [self._map(r) for r in rows]
+
+
+# -- entities -------------------------------------------------------------------
+
+
+class SqliteEntities(_Repo):
+    _SELECT = (
+        "SELECT e.id, e.project_id, e.file_id, f.path, e.node_id, e.kind, e.name, "
+        "e.qualified_name, e.parent_id, e.start_line, e.end_line, e.signature, "
+        "e.docstring, e.decorators_json "
+        "FROM entities e JOIN source_files f ON f.id = e.file_id "
+    )
+
+    @staticmethod
+    def _map(r: sqlite3.Row) -> EntityRow:
+        return EntityRow(
+            r["id"],
+            r["project_id"],
+            r["file_id"],
+            r["path"],
+            r["node_id"],
+            r["kind"],
+            r["name"],
+            r["qualified_name"],
+            r["parent_id"],
+            r["start_line"],
+            r["end_line"],
+            r["signature"],
+            r["docstring"],
+            tuple(json.loads(r["decorators_json"])),
+        )
+
+    def replace_for_file(
+        self, project_id: int, file_id: int, entities: Sequence[EntityInput]
+    ) -> None:
+        owner = self._one(
+            "SELECT project_id FROM source_files WHERE id = ?", (file_id,)
+        )
+        if owner is None or owner["project_id"] != project_id:
+            raise StoreError(f"File {file_id} does not belong to project {project_id}")
+        self._conn.execute("DELETE FROM entities WHERE file_id = ?", (file_id,))
+        ids: dict[str, int] = {}
+        for e in entities:
+            parent_id = None
+            if e.parent_node_id is not None:
+                if e.parent_node_id not in ids:
+                    raise StoreError(
+                        f"Entity {e.node_id!r}: parent {e.parent_node_id!r} must come "
+                        "before it in the same file"
+                    )
+                parent_id = ids[e.parent_node_id]
+            try:
+                cur = self._conn.execute(
+                    "INSERT INTO entities (project_id, file_id, node_id, kind, name, "
+                    "qualified_name, parent_id, start_line, end_line, signature, "
+                    "docstring, decorators_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+                    "?, ?)",
+                    (
+                        project_id,
+                        file_id,
+                        e.node_id,
+                        e.kind,
+                        e.name,
+                        e.qualified_name,
+                        parent_id,
+                        e.start_line,
+                        e.end_line,
+                        e.signature,
+                        e.docstring,
+                        _dumps(list(e.decorators)),
+                    ),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise StoreError(f"Cannot store entity {e.node_id!r}: {exc}") from exc
+            ids[e.node_id] = int(cur.lastrowid or 0)
+
+    def get_by_node_id(self, project_id: int, node_id: str) -> EntityRow | None:
+        row = self._one(
+            self._SELECT + "WHERE e.project_id = ? AND e.node_id = ?",
+            (project_id, node_id),
+        )
+        return self._map(row) if row else None
+
+    def list_for_file(self, file_id: int) -> list[EntityRow]:
+        rows = self._all(self._SELECT + "WHERE e.file_id = ? ORDER BY e.id", (file_id,))
+        return [self._map(r) for r in rows]
+
+    def find(
+        self,
+        project_id: int,
+        text: str,
+        kinds: Sequence[EntityKind] = (),
+        limit: int = 20,
+    ) -> list[EntityRow]:
+        pattern = _like(text)
+        sql = (
+            self._SELECT
+            + "WHERE e.project_id = ? AND (e.name LIKE ? ESCAPE '\\' "
+            + "OR e.qualified_name LIKE ? ESCAPE '\\')"
+        )
+        params: list[Any] = [project_id, pattern, pattern]
+        if kinds:
+            sql += " AND e.kind IN (" + ",".join("?" * len(kinds)) + ")"
+            params += list(kinds)
+        # exact name first, then shorter qualified names, then stable by id
+        sql += " ORDER BY (e.name = ?) DESC, length(e.qualified_name), e.id LIMIT ?"
+        params += [text, limit]
+        return [self._map(r) for r in self._all(sql, params)]
+
+    def counts(self, project_id: int) -> Counts:
+        rows = self._all(
+            "SELECT kind, COUNT(*) AS n FROM entities WHERE project_id = ? GROUP BY "
+            "kind",
+            (project_id,),
+        )
+        return Counts({r["kind"]: r["n"] for r in rows})
+
+
+# -- edges ----------------------------------------------------------------------
+
+
+class SqliteEdges(_Repo):
+    _SELECT = (
+        "SELECT g.id, g.project_id, g.kind, s.node_id AS src_node_id, "
+        "d.node_id AS dst_node_id, g.dst_ref, g.line, g.resolution, g.reason, "
+        "g.candidates_json FROM edges g "
+        "JOIN entities s ON s.id = g.src_entity_id "
+        "LEFT JOIN entities d ON d.id = g.dst_entity_id "
+    )
+
+    @staticmethod
+    def _map(r: sqlite3.Row) -> EdgeRow:
+        return EdgeRow(
+            r["id"],
+            r["project_id"],
+            r["kind"],
+            r["src_node_id"],
+            r["dst_node_id"],
+            r["dst_ref"],
+            r["line"],
+            r["resolution"],
+            r["reason"],
+            tuple(json.loads(r["candidates_json"])),
+        )
+
+    def replace_all(self, project_id: int, edges: Sequence[EdgeInput]) -> None:
+        """Replace every edge of the project (resolution is whole-project)."""
+        ids = {
+            r["node_id"]: r["id"]
+            for r in self._all(
+                "SELECT node_id, id FROM entities WHERE project_id = ?", (project_id,)
+            )
+        }
+        rows: list[tuple[Any, ...]] = []
+        for e in edges:
+            if e.src_node_id not in ids:
+                raise StoreError(f"Edge source {e.src_node_id!r} is not an entity")
+            if e.dst_node_id is not None and e.dst_node_id not in ids:
+                raise StoreError(f"Edge target {e.dst_node_id!r} is not an entity")
+            rows.append(
+                (
+                    project_id,
+                    e.kind,
+                    ids[e.src_node_id],
+                    ids[e.dst_node_id] if e.dst_node_id is not None else None,
+                    e.dst_ref,
+                    e.line,
+                    e.resolution,
+                    e.reason,
+                    _dumps(list(e.candidates)),
+                )
+            )
+        self._conn.execute("DELETE FROM edges WHERE project_id = ?", (project_id,))
+        try:
+            self._conn.executemany(
+                "INSERT INTO edges (project_id, kind, src_entity_id, dst_entity_id, "
+                "dst_ref, line, resolution, reason, candidates_json) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                rows,
+            )
+        except sqlite3.IntegrityError as exc:
+            raise StoreError(f"Cannot store edges: {exc}") from exc
+
+    def _directed(
+        self, column: str, project_id: int, node_id: str, kind: EdgeKind | None
+    ) -> list[EdgeRow]:
+        sql = self._SELECT + f"WHERE g.project_id = ? AND {column}.node_id = ?"
+        params: list[Any] = [project_id, node_id]
+        if kind is not None:
+            sql += " AND g.kind = ?"
+            params.append(kind)
+        sql += " ORDER BY g.line, g.id"
+        return [self._map(r) for r in self._all(sql, params)]
+
+    def outgoing(
+        self, project_id: int, node_id: str, kind: EdgeKind | None = None
+    ) -> list[EdgeRow]:
+        return self._directed("s", project_id, node_id, kind)
+
+    def incoming(
+        self, project_id: int, node_id: str, kind: EdgeKind | None = None
+    ) -> list[EdgeRow]:
+        return self._directed("d", project_id, node_id, kind)
+
+    def unresolved(self, project_id: int, reason: str | None = None) -> list[EdgeRow]:
+        sql = self._SELECT + "WHERE g.project_id = ? AND g.resolution = 'unresolved'"
+        params: list[Any] = [project_id]
+        if reason is not None:
+            sql += " AND g.reason = ?"
+            params.append(reason)
+        sql += " ORDER BY g.id"
+        return [self._map(r) for r in self._all(sql, params)]
+
+    def counts(self, project_id: int) -> Counts:
+        rows = self._all(
+            "SELECT kind, COUNT(*) AS n FROM edges WHERE project_id = ? GROUP BY kind",
+            (project_id,),
+        )
+        return Counts({r["kind"]: r["n"] for r in rows})
+
+
+# -- tasks ----------------------------------------------------------------------
+
+
+class SqliteTasks(_Repo):
+    _COLS = (
+        "id, project_id, title, kind, target_node_id, scope_json, status, priority, "
+        "plan_json, created_by_run, branch, result_json, created_at, updated_at"
+    )
+
+    @staticmethod
+    def _map(r: sqlite3.Row) -> Task:
+        return Task(
+            r["id"],
+            r["project_id"],
+            r["title"],
+            r["kind"],
+            r["target_node_id"],
+            json.loads(r["scope_json"]),
+            TaskStatus(r["status"]),
+            r["priority"],
+            json.loads(r["plan_json"]),
+            r["created_by_run"],
+            r["branch"],
+            json.loads(r["result_json"]) if r["result_json"] is not None else None,
+            r["created_at"],
+            r["updated_at"],
+        )
+
+    def create(
+        self,
+        project_id: int,
+        title: str,
+        kind: str,
+        *,
+        target_node_id: str | None = None,
+        scope: Mapping[str, Any] | None = None,
+        plan: Mapping[str, Any] | None = None,
+        priority: int = 0,
+        created_by_run: int | None = None,
+        branch: str | None = None,
+        status: TaskStatus = TaskStatus.PROPOSED,
+    ) -> Task:
+        now = self._clock()
+        try:
+            cur = self._conn.execute(
+                "INSERT INTO mod_tasks (project_id, title, kind, target_node_id, "
+                "scope_json, "
+                "status, priority, plan_json, created_by_run, branch, created_at, "
+                "updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    project_id,
+                    title,
+                    kind,
+                    target_node_id,
+                    _dumps(dict(scope or {})),
+                    status.value,
+                    priority,
+                    _dumps(dict(plan or {})),
+                    created_by_run,
+                    branch,
+                    now,
+                    now,
+                ),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise StoreError(f"Cannot create task: {exc}") from exc
+        task = self.get(int(cur.lastrowid or 0))
+        assert task is not None
+        return task
+
+    def get(self, task_id: int) -> Task | None:
+        row = self._one(f"SELECT {self._COLS} FROM mod_tasks WHERE id = ?", (task_id,))
+        return self._map(row) if row else None
+
+    def for_project(
+        self, project_id: int, status: TaskStatus | None = None
+    ) -> list[Task]:
+        sql = f"SELECT {self._COLS} FROM mod_tasks WHERE project_id = ?"
+        params: list[Any] = [project_id]
+        if status is not None:
+            sql += " AND status = ?"
+            params.append(status.value)
+        sql += " ORDER BY priority DESC, id"
+        return [self._map(r) for r in self._all(sql, params)]
+
+    def add_dependency(self, task_id: int, depends_on_id: int) -> None:
+        try:
+            self._conn.execute(
+                # Not OR IGNORE: that would also swallow the CHECK that forbids a
+                # task depending on itself. Only a duplicate pair is ignored.
+                "INSERT INTO task_deps (task_id, depends_on_id) VALUES (?, ?) "
+                "ON CONFLICT (task_id, depends_on_id) DO NOTHING",
+                (task_id, depends_on_id),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise StoreError(
+                f"Cannot add dependency {task_id} -> {depends_on_id}: {exc}"
+            ) from exc
+
+    def dependencies(self, task_id: int) -> list[int]:
+        rows = self._all(
+            "SELECT depends_on_id FROM task_deps WHERE task_id = ? ORDER BY "
+            "depends_on_id",
+            (task_id,),
+        )
+        return [r["depends_on_id"] for r in rows]
+
+    def dependents(self, task_id: int) -> list[int]:
+        rows = self._all(
+            "SELECT task_id FROM task_deps WHERE depends_on_id = ? ORDER BY task_id",
+            (task_id,),
+        )
+        return [r["task_id"] for r in rows]
+
+
+# -- agent runs -----------------------------------------------------------------
+
+
+class SqliteRuns(_Repo):
+    _COLS = (
+        "id, project_id, agent, persona, lens, parent_run_id, task_id, contract, "
+        "input_json, output_json, status, error, started_at, finished_at"
+    )
+
+    @staticmethod
+    def _map(r: sqlite3.Row) -> AgentRun:
+        return AgentRun(
+            r["id"],
+            r["project_id"],
+            r["agent"],
+            r["persona"],
+            r["lens"],
+            r["parent_run_id"],
+            r["task_id"],
+            r["contract"],
+            json.loads(r["input_json"]),
+            json.loads(r["output_json"]) if r["output_json"] is not None else None,
+            r["status"],
+            r["error"],
+            r["started_at"],
+            r["finished_at"],
+        )
+
+    def start(
+        self,
+        project_id: int,
+        agent: str,
+        contract: str,
+        input: Any,
+        *,
+        parent_run_id: int | None = None,
+        task_id: int | None = None,
+        persona: str | None = None,
+        lens: str | None = None,
+    ) -> AgentRun:
+        try:
+            cur = self._conn.execute(
+                "INSERT INTO agent_runs (project_id, agent, persona, lens, "
+                "parent_run_id, "
+                "task_id, contract, input_json, status, started_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'started', ?)",
+                (
+                    project_id,
+                    agent,
+                    persona,
+                    lens,
+                    parent_run_id,
+                    task_id,
+                    contract,
+                    _dumps(input),
+                    self._clock(),
+                ),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise StoreError(f"Cannot start run: {exc}") from exc
+        run = self.get(int(cur.lastrowid or 0))
+        assert run is not None
+        return run
+
+    def finish(
+        self,
+        run_id: int,
+        status: RunStatus,
+        output: Any | None = None,
+        error: str | None = None,
+    ) -> AgentRun:
+        if status == "started":
+            raise StoreError("A run is finished with succeeded, failed or rejected")
+        current = self.get(run_id)
+        if current is None:
+            raise StoreError(f"No run {run_id}")
+        if current.status != "started":
+            raise StoreError(f"Run {run_id} is already {current.status}")
+        self._conn.execute(
+            "UPDATE agent_runs SET status = ?, output_json = ?, error = ?, finished_at "
+            "= ? "
+            "WHERE id = ?",
+            (
+                status,
+                _dumps(output) if output is not None else None,
+                error,
+                self._clock(),
+                run_id,
+            ),
+        )
+        done = self.get(run_id)
+        assert done is not None
+        return done
+
+    def get(self, run_id: int) -> AgentRun | None:
+        row = self._one(f"SELECT {self._COLS} FROM agent_runs WHERE id = ?", (run_id,))
+        return self._map(row) if row else None
+
+    def children(self, run_id: int) -> list[AgentRun]:
+        rows = self._all(
+            f"SELECT {self._COLS} FROM agent_runs WHERE parent_run_id = ? ORDER BY id",
+            (run_id,),
+        )
+        return [self._map(r) for r in rows]
+
+    def ancestors(self, run_id: int) -> list[AgentRun]:
+        """Parent, grandparent, ... root. Stops on a cycle, which cannot be created
+        through `start` but could be written by hand."""
+        chain: list[AgentRun] = []
+        seen = {run_id}
+        current = self.get(run_id)
+        while current is not None and current.parent_run_id is not None:
+            if current.parent_run_id in seen:
+                break
+            seen.add(current.parent_run_id)
+            current = self.get(current.parent_run_id)
+            if current is not None:
+                chain.append(current)
+        return chain
+
+    def for_project(
+        self, project_id: int, agent: str | None = None, status: RunStatus | None = None
+    ) -> list[AgentRun]:
+        sql = f"SELECT {self._COLS} FROM agent_runs WHERE project_id = ?"
+        params: list[Any] = [project_id]
+        if agent is not None:
+            sql += " AND agent = ?"
+            params.append(agent)
+        if status is not None:
+            sql += " AND status = ?"
+            params.append(status)
+        sql += " ORDER BY id"
+        return [self._map(r) for r in self._all(sql, params)]
+
+
+# -- decisions ------------------------------------------------------------------
+
+
+class SqliteDecisions(_Repo):
+    _COLS = "id, project_id, task_id, run_id, kind, body, author, created_at"
+
+    @staticmethod
+    def _map(r: sqlite3.Row) -> Decision:
+        return Decision(
+            r["id"],
+            r["project_id"],
+            r["task_id"],
+            r["run_id"],
+            r["kind"],
+            r["body"],
+            r["author"],
+            r["created_at"],
+        )
+
+    def add(
+        self,
+        project_id: int,
+        kind: DecisionKind,
+        body: str,
+        *,
+        author: str = "",
+        task_id: int | None = None,
+        run_id: int | None = None,
+    ) -> Decision:
+        try:
+            cur = self._conn.execute(
+                "INSERT INTO decisions (project_id, task_id, run_id, kind, body, "
+                "author, "
+                "created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (project_id, task_id, run_id, kind, body, author, self._clock()),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise StoreError(f"Cannot record decision: {exc}") from exc
+        row = self._one(
+            f"SELECT {self._COLS} FROM decisions WHERE id = ?", (cur.lastrowid,)
+        )
+        assert row is not None
+        return self._map(row)
+
+    def for_project(
+        self,
+        project_id: int,
+        kind: DecisionKind | None = None,
+        task_id: int | None = None,
+    ) -> list[Decision]:
+        sql = f"SELECT {self._COLS} FROM decisions WHERE project_id = ?"
+        params: list[Any] = [project_id]
+        if kind is not None:
+            sql += " AND kind = ?"
+            params.append(kind)
+        if task_id is not None:
+            sql += " AND task_id = ?"
+            params.append(task_id)
+        sql += " ORDER BY id"
+        return [self._map(r) for r in self._all(sql, params)]

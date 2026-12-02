@@ -1,0 +1,193 @@
+"""Repository interfaces. A second SQL engine implements these, nothing else changes.
+
+Application code depends on these protocols and on `store.models`, never on
+`sqlite3`. Writes made through a store belong to its current transaction: they
+become durable when the store is committed (leaving a `with` block commits).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from contextlib import AbstractContextManager
+from types import TracebackType
+from typing import Any, Protocol
+
+from legacy_alchemy.store.models import (
+    AgentRun,
+    Counts,
+    Decision,
+    DecisionKind,
+    EdgeInput,
+    EdgeKind,
+    EdgeRow,
+    EntityInput,
+    EntityKind,
+    EntityRow,
+    FileInput,
+    Project,
+    RunStatus,
+    SourceFile,
+    Task,
+    TaskStatus,
+)
+
+
+class ProjectRepo(Protocol):
+    def create(self, name: str, root_path: str, source_root: str = "") -> Project: ...
+    def get(self, project_id: int) -> Project | None: ...
+    def get_by_root(self, root_path: str) -> Project | None: ...
+    def ensure(self, name: str, root_path: str, source_root: str = "") -> Project: ...
+
+
+class FileRepo(Protocol):
+    def upsert(self, project_id: int, file: FileInput) -> SourceFile: ...
+    def get(self, project_id: int, path: str) -> SourceFile | None: ...
+    def for_project(self, project_id: int) -> list[SourceFile]: ...
+    def delete(self, project_id: int, path: str) -> bool: ...
+    def hashes(self, project_id: int) -> dict[str, str]: ...
+    def partial(self, project_id: int) -> list[SourceFile]: ...
+
+
+class EntityRepo(Protocol):
+    def replace_for_file(
+        self, project_id: int, file_id: int, entities: Sequence[EntityInput]
+    ) -> None: ...
+    def get_by_node_id(self, project_id: int, node_id: str) -> EntityRow | None: ...
+    def list_for_file(self, file_id: int) -> list[EntityRow]: ...
+    def find(
+        self,
+        project_id: int,
+        text: str,
+        kinds: Sequence[EntityKind] = (),
+        limit: int = 20,
+    ) -> list[EntityRow]: ...
+    def counts(self, project_id: int) -> Counts: ...
+
+
+class EdgeRepo(Protocol):
+    def replace_all(self, project_id: int, edges: Sequence[EdgeInput]) -> None: ...
+    def outgoing(
+        self, project_id: int, node_id: str, kind: EdgeKind | None = None
+    ) -> list[EdgeRow]: ...
+    def incoming(
+        self, project_id: int, node_id: str, kind: EdgeKind | None = None
+    ) -> list[EdgeRow]: ...
+    def unresolved(
+        self, project_id: int, reason: str | None = None
+    ) -> list[EdgeRow]: ...
+    def counts(self, project_id: int) -> Counts: ...
+
+
+class TaskRepo(Protocol):
+    def create(
+        self,
+        project_id: int,
+        title: str,
+        kind: str,
+        *,
+        target_node_id: str | None = None,
+        scope: Mapping[str, Any] | None = None,
+        plan: Mapping[str, Any] | None = None,
+        priority: int = 0,
+        created_by_run: int | None = None,
+        branch: str | None = None,
+        status: TaskStatus = TaskStatus.PROPOSED,
+    ) -> Task: ...
+    def get(self, task_id: int) -> Task | None: ...
+    def for_project(
+        self, project_id: int, status: TaskStatus | None = None
+    ) -> list[Task]: ...
+    def add_dependency(self, task_id: int, depends_on_id: int) -> None: ...
+    def dependencies(self, task_id: int) -> list[int]: ...
+    def dependents(self, task_id: int) -> list[int]: ...
+
+
+class RunRepo(Protocol):
+    def start(
+        self,
+        project_id: int,
+        agent: str,
+        contract: str,
+        input: Any,
+        *,
+        parent_run_id: int | None = None,
+        task_id: int | None = None,
+        persona: str | None = None,
+        lens: str | None = None,
+    ) -> AgentRun: ...
+    def finish(
+        self,
+        run_id: int,
+        status: RunStatus,
+        output: Any | None = None,
+        error: str | None = None,
+    ) -> AgentRun: ...
+    def get(self, run_id: int) -> AgentRun | None: ...
+    def children(self, run_id: int) -> list[AgentRun]: ...
+    def ancestors(self, run_id: int) -> list[AgentRun]: ...
+    def for_project(
+        self, project_id: int, agent: str | None = None, status: RunStatus | None = None
+    ) -> list[AgentRun]: ...
+
+
+class DecisionRepo(Protocol):
+    def add(
+        self,
+        project_id: int,
+        kind: DecisionKind,
+        body: str,
+        *,
+        author: str = "",
+        task_id: int | None = None,
+        run_id: int | None = None,
+    ) -> Decision: ...
+    def for_project(
+        self,
+        project_id: int,
+        kind: DecisionKind | None = None,
+        task_id: int | None = None,
+    ) -> list[Decision]: ...
+
+
+class Store(Protocol):
+    """A database session: repositories plus transaction control."""
+
+    # Read-only properties, so an implementation may narrow each repository type.
+    @property
+    def projects(self) -> ProjectRepo: ...
+    @property
+    def files(self) -> FileRepo: ...
+    @property
+    def entities(self) -> EntityRepo: ...
+    @property
+    def edges(self) -> EdgeRepo: ...
+    @property
+    def tasks(self) -> TaskRepo: ...
+    @property
+    def runs(self) -> RunRepo: ...
+    @property
+    def decisions(self) -> DecisionRepo: ...
+
+    def __enter__(self) -> Store: ...
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None: ...
+    def commit(self) -> None: ...
+    def rollback(self) -> None: ...
+    def close(self) -> None: ...
+    def transaction(self) -> AbstractContextManager[None]: ...
+
+
+__all__ = [
+    "DecisionRepo",
+    "EdgeRepo",
+    "EntityRepo",
+    "FileRepo",
+    "ProjectRepo",
+    "RunRepo",
+    "Store",
+    "TaskRepo",
+]
