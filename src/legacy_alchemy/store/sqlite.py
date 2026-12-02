@@ -41,10 +41,14 @@ def enable_wal(
 ) -> None:
     """Switch the database to WAL mode, waiting out other connections.
 
-    Changing the journal mode needs an exclusive lock and fails at once with
-    "database is locked" instead of using the busy timeout, so several processes
-    opening a new database together would fail. WAL is persistent: once set,
-    reading the mode needs no lock and nothing is retried.
+    Changing the journal mode needs an exclusive lock. Measured with SQLite
+    3.46: while another connection holds a read lock or an exclusive lock, the
+    switch waits for the busy timeout as usual; while another connection holds
+    a write lock (an open BEGIN IMMEDIATE transaction, as during another
+    process's migration), it fails at once with "database is locked" and does
+    not wait. So several processes opening a new database together fail without
+    this retry. WAL is persistent: once set, reading the mode needs no lock and
+    nothing is retried.
     """
     deadline = time.monotonic() + timeout_s
     delay = 0.005

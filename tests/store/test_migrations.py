@@ -19,6 +19,8 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -436,6 +438,78 @@ def test_a_migration_applied_meanwhile_by_another_process_is_skipped(
     assert [v for v, _, _ in recorded(db)] == [1, 2, 3]
 
 
+def _rollback_journal_db(tmp_path: Path) -> Path:
+    db = tmp_path / "rollback.db"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE t (a)")
+    c.commit()
+    c.close()
+    return db
+
+
+def test_wal_switch_fails_at_once_while_another_connection_writes(
+    tmp_path: Path,
+) -> None:
+    """The SQLite behaviour enable_wal exists for: with a write lock held
+    elsewhere, the switch does not wait for the busy timeout."""
+    db = _rollback_journal_db(tmp_path)
+    writer = connect(db)
+    writer.execute("BEGIN IMMEDIATE")
+    other = connect(db)
+    other.execute("PRAGMA busy_timeout = 2000")
+    try:
+        started = time.monotonic()
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            other.execute("PRAGMA journal_mode = WAL")
+        assert time.monotonic() - started < 1.0, "expected to fail without waiting"
+    finally:
+        writer.execute("ROLLBACK")
+        writer.close()
+        other.close()
+
+
+def test_enable_wal_waits_for_a_writer_to_finish(tmp_path: Path) -> None:
+    """Deterministic version of the race the six-process test hits by chance."""
+    from legacy_alchemy.store.sqlite import enable_wal
+
+    db = _rollback_journal_db(tmp_path)
+    writer = sqlite3.connect(db, isolation_level=None, check_same_thread=False)
+    writer.execute("BEGIN IMMEDIATE")
+    release = threading.Timer(0.3, lambda: writer.execute("COMMIT"))
+    other = connect(db)
+    try:
+        release.start()
+        started = time.monotonic()
+        enable_wal(other, timeout_s=5)
+        waited = time.monotonic() - started
+        assert other.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert waited >= 0.25, (
+            f"switched after {waited:.3f}s while the writer held its lock"
+        )
+    finally:
+        release.join()
+        writer.close()
+        other.close()
+
+
+def test_enable_wal_gives_up_after_its_timeout(tmp_path: Path) -> None:
+    from legacy_alchemy.store.sqlite import enable_wal
+
+    db = _rollback_journal_db(tmp_path)
+    writer = connect(db)
+    writer.execute("BEGIN IMMEDIATE")
+    other = connect(db)
+    try:
+        started = time.monotonic()
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            enable_wal(other, timeout_s=0.3)
+        assert 0.25 <= time.monotonic() - started < 2.0
+    finally:
+        writer.execute("ROLLBACK")
+        writer.close()
+        other.close()
+
+
 _OPEN = (
     "import sys\n"
     "from legacy_alchemy.store import open_store\n"
@@ -445,6 +519,7 @@ _OPEN = (
 )
 
 
+@pytest.mark.slow  # six processes, timing-dependent; the tests above are deterministic
 @pytest.mark.parametrize("fixture", [None, "legacy_v2_used.db"])
 def test_concurrent_first_opens_migrate_exactly_once(
     tmp_path: Path, fixture: str | None
