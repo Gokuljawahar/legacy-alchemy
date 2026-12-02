@@ -31,6 +31,7 @@ import sqlite_utils
 
 DB_FILE = "state.db"
 SCHEMA_VERSION = 2  # bump when adding a new migration step
+PARSE_PARTIAL_PREFIX = "parse_partial:"  # agent_memory key prefix, see partial_files()
 
 
 # ---------------------------------------------------------------------------
@@ -480,6 +481,18 @@ class MigrationState:
         return {
             row["key"]: json.loads(row["value"])
             for row in _tbl(db, "agent_memory").rows_where(where, params)
+        }
+
+    def partial_files(self) -> dict[str, str]:
+        """Files the parser could not read: relative path -> "SyntaxError at line 3".
+
+        Interim storage in `agent_memory` until T8 keeps `parse_status` with the
+        file. `ask` uses it so a broken file does not look empty.
+        """
+        return {
+            key[len(PARSE_PARTIAL_PREFIX) :]: str(value)
+            for key, value in sorted(self.memory_all(agent="scanner").items())
+            if key.startswith(PARSE_PARTIAL_PREFIX)
         }
 
     # ------------------------------------------------------------------

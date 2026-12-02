@@ -37,6 +37,10 @@ class FileNode:
     symbols: list[str] = field(default_factory=list)  # top-level names
     imports: list[str] = field(default_factory=list)  # raw import strings
     lines: int = 0
+    #: e.g. "SyntaxError at line 3" when the parser could not read the file.
+    #: Not part of to_dict/from_dict: an interim carrier until T8 stores
+    #: parse_status and diagnostics with the file.
+    parse_error: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -94,6 +98,15 @@ def _symbols_and_imports(parsed: ParsedFile) -> tuple[list[str], list[str]]:
     return symbols, imports
 
 
+def _parse_error(parsed: ParsedFile) -> str:
+    """Short description of the first parse diagnostic, or "" if the file parsed."""
+    if not parsed.diagnostics:
+        return ""
+    first = parsed.diagnostics[0]
+    kind = first.message.split(":", 1)[0]
+    return f"{kind} at line {first.line}" if first.line else kind
+
+
 def iter_source_files(
     root: Path, registry: ParserRegistry | None = None
 ) -> Iterator[tuple[Path, str, str]]:
@@ -123,8 +136,10 @@ def scan(root: Path) -> list[FileNode]:
         symbols: list[str] = []
         imports: list[str] = []
         parsed = parse_bytes(rel, raw)
+        parse_error = ""
         if parsed is not None:
             symbols, imports = _symbols_and_imports(parsed)
+            parse_error = _parse_error(parsed)
         nodes.append(
             FileNode(
                 path=path,
@@ -135,6 +150,7 @@ def scan(root: Path) -> list[FileNode]:
                 symbols=symbols,
                 imports=imports,
                 lines=raw.decode("utf-8", errors="replace").count("\n") + 1,
+                parse_error=parse_error,
             )
         )
     return nodes

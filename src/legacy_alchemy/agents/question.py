@@ -10,11 +10,12 @@ Entry points:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from legacy_alchemy.agents.roles.base import Finding
+from legacy_alchemy.agents.roles.base import Finding, partial_banner
 from legacy_alchemy.agents.roles.registry import REGISTRY
 from legacy_alchemy.agents.router import extract_topic, route
 from legacy_alchemy.graph import CodeGraph
@@ -51,7 +52,7 @@ def ask(
         except Exception as exc:
             errors.append(f"{role_id}: {exc}")
 
-    md = _render_answer(question, topic, findings, errors)
+    md = _render_answer(question, topic, findings, errors, state.partial_files())
 
     if legacy_dir is not None:
         _write_spec(md, topic, legacy_dir)
@@ -110,7 +111,11 @@ def generate_spec(
         for d in findings_dicts
     ]
     md = _render_answer(
-        findings[0].question if findings else topic, topic, findings, []
+        findings[0].question if findings else topic,
+        topic,
+        findings,
+        [],
+        state.partial_files(),
     )
     _write_spec(md, topic, legacy_dir)
     return md
@@ -126,6 +131,7 @@ def _render_answer(
     topic: str,
     findings: list[Finding],
     errors: list[str],
+    partial: Mapping[str, str] | None = None,
 ) -> str:
     now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     lines = [
@@ -138,9 +144,10 @@ def _render_answer(
         "---",
         "",
     ]
+    lines += partial_banner(partial or {})
 
     for finding in findings:
-        lines.append(finding.to_markdown_section())
+        lines.append(finding.to_markdown_section(partial))
         lines.append("---")
         lines.append("")
 

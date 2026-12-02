@@ -465,6 +465,7 @@ def ask(
 
     from legacy_alchemy.agents.question import ask as qa_ask
     from legacy_alchemy.agents.question import ask_role
+    from legacy_alchemy.agents.roles.base import partial_banner
     from legacy_alchemy.agents.roles.registry import REGISTRY, all_roles
     from legacy_alchemy.agents.router import describe_routing
     from legacy_alchemy.graph import GRAPH_FILE, CodeGraph
@@ -524,7 +525,10 @@ def ask(
         console.print(f"  [dim]Question:[/] {question}\n")
         finding = ask_role(question, role, graph, state)
         if finding:
-            md = finding.to_markdown_section()
+            partial = state.partial_files()
+            md = "\n".join(
+                partial_banner(partial) + [finding.to_markdown_section(partial)]
+            )
             console.print(RichMarkdown(md))
     else:
         # Multi-agent mode

@@ -41,6 +41,8 @@ Used for T1 and reusable for any refactor-only task (T14 especially). Checks 2 a
 | T3 follow-up | quirks 1 and 4 fixed | see `git log` |
 | T4 | done | `ecc2c55` |
 | T5 | done | `e7adc2b` (prep), then the resolver commit |
+| T5 follow-up | self calls that a subclass overrides are `heuristic: may-be-overridden`; mutation check as a script (11 of 11) | `6735bf1` |
+| T5 follow-up | interim partial-file marker in `ask` | see `git log` |
 | T6 to T21 | not started | |
 
 ## Order and mapping
@@ -152,6 +154,7 @@ Done when: repository tests pass against relate in `tmp_path`, `la_graph_cypher`
 
 - `graph/builder.py`: compare `sha256` with `source_files`, parse only new or changed files, remove deleted ones (R2.14).
 - Write order per design §4.1: one SQLite transaction (entities, edges, generation bump, `status='dirty'`, `graph_pending` rows), then **one relate transaction** (delete the paths' nodes, `UNWIND` batches of 2,000, `Meta.generation`, a single commit), then clear pending and set `synced`. No per-batch commits.
+- Remove the interim partial-file marker: `FileNode.parse_error`, the `parse_partial:` entries in `agent_memory`, `MigrationState.partial_files()` and its use in `ask` give way to `parse_status` and diagnostics stored with the file. `tests/test_partial_files.py` keeps passing against the new source, so the visible behaviour is unchanged.
 - The builder consumes `graph.resolver.resolve()` output. It does not read any parser-side dependency or classification (those were removed in T5). A module node is written for every scanned file, including unparsed languages, and `parse_status` and diagnostics are persisted with the file.
 - **Output review.** Switching `analyze` to the builder changes ids and data behind `search`, `ask`, `status` and the MCP tools. `tests/expected/` and `tests/test_expected_output.py` pin today's output. Regenerate them in the T8 commit and list every changed file and why in the commit message. Known changes to expect: classes stored as kind `class` (today `function`), node ids `path::qualified_name`, methods and nested symbols appearing, call edges, graph paths.
 - `GraphSync.ensure()`: re-apply pending paths from SQLite when `dirty`, fail with the repair command after two failed attempts. Missing or corrupt relate store falls through to the rebuild path in T10.
@@ -238,7 +241,7 @@ Done when: no code path moves a task to `approved` or `done` without the require
 
 - `agents/orchestrator.py` deterministic router: intent classification, identifier lookup through `find_entities`, lens candidates from the existing keyword router.
 - `services/query.py` evidence builder: spans, signatures, docstrings, callers and callees with `resolution`, bounded source excerpts, business-rule candidates.
-- **Partial files.** An answer that lists or relies on a file with `parse_status = "partial"` says so (for example `service.py (partial: SyntaxError at line 3, symbols may be missing)`) and never states that a symbol is absent from it. Edges labelled `heuristic` are shown as such, and `unresolved` ones are not presented as calls to a known target. Test with a fixture that has a syntax error.
+- **Partial files.** (An interim banner and per-file note already exist; this task generalises them.) An answer that lists or relies on a file with `parse_status = "partial"` says so (for example `service.py (partial: SyntaxError at line 3, symbols may be missing)`) and never states that a symbol is absent from it. Edges labelled `heuristic` are shown as such, and `unresolved` ones are not presented as calls to a known target. Test with a fixture that has a syntax error.
 - `ask` output: routing, evidence with `path:start-end`, existing findings with `path:line` where known, and a paste-ready Kiro prompt naming the steering file to load (Q1 default). Records an `agent_runs` row unless `--no-save`.
 - MCP `la_ask` exposes the same service.
 - Not-initialised or not-analysed cases print the next command and do not raise (R6.3).

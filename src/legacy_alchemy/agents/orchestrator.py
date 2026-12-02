@@ -32,7 +32,12 @@ from rich.table import Table
 from legacy_alchemy.agents import archaeologist, logic_miner, spec_writer
 from legacy_alchemy.graph import CodeGraph
 from legacy_alchemy.scanner import scan
-from legacy_alchemy.state import MigrationState, ModuleStatus, PipelineStatus
+from legacy_alchemy.state import (
+    PARSE_PARTIAL_PREFIX,
+    MigrationState,
+    ModuleStatus,
+    PipelineStatus,
+)
 from legacy_alchemy.state import _sync_fts as _sync_fts_import
 
 console = Console()
@@ -131,6 +136,15 @@ def run_pipeline(
         # --- Stage 3: Register ---
         language_map = {n.relative_path: n.language for n in nodes}
         state.register_modules([n.relative_path for n in nodes], language_map)
+        # Interim: remember which files did not parse so `ask` can say so. T8
+        # replaces this with parse_status stored with the file.
+        for n in nodes:
+            if n.parse_error:
+                state.memory_set(
+                    f"{PARSE_PARTIAL_PREFIX}{n.relative_path}",
+                    n.parse_error,
+                    agent="scanner",
+                )
         state.save(legacy_dir)
         progress.update(
             task,

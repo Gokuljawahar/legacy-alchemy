@@ -15,12 +15,33 @@ the prompt payload.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
 from legacy_alchemy.graph import CodeGraph
 from legacy_alchemy.state import MigrationState
+
+
+def partial_note(reason: str) -> str:
+    """The note shown next to a file that did not parse (T17 keeps this wording)."""
+    return f"(partial: {reason}, symbols may be missing)"
+
+
+def partial_banner(partial: Mapping[str, str]) -> list[str]:
+    """Markdown lines warning that some files did not parse; empty if none."""
+    if not partial:
+        return []
+    lines = [
+        f"> ⚠ **Partial files:** {len(partial)} file(s) did not parse, so their "
+        "symbols are unknown, not absent. This answer may be incomplete.",
+    ]
+    lines += [
+        f"> - `{path}` {partial_note(why)}" for path, why in sorted(partial.items())
+    ]
+    lines.append("")
+    return lines
 
 
 @dataclass
@@ -55,8 +76,13 @@ class Finding:
         safe_topic = self.topic.lower().replace(" ", "_").replace("/", "_")[:40]
         return f"{self.role}:{safe_topic}"
 
-    def to_markdown_section(self) -> str:
-        """Render this finding as a Markdown section for the topic spec."""
+    def to_markdown_section(self, partial: Mapping[str, str] | None = None) -> str:
+        """Render this finding as a Markdown section for the topic spec.
+
+        `partial` maps files that did not parse to a short reason. Such a file is
+        listed with that note, because its symbols are unknown, not absent.
+        """
+        partial = partial or {}
         lines = [
             f"## {self.role_label}",
             "",
@@ -64,7 +90,8 @@ class Finding:
         if self.files:
             lines += ["**Relevant files**", ""]
             for f in self.files[:15]:
-                lines.append(f"- `{f}`")
+                note = f" {partial_note(partial[f])}" if f in partial else ""
+                lines.append(f"- `{f}`{note}")
             lines.append("")
 
         if self.concerns:
