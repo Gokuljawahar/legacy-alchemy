@@ -25,7 +25,9 @@ Usage:
 
 from __future__ import annotations
 
+import contextlib
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -149,7 +151,10 @@ def la_analyze(
 
     from legacy_alchemy.agents.orchestrator import run_pipeline
 
-    state = run_pipeline(source_root, legacy_dir, force=force)
+    # stdout is the MCP stdio channel: the pipeline's console output (progress,
+    # summary table) goes to stderr, which MCP servers may use for logging.
+    with contextlib.redirect_stdout(sys.stderr):
+        state = run_pipeline(source_root, legacy_dir, force=force)
 
     prog = state.progress()
     return json.dumps(
