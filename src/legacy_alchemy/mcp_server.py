@@ -380,6 +380,93 @@ def la_graph_import_chain(directory: str, from_path: str, to_path: str) -> str:
         graph.close()
 
 
+@mcp.tool(description=(
+    "Read source code from the analysed codebase, optionally a line range or a "
+    "single symbol. Use this to ground every claim in actual code. "
+    "Pass `symbol` (a qualname from la_graph_symbols) to read exactly that function/class."
+))
+def la_read_source(
+    directory: str,
+    relative_path: str,
+    start_line: int = 0,
+    end_line: int = 0,
+    symbol: str = "",
+) -> str:
+    """Args:
+        directory:     Absolute path to the initialised project root.
+        relative_path: File path as shown in la_status.
+        start_line:    First line to return (1-based). 0 = from the start.
+        end_line:      Last line to return (inclusive). 0 = to the end.
+        symbol:        Qualified symbol name, e.g. 'Pipeline.run'. Overrides the line range.
+    """
+    state = _load_state(directory)
+    if state is None or not state.source_root:
+        return json.dumps({"error": "No pipeline state found. Run la_analyze first."})
+
+    root = Path(state.source_root).resolve()
+    target = (root / relative_path).resolve()
+    if not target.is_relative_to(root):
+        return json.dumps({"error": "Path escapes the source root."})
+    if not target.is_file():
+        return json.dumps({"error": f"File not found: {relative_path}"})
+
+    if symbol:
+        graph = _load_graph(directory)
+        if graph is None:
+            return json.dumps({"error": "No graph found. Run la_analyze first."})
+        try:
+            match = next(
+                (s for s in graph.symbol_details(relative_path) if s["qualname"] == symbol),
+                None,
+            )
+        finally:
+            graph.close()
+        if match is None:
+            return json.dumps({"error": f"Symbol '{symbol}' not found in {relative_path}."})
+        start_line, end_line = match["start_line"], match["end_line"]
+
+    lines = target.read_text(errors="replace").splitlines()
+    first = max(start_line, 1)
+    last = min(end_line, len(lines)) if end_line > 0 else len(lines)
+    body = "\n".join(f"{n:>5}  {lines[n - 1]}" for n in range(first, last + 1))
+    return json.dumps({
+        "file": relative_path, "start_line": first, "end_line": last,
+        "total_lines": len(lines), "source": body,
+    }, indent=2)
+
+
+@mcp.tool(description=(
+    "List the symbols (functions, classes, methods) a file defines, with line ranges, "
+    "plus what each calls and what calls it. Resolved statically, so calls through "
+    "untyped variables are not included."
+))
+def la_graph_symbols(directory: str, relative_path: str, include_calls: bool = True) -> str:
+    """Args:
+        directory:     Absolute path to the initialised project root.
+        relative_path: File path as shown in la_status.
+        include_calls: Include callees/callers for each symbol (default True).
+    """
+    graph = _load_graph(directory)
+    if graph is None:
+        return json.dumps({"error": "No graph found. Run la_analyze first."})
+    try:
+        symbols = graph.symbol_details(relative_path)
+        if include_calls:
+            for s in symbols:
+                s["calls"] = graph.callees_of(relative_path, s["qualname"])
+                s["called_by"] = graph.callers_of(relative_path, s["qualname"])
+        meta = graph.file_meta(relative_path)
+        return json.dumps({
+            "file": relative_path,
+            "parse_error": meta["parse_error"] if meta else "",
+            "external_imports": meta["external_imports"] if meta else [],
+            "module_level_calls": graph.callees_of(relative_path),
+            "symbols": symbols,
+        }, indent=2)
+    finally:
+        graph.close()
+
+
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------

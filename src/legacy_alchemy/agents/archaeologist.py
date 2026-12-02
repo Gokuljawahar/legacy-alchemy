@@ -110,11 +110,10 @@ def run(graph: CodeGraph, state: MigrationState) -> int:
     for mod in pending:
         state.set_module_status(mod.relative_path, ModuleStatus.ANALYZING)
 
-        file_meta = next(
-            (f for f in graph.all_files() if f["relative_path"] == mod.relative_path),
-            {"relative_path": mod.relative_path, "language": mod.language,
-             "lines": 0, "symbols": [], "imports": []},
-        )
+        file_meta = graph.file_meta(mod.relative_path) or {
+            "relative_path": mod.relative_path, "language": mod.language,
+            "lines": 0, "symbols": [], "imports": [],
+        }
 
         deps       = graph.dependencies_of(mod.relative_path)
         dependents = graph.dependents_of(mod.relative_path)

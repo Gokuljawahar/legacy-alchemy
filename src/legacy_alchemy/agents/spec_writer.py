@@ -165,10 +165,7 @@ def run(graph: Any, state: MigrationState, legacy_dir: Path) -> int:
     processed = 0
 
     for mod in analyzed:
-        file_meta = next(
-            (f for f in graph.all_files() if f["relative_path"] == mod.relative_path),
-            {"symbols": [], "imports": []},
-        )
+        file_meta = graph.file_meta(mod.relative_path) or {"symbols": [], "imports": []}
         symbols    = file_meta.get("symbols", [])
         deps       = graph.dependencies_of(mod.relative_path)
         dependents = graph.dependents_of(mod.relative_path)

@@ -39,6 +39,7 @@ from typing import Any
 
 import relate
 
+from legacy_alchemy.resolver import resolve
 from legacy_alchemy.scanner import FileNode
 
 GRAPH_FILE = "code.rl"
@@ -93,9 +94,13 @@ class CodeGraph:
         c = self._c()
         # Unique constraints double as indexes in relate
         for stmt in [
+            # Older stores keyed Symbol on (name, kind), which merged same-named
+            # symbols from different files. Drop it before applying the new key.
+            "DROP CONSTRAINT symbol_name_unique IF EXISTS",
             "CREATE CONSTRAINT file_path_unique IF NOT EXISTS FOR (f:File) REQUIRE f.path IS UNIQUE",
-            "CREATE CONSTRAINT symbol_name_unique IF NOT EXISTS FOR (s:Symbol) REQUIRE (s.name, s.kind) IS UNIQUE",
+            "CREATE CONSTRAINT symbol_id_unique IF NOT EXISTS FOR (s:Symbol) REQUIRE s.id IS UNIQUE",
             "CREATE INDEX file_language IF NOT EXISTS FOR (f:File) ON (f.language)",
+            "CREATE INDEX symbol_name IF NOT EXISTS FOR (s:Symbol) ON (s.name)",
         ]:
             try:
                 c.execute(stmt)
@@ -107,84 +112,122 @@ class CodeGraph:
     # ------------------------------------------------------------------
 
     def build(self, nodes: list[FileNode]) -> None:
-        """Populate the graph from a list of scanned FileNodes.
+        """Populate the graph from scanned FileNodes.
 
-        Runs inside a single transaction for atomicity.
+        Parsing and resolution are deterministic (see parsing.py and
+        resolver.py). Writes happen in one transaction and are batched.
         """
         c = self._c()
         self._ensure_schema()
+        resolution = resolve(nodes)
 
-        # Clear existing data
         c.execute("MATCH (n) DETACH DELETE n")
-
-        # Build a module-name index for import resolution (same logic as before)
-        module_index: dict[str, str] = {}
-        for node in nodes:
-            mod = (
-                node.relative_path
-                .replace("/", ".")
-                .removesuffix(".py")
-                .lstrip(".")
-            )
-            module_index[mod] = node.relative_path
-            module_index[Path(node.relative_path).stem] = node.relative_path
-
         c.autocommit = False
-
-        # --- Upsert File nodes ---
-        for node in nodes:
+        try:
             c.execute(
                 """
-                MERGE (f:File {path: $path})
-                SET f.language   = $language,
-                    f.lines      = $lines,
-                    f.sha256     = $sha256,
-                    f.size_bytes = $size_bytes
+                UNWIND $rows AS r
+                MERGE (f:File {path: r.path})
+                SET f.language         = r.language,
+                    f.lines            = r.lines,
+                    f.sha256           = r.sha256,
+                    f.size_bytes       = r.size_bytes,
+                    f.imports          = r.imports,
+                    f.external_imports = r.external_imports,
+                    f.parse_error      = r.parse_error
                 """,
-                {
-                    "path":       node.relative_path,
-                    "language":   node.language,
-                    "lines":      node.lines,
-                    "sha256":     node.sha256,
-                    "size_bytes": node.size_bytes,
-                },
+                {"rows": [
+                    {
+                        "path":             n.relative_path,
+                        "language":         n.language,
+                        "lines":            n.lines,
+                        "sha256":           n.sha256,
+                        "size_bytes":       n.size_bytes,
+                        "imports":          n.imports,
+                        "external_imports": resolution.external_imports.get(n.relative_path, []),
+                        "parse_error":      n.parsed.error,
+                    }
+                    for n in nodes
+                ]},
             )
 
-        # --- Symbol nodes + DEFINES edges ---
-        for node in nodes:
-            for sym in node.symbols:
-                kind = "function"   # Python AST gives us functions & classes
+            symbol_rows = [
+                {
+                    "id":         f"{n.relative_path}::{s.qualname}",
+                    "path":       n.relative_path,
+                    "name":       s.name,
+                    "qualname":   s.qualname,
+                    "kind":       s.kind,
+                    "start_line": s.start_line,
+                    "end_line":   s.end_line,
+                }
+                for n in nodes
+                for s in n.parsed.symbols
+            ]
+            if symbol_rows:
                 c.execute(
                     """
-                    MERGE (s:Symbol {name: $name, kind: $kind})
-                    WITH s
-                    MATCH (f:File {path: $path})
+                    UNWIND $rows AS r
+                    MERGE (s:Symbol {id: r.id})
+                    SET s.path = r.path, s.name = r.name, s.qualname = r.qualname,
+                        s.kind = r.kind, s.start_line = r.start_line, s.end_line = r.end_line
+                    WITH s, r
+                    MATCH (f:File {path: r.path})
                     MERGE (f)-[:DEFINES]->(s)
                     """,
-                    {"name": sym, "kind": kind, "path": node.relative_path},
+                    {"rows": symbol_rows},
                 )
 
-        # --- IMPORTS edges ---
-        for node in nodes:
-            for imp in node.imports:
-                target = module_index.get(imp)
-                if target is None:
-                    for key, val in module_index.items():
-                        if imp.endswith(key) or key.endswith(imp):
-                            target = val
-                            break
-                if target and target != node.relative_path:
-                    c.execute(
-                        """
-                        MATCH (src:File {path: $src}), (dst:File {path: $dst})
-                        MERGE (src)-[:IMPORTS]->(dst)
-                        """,
-                        {"src": node.relative_path, "dst": target},
-                    )
+            if resolution.import_edges:
+                c.execute(
+                    """
+                    UNWIND $rows AS r
+                    MATCH (a:File {path: r.src}), (b:File {path: r.dst})
+                    MERGE (a)-[:IMPORTS]->(b)
+                    """,
+                    {"rows": [{"src": a, "dst": b} for a, b in sorted(resolution.import_edges)]},
+                )
 
-        c.commit()
-        c.autocommit = True
+            symbol_calls, module_calls = [], []
+            for ((src_path, src_qual), (dst_path, dst_qual)), lines in resolution.call_edges.items():
+                row = {
+                    "src_path": src_path, "src_id": f"{src_path}::{src_qual}",
+                    "dst_id": f"{dst_path}::{dst_qual}",
+                    "lines": sorted(set(lines)), "count": len(lines),
+                }
+                (module_calls if src_qual is None else symbol_calls).append(row)
+            if symbol_calls:
+                c.execute(
+                    """
+                    UNWIND $rows AS r
+                    MATCH (a:Symbol {id: r.src_id}), (b:Symbol {id: r.dst_id})
+                    MERGE (a)-[e:CALLS]->(b)
+                    SET e.lines = r.lines, e.count = r.count
+                    """,
+                    {"rows": symbol_calls},
+                )
+            if module_calls:   # top-level code (scripts, entry points) calling a symbol
+                c.execute(
+                    """
+                    UNWIND $rows AS r
+                    MATCH (a:File {path: r.src_path}), (b:Symbol {id: r.dst_id})
+                    MERGE (a)-[e:CALLS]->(b)
+                    SET e.lines = r.lines, e.count = r.count
+                    """,
+                    {"rows": module_calls},
+                )
 
+            c.execute(
+                "MERGE (m:Meta {key: 'resolution'}) "
+                "SET m.calls_total = $total, m.calls_resolved = $resolved",
+                {"total": resolution.calls_total, "resolved": resolution.calls_resolved},
+            )
+            c.commit()
+        except Exception:
+            c.rollback()
+            raise
+        finally:
+            c.autocommit = True
     # ------------------------------------------------------------------
     # Persistence  (relate writes are immediate; save() is a no-op)
     # ------------------------------------------------------------------
@@ -212,23 +255,59 @@ class CodeGraph:
     # ------------------------------------------------------------------
 
     def all_files(self) -> list[dict[str, Any]]:
-        rows = self._c().execute(
-            "MATCH (f:File) RETURN f.path AS relative_path, f.language AS language, "
-            "f.lines AS lines, f.sha256 AS sha256, f.size_bytes AS size_bytes"
-        )
-        result = []
-        for row in rows:
-            result.append({
-                "relative_path": row["relative_path"],
-                "language":      row["language"] or "",
-                "lines":         row["lines"] or 0,
-                "sha256":        row["sha256"] or "",
-                "size_bytes":    row["size_bytes"] or 0,
-                "symbols":       [],   # loaded separately when needed
-                "imports":       [],
-            })
-        return result
+        """Every file with its symbol qualnames and raw imports (3 queries total)."""
+        c = self._c()
+        symbols: dict[str, list[str]] = {}
+        for row in c.execute(
+            "MATCH (f:File)-[:DEFINES]->(s:Symbol) "
+            "RETURN f.path AS path, s.qualname AS q ORDER BY s.start_line"
+        ):
+            symbols.setdefault(row["path"], []).append(row["q"])
 
+        rows = c.execute(
+            "MATCH (f:File) RETURN f.path AS relative_path, f.language AS language, "
+            "f.lines AS lines, f.sha256 AS sha256, f.size_bytes AS size_bytes, "
+            "f.imports AS imports, f.external_imports AS external_imports, "
+            "f.parse_error AS parse_error"
+        )
+        return [
+            {
+                "relative_path":    r["relative_path"],
+                "language":         r["language"] or "",
+                "lines":            r["lines"] or 0,
+                "sha256":           r["sha256"] or "",
+                "size_bytes":       r["size_bytes"] or 0,
+                "symbols":          symbols.get(r["relative_path"], []),
+                "imports":          list(r["imports"] or []),
+                "external_imports": list(r["external_imports"] or []),
+                "parse_error":      r["parse_error"] or "",
+            }
+            for r in rows
+        ]
+
+    def file_meta(self, relative_path: str) -> dict[str, Any] | None:
+        """Metadata for one file (same shape as all_files() entries)."""
+        c = self._c()
+        row = next(iter(c.execute(
+            "MATCH (f:File {path: $p}) RETURN f.path AS relative_path, f.language AS language, "
+            "f.lines AS lines, f.sha256 AS sha256, f.size_bytes AS size_bytes, "
+            "f.imports AS imports, f.external_imports AS external_imports, "
+            "f.parse_error AS parse_error",
+            {"p": relative_path},
+        )), None)
+        if row is None:
+            return None
+        return {
+            "relative_path":    row["relative_path"],
+            "language":         row["language"] or "",
+            "lines":            row["lines"] or 0,
+            "sha256":           row["sha256"] or "",
+            "size_bytes":       row["size_bytes"] or 0,
+            "symbols":          self.symbols_of(relative_path),
+            "imports":          list(row["imports"] or []),
+            "external_imports": list(row["external_imports"] or []),
+            "parse_error":      row["parse_error"] or "",
+        }
     def files_by_language(self, language: str) -> list[dict[str, Any]]:
         rows = self._c().execute(
             "MATCH (f:File {language: $lang}) "
@@ -316,8 +395,18 @@ class CodeGraph:
         )
         langs = {row["lang"]: row["n"] for row in lang_rows if row["lang"]}
 
+        symbol_count = c.execute("MATCH (s:Symbol) RETURN count(s) AS n").single()["n"]
+        call_count = c.execute("MATCH ()-[r:CALLS]->() RETURN count(r) AS n").single()["n"]
+        meta = next(iter(c.execute(
+            "MATCH (m:Meta {key: 'resolution'}) "
+            "RETURN m.calls_total AS total, m.calls_resolved AS resolved"
+        )), None)
         return {
             "files":        file_count,
+            "symbols":      symbol_count,
+            "calls":        call_count,
+            "calls_seen":   (meta["total"] if meta else 0),
+            "calls_resolved": (meta["resolved"] if meta else 0),
             "dependencies": edge_count,
             "languages":    langs,
             "total_lines":  total_lines,
@@ -349,8 +438,9 @@ class CodeGraph:
             MATCH (f:File)-[:DEFINES]->(s:Symbol)
             WHERE toLower(s.name) CONTAINS toLower($kw)
             RETURN f.path AS path, f.language AS language,
-                   f.lines AS lines, s.name AS symbol
-            ORDER BY f.path
+                   f.lines AS lines, s.name AS symbol, s.qualname AS qualname,
+                   s.kind AS kind, s.start_line AS start_line, s.end_line AS end_line
+            ORDER BY f.path, s.start_line
             """,
             {"kw": keyword},
         )
@@ -378,13 +468,49 @@ class CodeGraph:
         return row["chain"] if row else None
 
     def symbols_of(self, relative_path: str) -> list[str]:
-        """Return all symbol names defined by a file."""
+        """Qualified names of all symbols defined by a file, in source order."""
         rows = self._c().execute(
-            "MATCH (:File {path: $p})-[:DEFINES]->(s:Symbol) RETURN s.name AS name",
+            "MATCH (:File {path: $p})-[:DEFINES]->(s:Symbol) "
+            "RETURN s.qualname AS name ORDER BY s.start_line",
             {"p": relative_path},
         )
         return [row["name"] for row in rows]
 
+    def symbol_details(self, relative_path: str) -> list[dict[str, Any]]:
+        """Symbols of a file with kind and line range (for source slicing)."""
+        rows = self._c().execute(
+            "MATCH (:File {path: $p})-[:DEFINES]->(s:Symbol) "
+            "RETURN s.qualname AS qualname, s.kind AS kind, "
+            "s.start_line AS start_line, s.end_line AS end_line ORDER BY s.start_line",
+            {"p": relative_path},
+        )
+        return [dict(r) for r in rows]
+
+    def callees_of(self, relative_path: str, qualname: str | None = None) -> list[dict[str, Any]]:
+        """Symbols called by a symbol, or by the module-level code of a file."""
+        if qualname is None:
+            query = ("MATCH (a:File {path: $p})-[e:CALLS]->(b:Symbol) "
+                     "RETURN b.path AS path, b.qualname AS qualname, e.lines AS lines "
+                     "ORDER BY b.path, b.qualname")
+            params: dict[str, Any] = {"p": relative_path}
+        else:
+            query = ("MATCH (a:Symbol {id: $id})-[e:CALLS]->(b:Symbol) "
+                     "RETURN b.path AS path, b.qualname AS qualname, e.lines AS lines "
+                     "ORDER BY b.path, b.qualname")
+            params = {"id": f"{relative_path}::{qualname}"}
+        return [dict(r) for r in self._c().execute(query, params)]
+
+    def callers_of(self, relative_path: str, qualname: str) -> list[dict[str, Any]]:
+        """Symbols (and files, for module-level code) that call a symbol."""
+        rows = self._c().execute(
+            """
+            MATCH (a)-[e:CALLS]->(b:Symbol {id: $id})
+            RETURN coalesce(a.path, '') AS path, a.qualname AS qualname, e.lines AS lines
+            ORDER BY path, qualname
+            """,
+            {"id": f"{relative_path}::{qualname}"},
+        )
+        return [dict(r) for r in rows]
     def files_in_component(self, relative_path: str) -> list[str]:
         """All files in the same connected component as *relative_path*."""
         for component in self.connected_components():
