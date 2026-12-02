@@ -51,6 +51,9 @@ Legacy Alchemy is installed in this workspace. You can call its tools directly.
 | `la_spec_read` | Read a spec by name (`directory`, `spec_name`) |
 | `la_graph_stats` | Graph statistics — file count, languages, hubs (`directory`) |
 | `la_graph_query` | Dependency query for a file (`directory`, `relative_path`, `direction`) |
+| `la_graph_symbols` | Functions/classes/methods in a file with line ranges, callees and callers (`directory`, `relative_path`) |
+| `la_read_source` | Read source lines or one symbol, to ground claims in code (`directory`, `relative_path`, `start_line`, `end_line`, `symbol`) |
+| `la_graph_cypher` | Read-only Cypher over File/Symbol nodes and IMPORTS/DEFINES/CALLS edges (`directory`, `statement`, `params`) |
 
 ## Typical workflow
 

@@ -98,10 +98,9 @@ def run(graph: CodeGraph, state: MigrationState) -> int:
     processed = 0
 
     for mod in analyzed:
-        file_meta = next(
-            (f for f in graph.all_files() if f["relative_path"] == mod.relative_path),
-            {"relative_path": mod.relative_path, "symbols": [], "imports": []},
-        )
+        file_meta = graph.file_meta(mod.relative_path) or {
+            "relative_path": mod.relative_path, "symbols": [], "imports": [],
+        }
         rules = _mine_rules(file_meta, mod.summary)
         state.set_module_status(
             mod.relative_path,

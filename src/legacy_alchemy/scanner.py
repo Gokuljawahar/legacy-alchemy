@@ -5,12 +5,13 @@ Respects .legacyignore rules (pathspec gitignore semantics).
 
 from __future__ import annotations
 
-import ast
 import hashlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import pathspec
+
+from legacy_alchemy.parsing import ParsedFile, parse
 
 IGNORE_FILE = ".legacyignore"
 
@@ -43,9 +44,10 @@ class FileNode:
     language: str                        # detected language
     size_bytes: int
     sha256: str
-    symbols: list[str] = field(default_factory=list)   # top-level names
+    symbols: list[str] = field(default_factory=list)   # qualified names (all defs)
     imports: list[str] = field(default_factory=list)   # raw import strings
     lines: int = 0
+    parsed: ParsedFile = field(default_factory=ParsedFile)  # full structural facts
 
     def to_dict(self) -> dict:
         return {
@@ -57,6 +59,7 @@ class FileNode:
             "symbols": self.symbols,
             "imports": self.imports,
             "lines": self.lines,
+            "parsed": self.parsed.to_dict(),
         }
 
     @classmethod
@@ -70,6 +73,7 @@ class FileNode:
             symbols=d.get("symbols", []),
             imports=d.get("imports", []),
             lines=d.get("lines", 0),
+            parsed=ParsedFile.from_dict(d.get("parsed", {})),
         )
 
 
@@ -88,27 +92,6 @@ def _sha256(path: Path) -> str:
     h = hashlib.sha256()
     h.update(path.read_bytes())
     return h.hexdigest()
-
-
-def _extract_python_symbols(source: str) -> tuple[list[str], list[str]]:
-    """Return (top_level_symbol_names, import_strings) for a Python source."""
-    symbols: list[str] = []
-    imports: list[str] = []
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
-        return symbols, imports
-
-    for node in ast.iter_child_nodes(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            symbols.append(node.name)
-        elif isinstance(node, ast.Import):
-            for alias in node.names:
-                imports.append(alias.name)
-        elif isinstance(node, ast.ImportFrom):
-            module = node.module or ""
-            imports.append(module)
-    return symbols, imports
 
 
 def scan(root: Path) -> list[FileNode]:
@@ -130,10 +113,7 @@ def scan(root: Path) -> list[FileNode]:
         lines = source.count("\n") + 1
         sha = _sha256(path)
 
-        symbols: list[str] = []
-        imports: list[str] = []
-        if lang == "python":
-            symbols, imports = _extract_python_symbols(source)
+        parsed = parse(lang, source)
 
         nodes.append(
             FileNode(
@@ -142,9 +122,10 @@ def scan(root: Path) -> list[FileNode]:
                 language=lang,
                 size_bytes=path.stat().st_size,
                 sha256=sha,
-                symbols=symbols,
-                imports=imports,
+                symbols=[s.qualname for s in parsed.symbols],
+                imports=[i.raw for i in parsed.imports],
                 lines=lines,
+                parsed=parsed,
             )
         )
 
