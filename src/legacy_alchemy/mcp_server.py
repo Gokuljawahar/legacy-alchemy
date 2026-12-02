@@ -133,7 +133,9 @@ def la_analyze(
         return f"Error: {directory} is not initialised. Run la_init first."
 
     legacy_dir = cwd / LEGACY_DIR
-    source_root = Path(source).resolve() if source else cwd
+    # A relative `source` is relative to the project directory, not to the
+    # server process's working directory. An absolute `source` is used as is.
+    source_root = (cwd / source).resolve() if source else cwd
 
     from legacy_alchemy.agents.orchestrator import run_pipeline
 

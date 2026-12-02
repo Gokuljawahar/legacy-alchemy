@@ -519,7 +519,7 @@ def ask(
             )
             graph.close()
             state.close()
-            return
+            raise click.exceptions.Exit(1)
         console.print(f"\n  [cyan]Agent:[/] {role_cls.role_label}")
         console.print(f"  [dim]Question:[/] {question}\n")
         finding = ask_role(question, role, graph, state)

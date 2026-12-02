@@ -87,13 +87,13 @@ def test_analyze_twice_without_force_keeps_completed_state(tmp_path: Path) -> No
     assert json.loads(m.la_status(d))["pipeline_status"] == "completed"
 
 
-def test_analyze_resolves_relative_source_against_process_cwd(
+def test_analyze_resolves_relative_source_against_directory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """BUG (pinned, not fixed in T3): the docstring says `source` is a
-    sub-directory of `directory`, but a relative `source` is resolved against
-    the server process's working directory. Run from elsewhere, "src" points at
-    the wrong tree (or none)."""
+    """A relative `source` is a sub-directory of `directory`, whatever the
+    server process's working directory is. (Fixed after T3 pinned the old
+    behaviour, which resolved it against the process cwd and so analysed the
+    wrong tree when the MCP server ran from another directory.)"""
     d = _project(tmp_path)
     m.la_init(d)
     elsewhere = tmp_path / "elsewhere"
@@ -102,7 +102,29 @@ def test_analyze_resolves_relative_source_against_process_cwd(
     monkeypatch.chdir(elsewhere)
     m.la_analyze(d, source="src")
     status = json.loads(m.la_status(d))
-    assert [mod["path"] for mod in status["modules"]] == ["only.py"]
+    assert {mod["path"] for mod in status["modules"]} == {
+        "models.py",
+        "service.py",
+        "test_models.py",
+    }
+    assert json.loads(m.la_status(d))["source_root"] == str(tmp_path / "src")
+
+
+def test_analyze_accepts_absolute_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    d = _project(tmp_path)
+    m.la_init(d)
+    monkeypatch.chdir(tmp_path.parent)
+    m.la_analyze(d, source=str(tmp_path / "src"))
+    assert json.loads(m.la_status(d))["progress"]["total"] == 3
+
+
+def test_analyze_without_source_uses_directory(tmp_path: Path) -> None:
+    d = _project(tmp_path)
+    m.la_init(d)
+    m.la_analyze(d)
+    assert json.loads(m.la_status(d))["source_root"] == str(tmp_path)
 
 
 # --- specs -------------------------------------------------------------------

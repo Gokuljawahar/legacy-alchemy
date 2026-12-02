@@ -141,11 +141,14 @@ def test_ask_single_role_persists_finding_to_memory(
     assert any(k.startswith("qa_engineer:") for k in keys)
 
 
-def test_ask_unknown_role_exits_zero(analysed_project: Path, runner: CliRunner) -> None:
-    """QUIRK: an unknown role prints an error but the exit code is 0."""
+def test_ask_unknown_role_exits_nonzero(
+    analysed_project: Path, runner: CliRunner
+) -> None:
+    """Scripts depend on the exit code. (Fixed after T3 pinned exit 0.)"""
     result = runner.invoke(main, ["ask", "q", "--role", "nope"])
-    assert result.exit_code == 0
+    assert result.exit_code == 1
     assert "Unknown role" in result.output
+    assert "--list-roles" in result.output
 
 
 def test_ask_output_has_file_names_but_no_line_references(
