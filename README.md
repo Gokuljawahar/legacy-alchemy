@@ -30,10 +30,6 @@ legacy-alchemy --help
 # Show version
 legacy-alchemy --version
 
-# Greet someone
-legacy-alchemy greet Alice
-legacy-alchemy greet Alice --count 3 --uppercase
-
 # Show tool info
 legacy-alchemy info
 ```
