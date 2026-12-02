@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 import click
@@ -31,14 +32,14 @@ def _write_config(cwd: Path, name: str, description: str) -> None:
     config_path = _legacy_dir(cwd) / CONFIG_FILE
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
     config_path.write_text(
-        f'# legacy-alchemy project config\n'
-        f'\n'
-        f'[project]\n'
+        f"# legacy-alchemy project config\n"
+        f"\n"
+        f"[project]\n"
         f'name        = "{name}"\n'
         f'description = "{description}"\n'
         f'created_at  = "{now}"\n'
-        f'\n'
-        f'[alchemy]\n'
+        f"\n"
+        f"[alchemy]\n"
         f'version = "1"\n'
     )
 
@@ -57,7 +58,9 @@ def _write_ignore(cwd: Path) -> None:
         )
 
 
-def run_init(directory: str | None, name: str | None, description: str, force: bool) -> None:
+def run_init(
+    directory: str | None, name: str | None, description: str, force: bool
+) -> None:
     cwd = Path(directory).resolve() if directory else Path.cwd()
 
     if not cwd.exists():
@@ -79,10 +82,16 @@ def run_init(directory: str | None, name: str | None, description: str, force: b
         raise click.Abort()
 
     project_name = name or cwd.name
-    steps = [
-        ("Creating [bold].legacy-alchemy/[/] directory", lambda: _legacy_dir(cwd).mkdir(exist_ok=True)),
-        ("Writing [bold]config.toml[/]",                  lambda: _write_config(cwd, project_name, description)),
-        ("Writing [bold].legacyignore[/]",                lambda: _write_ignore(cwd)),
+    steps: list[tuple[str, Callable[[], object]]] = [
+        (
+            "Creating [bold].legacy-alchemy/[/] directory",
+            lambda: _legacy_dir(cwd).mkdir(exist_ok=True),
+        ),
+        (
+            "Writing [bold]config.toml[/]",
+            lambda: _write_config(cwd, project_name, description),
+        ),
+        ("Writing [bold].legacyignore[/]", lambda: _write_ignore(cwd)),
     ]
 
     console.print()
@@ -95,7 +104,8 @@ def run_init(directory: str | None, name: str | None, description: str, force: b
         Padding(
             Panel(
                 Text.from_markup(
-                    f"[bold green]Initialized[/] legacy-alchemy project [bold cyan]{project_name}[/]\n\n"
+                    f"[bold green]Initialized[/] legacy-alchemy project [bold "
+                    f"cyan]{project_name}[/]\n\n"
                     f"[dim]Location :[/] {rel}/\n"
                     f"[dim]Config   :[/] {rel}/{LEGACY_DIR}/{CONFIG_FILE}\n"
                     f"[dim]Ignore   :[/] {rel}/{IGNORE_FILE}\n\n"

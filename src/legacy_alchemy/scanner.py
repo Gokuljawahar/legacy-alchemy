@@ -9,6 +9,7 @@ import ast
 import hashlib
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import pathspec
 
@@ -16,21 +17,21 @@ IGNORE_FILE = ".legacyignore"
 
 # Languages we know how to parse structurally
 SUPPORTED_LANGUAGES: dict[str, str] = {
-    ".py":   "python",
-    ".js":   "javascript",
-    ".ts":   "typescript",
+    ".py": "python",
+    ".js": "javascript",
+    ".ts": "typescript",
     ".java": "java",
-    ".cs":   "csharp",
-    ".go":   "go",
-    ".rb":   "ruby",
-    ".php":  "php",
-    ".c":    "c",
-    ".cpp":  "cpp",
-    ".h":    "c",
-    ".hpp":  "cpp",
-    ".vb":   "vb",
-    ".cob":  "cobol",
-    ".cbl":  "cobol",
+    ".cs": "csharp",
+    ".go": "go",
+    ".rb": "ruby",
+    ".php": "php",
+    ".c": "c",
+    ".cpp": "cpp",
+    ".h": "c",
+    ".hpp": "cpp",
+    ".vb": "vb",
+    ".cob": "cobol",
+    ".cbl": "cobol",
 }
 
 
@@ -38,16 +39,16 @@ SUPPORTED_LANGUAGES: dict[str, str] = {
 class FileNode:
     """Represents a single source file discovered during scanning."""
 
-    path: Path                           # absolute path
-    relative_path: str                   # relative to project root
-    language: str                        # detected language
+    path: Path  # absolute path
+    relative_path: str  # relative to project root
+    language: str  # detected language
     size_bytes: int
     sha256: str
-    symbols: list[str] = field(default_factory=list)   # top-level names
-    imports: list[str] = field(default_factory=list)   # raw import strings
+    symbols: list[str] = field(default_factory=list)  # top-level names
+    imports: list[str] = field(default_factory=list)  # raw import strings
     lines: int = 0
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "path": str(self.path),
             "relative_path": self.relative_path,
@@ -60,7 +61,7 @@ class FileNode:
         }
 
     @classmethod
-    def from_dict(cls, d: dict) -> "FileNode":
+    def from_dict(cls, d: dict[str, Any]) -> FileNode:
         return cls(
             path=Path(d["path"]),
             relative_path=d["relative_path"],
@@ -73,12 +74,12 @@ class FileNode:
         )
 
 
-def _load_ignore_spec(root: Path) -> pathspec.PathSpec:
+def _load_ignore_spec(root: Path) -> pathspec.PathSpec[Any]:
     ignore_path = root / IGNORE_FILE
     patterns: list[str] = []
     if ignore_path.exists():
         lines = ignore_path.read_text().splitlines()
-        patterns = [l for l in lines if l.strip() and not l.startswith("#")]
+        patterns = [ln for ln in lines if ln.strip() and not ln.startswith("#")]
     # always ignore the .legacy-alchemy state dir itself
     patterns.append(".legacy-alchemy/")
     return pathspec.PathSpec.from_lines("gitignore", patterns)

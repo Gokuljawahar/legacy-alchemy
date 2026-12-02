@@ -11,13 +11,8 @@ that returns a JSON list of role IDs. The rest of the system is unchanged.
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING
 
 from legacy_alchemy.agents.roles.registry import REGISTRY, all_roles
-
-if TYPE_CHECKING:
-    from legacy_alchemy.agents.roles.base import RoleAgent
-
 
 # Roles that are always included regardless of the question
 _ALWAYS_INCLUDE: set[str] = {"tech_lead"}
@@ -80,11 +75,45 @@ def extract_topic(question: str) -> str:
     Removes common question words and returns the most informative fragment.
     """
     stop = {
-        "how", "do", "i", "should", "we", "what", "is", "are", "the",
-        "a", "an", "to", "for", "in", "of", "my", "our", "this", "that",
-        "can", "could", "would", "please", "help", "me", "modernise",
-        "modernize", "migrate", "rewrite", "refactor", "explain",
-        "describe", "tell", "about", "with", "and", "or", "if", "when",
+        "how",
+        "do",
+        "i",
+        "should",
+        "we",
+        "what",
+        "is",
+        "are",
+        "the",
+        "a",
+        "an",
+        "to",
+        "for",
+        "in",
+        "of",
+        "my",
+        "our",
+        "this",
+        "that",
+        "can",
+        "could",
+        "would",
+        "please",
+        "help",
+        "me",
+        "modernise",
+        "modernize",
+        "migrate",
+        "rewrite",
+        "refactor",
+        "explain",
+        "describe",
+        "tell",
+        "about",
+        "with",
+        "and",
+        "or",
+        "if",
+        "when",
     }
     words = re.sub(r"[^a-z0-9 ]", " ", question.lower()).split()
     meaningful = [w for w in words if w not in stop and len(w) > 2]
@@ -100,7 +129,4 @@ def describe_routing(question: str) -> str:
     for rid in roles:
         cls = REGISTRY.get(rid)
         role_labels.append(cls.role_label if cls else rid)
-    return (
-        f"Topic: '{topic}'\n"
-        f"Agents: {', '.join(role_labels)}"
-    )
+    return f"Topic: '{topic}'\nAgents: {', '.join(role_labels)}"

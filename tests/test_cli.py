@@ -9,10 +9,10 @@ from click.testing import CliRunner
 
 from legacy_alchemy.cli import main
 
-
 # ---------------------------------------------------------------------------
 # version
 # ---------------------------------------------------------------------------
+
 
 def test_version() -> None:
     runner = CliRunner()
@@ -24,6 +24,7 @@ def test_version() -> None:
 # ---------------------------------------------------------------------------
 # init
 # ---------------------------------------------------------------------------
+
 
 def test_init_creates_config(tmp_path: Path) -> None:
     runner = CliRunner()
@@ -77,6 +78,7 @@ def test_init_nonexistent_directory() -> None:
 # info
 # ---------------------------------------------------------------------------
 
+
 def test_info_without_init(tmp_path: Path) -> None:
     runner = CliRunner()
     orig = os.getcwd()
@@ -103,6 +105,7 @@ def test_info_after_init(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 # analyze
 # ---------------------------------------------------------------------------
+
 
 def _setup_project(tmp_path: Path) -> tuple[Path, Path]:
     """Init a project and create a minimal src tree. Returns (project_root, src_dir)."""
@@ -161,6 +164,7 @@ def test_analyze_creates_graph_db(tmp_path: Path) -> None:
 
 def test_analyze_all_modules_spec_ready(tmp_path: Path) -> None:
     from legacy_alchemy.state import MigrationState, ModuleStatus
+
     project_root, src_dir = _setup_project(tmp_path)
     runner = CliRunner()
     orig = os.getcwd()
@@ -192,6 +196,7 @@ def test_analyze_creates_spec_files(tmp_path: Path) -> None:
 # status
 # ---------------------------------------------------------------------------
 
+
 def test_status_before_analyze(tmp_path: Path) -> None:
     runner = CliRunner()
     runner.invoke(main, ["init", str(tmp_path)])
@@ -221,6 +226,7 @@ def test_status_after_analyze(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 # spec subcommands
 # ---------------------------------------------------------------------------
+
 
 def test_spec_list_before_analyze(tmp_path: Path) -> None:
     runner = CliRunner()

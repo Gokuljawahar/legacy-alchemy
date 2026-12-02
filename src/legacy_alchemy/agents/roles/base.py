@@ -27,27 +27,29 @@ from legacy_alchemy.state import MigrationState
 class Finding:
     """Structured output produced by a role agent for one question/topic."""
 
-    role:         str                        # e.g. "backend_engineer"
-    role_label:   str                        # e.g. "Backend Engineer"
-    topic:        str                        # derived from the user's question
-    question:     str                        # original question verbatim
-    files:        list[str] = field(default_factory=list)   # relevant files
-    concerns:     list[str] = field(default_factory=list)   # issues found
+    role: str  # e.g. "backend_engineer"
+    role_label: str  # e.g. "Backend Engineer"
+    topic: str  # derived from the user's question
+    question: str  # original question verbatim
+    files: list[str] = field(default_factory=list)  # relevant files
+    concerns: list[str] = field(default_factory=list)  # issues found
     recommendations: list[str] = field(default_factory=list)
-    metadata:     dict[str, Any] = field(default_factory=dict)
-    created_at:   str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    metadata: dict[str, Any] = field(default_factory=dict)
+    created_at: str = field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+    )
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "role":            self.role,
-            "role_label":      self.role_label,
-            "topic":           self.topic,
-            "question":        self.question,
-            "files":           self.files,
-            "concerns":        self.concerns,
+            "role": self.role,
+            "role_label": self.role_label,
+            "topic": self.topic,
+            "question": self.question,
+            "files": self.files,
+            "concerns": self.concerns,
             "recommendations": self.recommendations,
-            "metadata":        self.metadata,
-            "created_at":      self.created_at,
+            "metadata": self.metadata,
+            "created_at": self.created_at,
         }
 
     def memory_key(self) -> str:
@@ -138,7 +140,9 @@ class RoleAgent(ABC):
     def _files_touching(self, keyword: str) -> list[str]:
         return [r["path"] for r in self._graph.files_touching(keyword)]
 
-    def _cypher(self, stmt: str, params: dict | None = None) -> list[dict]:
+    def _cypher(
+        self, stmt: str, params: dict[str, Any] | None = None
+    ) -> list[dict[str, Any]]:
         try:
             return self._graph.cypher(stmt, params or {})
         except Exception:
@@ -154,9 +158,9 @@ class RoleAgent(ABC):
     def _build_context(self, question: str, topic: str) -> dict[str, Any]:
         """Structured context payload — pass to an LLM as the prompt body."""
         return {
-            "role":     self.role_label,
+            "role": self.role_label,
             "question": question,
-            "topic":    topic,
+            "topic": topic,
             "graph_stats": self._graph.stats(),
         }
 
@@ -174,7 +178,7 @@ class RoleAgent(ABC):
             role_label=self.role_label,
             topic=topic,
             question=question,
-            files=list(dict.fromkeys(files)),   # dedup, preserve order
+            files=list(dict.fromkeys(files)),  # dedup, preserve order
             concerns=concerns,
             recommendations=recommendations,
             metadata=metadata or {},

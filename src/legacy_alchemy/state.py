@@ -25,55 +25,63 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import sqlite_utils
 
 DB_FILE = "state.db"
-SCHEMA_VERSION = 2   # bump when adding a new migration step
+SCHEMA_VERSION = 2  # bump when adding a new migration step
 
 
 # ---------------------------------------------------------------------------
 # Enums  (unchanged)
 # ---------------------------------------------------------------------------
 
+
 class ModuleStatus(str, Enum):
-    PENDING    = "pending"
-    ANALYZING  = "analyzing"
-    ANALYZED   = "analyzed"
+    PENDING = "pending"
+    ANALYZING = "analyzing"
+    ANALYZED = "analyzed"
     SPEC_READY = "spec_ready"
-    ERROR      = "error"
+    ERROR = "error"
 
 
 class PipelineStatus(str, Enum):
-    IDLE      = "idle"
-    RUNNING   = "running"
+    IDLE = "idle"
+    RUNNING = "running"
     COMPLETED = "completed"
-    FAILED    = "failed"
+    FAILED = "failed"
 
 
 # ---------------------------------------------------------------------------
 # In-memory value objects (same shape as before so agents don't change)
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class ModuleState:
-    relative_path:  str
-    status:         ModuleStatus = ModuleStatus.PENDING
-    language:       str = ""
-    summary:        str = ""
+    relative_path: str
+    status: ModuleStatus = ModuleStatus.PENDING
+    language: str = ""
+    summary: str = ""
     business_rules: list[str] = field(default_factory=list)
-    spec_path:      str = ""
-    error:          str = ""
-    updated_at:     str = ""
+    spec_path: str = ""
+    error: str = ""
+    updated_at: str = ""
 
 
 # ---------------------------------------------------------------------------
 # DB helpers
 # ---------------------------------------------------------------------------
 
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _tbl(db: sqlite_utils.Database, name: str) -> sqlite_utils.db.Table:
+    """Typed accessor: every table used here is a real table, never a view."""
+    return cast(sqlite_utils.db.Table, db[name])
 
 
 def _open_db(legacy_dir: Path) -> sqlite_utils.Database:
@@ -90,38 +98,38 @@ def _migrate(db: sqlite_utils.Database) -> None:
 
     # ── v1: baseline schema ──────────────────────────────────────────────────
     if "meta" not in db.table_names():
-        db["meta"].insert({"key": "schema_version", "value": "0"}, pk="key")
+        _tbl(db, "meta").insert({"key": "schema_version", "value": "0"}, pk="key")
 
-    current = int(db["meta"].get("schema_version")["value"])
+    current = int(_tbl(db, "meta").get("schema_version")["value"])
 
     if current < 1:
-        db["modules"].create(
+        _tbl(db, "modules").create(
             {
                 "relative_path": str,
-                "status":        str,
-                "language":      str,
-                "summary":       str,
-                "spec_path":     str,
-                "error":         str,
-                "updated_at":    str,
+                "status": str,
+                "language": str,
+                "summary": str,
+                "spec_path": str,
+                "error": str,
+                "updated_at": str,
             },
             pk="relative_path",
             if_not_exists=True,
         )
-        db["business_rules"].create(
+        _tbl(db, "business_rules").create(
             {
-                "id":            int,
+                "id": int,
                 "relative_path": str,
-                "rule":          str,
-                "created_at":    str,
+                "rule": str,
+                "created_at": str,
             },
             pk="id",
             foreign_keys=[("relative_path", "modules", "relative_path")],
             if_not_exists=True,
         )
-        db["pipeline"].create(
+        _tbl(db, "pipeline").create(
             {
-                "key":   str,
+                "key": str,
                 "value": str,
             },
             pk="key",
@@ -129,21 +137,21 @@ def _migrate(db: sqlite_utils.Database) -> None:
         )
         for k, v in [
             ("pipeline_status", PipelineStatus.IDLE.value),
-            ("source_root",     ""),
-            ("started_at",      ""),
-            ("completed_at",    ""),
+            ("source_root", ""),
+            ("started_at", ""),
+            ("completed_at", ""),
         ]:
-            db["pipeline"].insert({"key": k, "value": v}, pk="key", ignore=True)
+            _tbl(db, "pipeline").insert({"key": k, "value": v}, pk="key", ignore=True)
 
-        db["meta"].upsert({"key": "schema_version", "value": "1"}, pk="key")
+        _tbl(db, "meta").upsert({"key": "schema_version", "value": "1"}, pk="key")
 
     # ── v2: agent_memory + FTS5 on summaries ─────────────────────────────────
     if current < 2:
-        db["agent_memory"].create(
+        _tbl(db, "agent_memory").create(
             {
-                "key":        str,
-                "value":      str,
-                "agent":      str,
+                "key": str,
+                "value": str,
+                "agent": str,
                 "updated_at": str,
             },
             pk="key",
@@ -156,15 +164,13 @@ def _migrate(db: sqlite_utils.Database) -> None:
                 USING fts5(relative_path, summary, content=modules, content_rowid=rowid)
             """)
             # populate from existing rows
-            db.conn.execute(
-                "INSERT INTO modules_fts(modules_fts) VALUES('rebuild')"
-            )
+            db.conn.execute("INSERT INTO modules_fts(modules_fts) VALUES('rebuild')")
         # Index for common agent queries
-        db["modules"].create_index(["status"], if_not_exists=True)
-        db["modules"].create_index(["language"], if_not_exists=True)
-        db["business_rules"].create_index(["relative_path"], if_not_exists=True)
+        _tbl(db, "modules").create_index(["status"], if_not_exists=True)
+        _tbl(db, "modules").create_index(["language"], if_not_exists=True)
+        _tbl(db, "business_rules").create_index(["relative_path"], if_not_exists=True)
 
-        db["meta"].upsert({"key": "schema_version", "value": "2"}, pk="key")
+        _tbl(db, "meta").upsert({"key": "schema_version", "value": "2"}, pk="key")
 
 
 def _sync_fts(db: sqlite_utils.Database) -> None:
@@ -172,12 +178,13 @@ def _sync_fts(db: sqlite_utils.Database) -> None:
     try:
         db.conn.execute("INSERT INTO modules_fts(modules_fts) VALUES('rebuild')")
     except Exception:
-        pass   # FTS may not exist on very old DBs opened before v2
+        pass  # FTS may not exist on very old DBs opened before v2
 
 
 # ---------------------------------------------------------------------------
 # MigrationState — same public interface as the old JSON backend
 # ---------------------------------------------------------------------------
+
 
 class MigrationState:
     """Wraps a sqlite-utils Database and exposes the same API as before.
@@ -199,7 +206,7 @@ class MigrationState:
             raise RuntimeError("Call load() or open() before using MigrationState")
         return self._db
 
-    def open(self, legacy_dir: Path) -> "MigrationState":
+    def open(self, legacy_dir: Path) -> MigrationState:
         """Open (or create) the state DB.  Runs migrations automatically."""
         self._legacy_dir = legacy_dir
         self._db = _open_db(legacy_dir)
@@ -217,7 +224,7 @@ class MigrationState:
     def __del__(self) -> None:
         self.close()
 
-    def __enter__(self) -> "MigrationState":
+    def __enter__(self) -> MigrationState:
         return self
 
     def __exit__(self, *_: object) -> None:
@@ -229,12 +236,12 @@ class MigrationState:
 
     def _get_pipeline(self) -> dict[str, str]:
         db = self._ensure_db()
-        return {row["key"]: row["value"] for row in db["pipeline"].rows}
+        return {row["key"]: row["value"] for row in _tbl(db, "pipeline").rows}
 
     def _set_pipeline(self, **kwargs: str) -> None:
         db = self._ensure_db()
         for k, v in kwargs.items():
-            db["pipeline"].upsert({"key": k, "value": v}, pk="key")
+            _tbl(db, "pipeline").upsert({"key": k, "value": v}, pk="key")
 
     @property
     def pipeline_status(self) -> PipelineStatus:
@@ -267,26 +274,28 @@ class MigrationState:
 
     def _iter_modules(self) -> list[ModuleState]:
         db = self._ensure_db()
-        rows = list(db["modules"].rows)
+        rows = list(_tbl(db, "modules").rows)
         if not rows:
             return []
         # Bulk-fetch all business rules in one query
         rules_map: dict[str, list[str]] = {}
-        for row in db["business_rules"].rows:
+        for row in _tbl(db, "business_rules").rows:
             rules_map.setdefault(row["relative_path"], []).append(row["rule"])
 
         result = []
         for row in rows:
-            result.append(ModuleState(
-                relative_path=row["relative_path"],
-                status=ModuleStatus(row["status"]),
-                language=row.get("language", ""),
-                summary=row.get("summary", ""),
-                business_rules=rules_map.get(row["relative_path"], []),
-                spec_path=row.get("spec_path", ""),
-                error=row.get("error", ""),
-                updated_at=row.get("updated_at", ""),
-            ))
+            result.append(
+                ModuleState(
+                    relative_path=row["relative_path"],
+                    status=ModuleStatus(row["status"]),
+                    language=row.get("language", ""),
+                    summary=row.get("summary", ""),
+                    business_rules=rules_map.get(row["relative_path"], []),
+                    spec_path=row.get("spec_path", ""),
+                    error=row.get("error", ""),
+                    updated_at=row.get("updated_at", ""),
+                )
+            )
         return result
 
     # ------------------------------------------------------------------
@@ -298,22 +307,22 @@ class MigrationState:
     ) -> None:
         """Insert any files not already tracked (preserves existing status)."""
         db = self._ensure_db()
-        existing = {row["relative_path"] for row in db["modules"].rows}
+        existing = {row["relative_path"] for row in _tbl(db, "modules").rows}
         new_rows = [
             {
                 "relative_path": rel,
-                "status":        ModuleStatus.PENDING.value,
-                "language":      language_map.get(rel, ""),
-                "summary":       "",
-                "spec_path":     "",
-                "error":         "",
-                "updated_at":    _now(),
+                "status": ModuleStatus.PENDING.value,
+                "language": language_map.get(rel, ""),
+                "summary": "",
+                "spec_path": "",
+                "error": "",
+                "updated_at": _now(),
             }
             for rel in relative_paths
             if rel not in existing
         ]
         if new_rows:
-            db["modules"].insert_all(new_rows, pk="relative_path", ignore=True)
+            _tbl(db, "modules").insert_all(new_rows, pk="relative_path", ignore=True)
             _sync_fts(db)
 
     def set_module_status(
@@ -329,8 +338,8 @@ class MigrationState:
         db = self._ensure_db()
         update: dict[str, Any] = {
             "relative_path": relative_path,
-            "status":        status.value,
-            "updated_at":    _now(),
+            "status": status.value,
+            "updated_at": _now(),
         }
         if summary:
             update["summary"] = summary
@@ -339,18 +348,20 @@ class MigrationState:
         if error:
             update["error"] = error
 
-        db["modules"].upsert(update, pk="relative_path")
+        _tbl(db, "modules").upsert(update, pk="relative_path")
 
         # Replace business rules atomically
         if business_rules is not None:
-            db["business_rules"].delete_where("relative_path = ?", [relative_path])
+            _tbl(db, "business_rules").delete_where(
+                "relative_path = ?", [relative_path]
+            )
             if business_rules:
-                db["business_rules"].insert_all(
+                _tbl(db, "business_rules").insert_all(
                     [
                         {
                             "relative_path": relative_path,
-                            "rule":          r,
-                            "created_at":    _now(),
+                            "rule": r,
+                            "created_at": _now(),
                         }
                         for r in business_rules
                     ]
@@ -383,12 +394,12 @@ class MigrationState:
 
     def modules_by_status(self, status: ModuleStatus) -> list[ModuleState]:
         db = self._ensure_db()
-        rows = list(db["modules"].rows_where("status = ?", [status.value]))
+        rows = list(_tbl(db, "modules").rows_where("status = ?", [status.value]))
         if not rows:
             return []
         paths = [r["relative_path"] for r in rows]
         rules_map: dict[str, list[str]] = {}
-        for row in db["business_rules"].rows_where(
+        for row in _tbl(db, "business_rules").rows_where(
             f"relative_path IN ({','.join('?' * len(paths))})", paths
         ):
             rules_map.setdefault(row["relative_path"], []).append(row["rule"])
@@ -442,11 +453,11 @@ class MigrationState:
     def memory_set(self, key: str, value: Any, agent: str = "") -> None:
         """Store a cross-session agent memory entry."""
         db = self._ensure_db()
-        db["agent_memory"].upsert(
+        _tbl(db, "agent_memory").upsert(
             {
-                "key":        key,
-                "value":      json.dumps(value),
-                "agent":      agent,
+                "key": key,
+                "value": json.dumps(value),
+                "agent": agent,
                 "updated_at": _now(),
             },
             pk="key",
@@ -456,7 +467,7 @@ class MigrationState:
         """Retrieve a cross-session agent memory entry."""
         db = self._ensure_db()
         try:
-            row = db["agent_memory"].get(key)
+            row = _tbl(db, "agent_memory").get(key)
             return json.loads(row["value"])
         except Exception:
             return default
@@ -468,7 +479,7 @@ class MigrationState:
         params = [agent] if agent else []
         return {
             row["key"]: json.loads(row["value"])
-            for row in db["agent_memory"].rows_where(where, params)
+            for row in _tbl(db, "agent_memory").rows_where(where, params)
         }
 
     # ------------------------------------------------------------------

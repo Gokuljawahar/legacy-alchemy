@@ -10,7 +10,6 @@ Entry points:
 
 from __future__ import annotations
 
-import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -35,7 +34,7 @@ def ask(
     Returns a Markdown string ready to display in Kiro chat.
     If `legacy_dir` is provided, writes the spec to specs/<topic>.md.
     """
-    topic   = extract_topic(question)
+    topic = extract_topic(question)
     role_ids = route(question, max_roles=max_roles)
 
     findings: list[Finding] = []
@@ -46,7 +45,7 @@ def ask(
         if cls is None:
             continue
         try:
-            agent   = cls(graph, state)
+            agent = cls(graph, state)
             finding = agent.run(question, topic)
             findings.append(finding)
         except Exception as exc:
@@ -70,8 +69,8 @@ def ask_role(
     cls = REGISTRY.get(role_id)
     if cls is None:
         return None
-    topic  = extract_topic(question)
-    agent  = cls(graph, state)
+    topic = extract_topic(question)
+    agent = cls(graph, state)
     return agent.run(question, topic)
 
 
@@ -110,7 +109,9 @@ def generate_spec(
         )
         for d in findings_dicts
     ]
-    md = _render_answer(findings[0].question if findings else topic, topic, findings, [])
+    md = _render_answer(
+        findings[0].question if findings else topic, topic, findings, []
+    )
     _write_spec(md, topic, legacy_dir)
     return md
 
@@ -118,6 +119,7 @@ def generate_spec(
 # ---------------------------------------------------------------------------
 # Rendering
 # ---------------------------------------------------------------------------
+
 
 def _render_answer(
     question: str,
@@ -185,4 +187,4 @@ def _write_spec(md: str, topic: str, legacy_dir: Path) -> Path:
     return path
 
 
-import re   # noqa: E402  (placed here to avoid circular at module level)
+import re  # noqa: E402  (placed here to avoid circular at module level)

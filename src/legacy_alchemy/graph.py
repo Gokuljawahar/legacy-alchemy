@@ -33,7 +33,6 @@ New Cypher-powered query methods (used by agents):
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -79,7 +78,7 @@ class CodeGraph:
     def __del__(self) -> None:
         self.close()
 
-    def __enter__(self) -> "CodeGraph":
+    def __enter__(self) -> CodeGraph:
         return self
 
     def __exit__(self, *_: object) -> None:
@@ -93,14 +92,16 @@ class CodeGraph:
         c = self._c()
         # Unique constraints double as indexes in relate
         for stmt in [
-            "CREATE CONSTRAINT file_path_unique IF NOT EXISTS FOR (f:File) REQUIRE f.path IS UNIQUE",
-            "CREATE CONSTRAINT symbol_name_unique IF NOT EXISTS FOR (s:Symbol) REQUIRE (s.name, s.kind) IS UNIQUE",
+            "CREATE CONSTRAINT file_path_unique IF NOT EXISTS FOR (f:File) REQUIRE "
+            "f.path IS UNIQUE",
+            "CREATE CONSTRAINT symbol_name_unique IF NOT EXISTS FOR (s:Symbol) REQUIRE "
+            "(s.name, s.kind) IS UNIQUE",
             "CREATE INDEX file_language IF NOT EXISTS FOR (f:File) ON (f.language)",
         ]:
             try:
                 c.execute(stmt)
             except Exception:
-                pass   # constraint/index may already exist
+                pass  # constraint/index may already exist
 
     # ------------------------------------------------------------------
     # Building
@@ -120,12 +121,7 @@ class CodeGraph:
         # Build a module-name index for import resolution (same logic as before)
         module_index: dict[str, str] = {}
         for node in nodes:
-            mod = (
-                node.relative_path
-                .replace("/", ".")
-                .removesuffix(".py")
-                .lstrip(".")
-            )
+            mod = node.relative_path.replace("/", ".").removesuffix(".py").lstrip(".")
             module_index[mod] = node.relative_path
             module_index[Path(node.relative_path).stem] = node.relative_path
 
@@ -142,10 +138,10 @@ class CodeGraph:
                     f.size_bytes = $size_bytes
                 """,
                 {
-                    "path":       node.relative_path,
-                    "language":   node.language,
-                    "lines":      node.lines,
-                    "sha256":     node.sha256,
+                    "path": node.relative_path,
+                    "language": node.language,
+                    "lines": node.lines,
+                    "sha256": node.sha256,
                     "size_bytes": node.size_bytes,
                 },
             )
@@ -153,7 +149,7 @@ class CodeGraph:
         # --- Symbol nodes + DEFINES edges ---
         for node in nodes:
             for sym in node.symbols:
-                kind = "function"   # Python AST gives us functions & classes
+                kind = "function"  # Python AST gives us functions & classes
                 c.execute(
                     """
                     MERGE (s:Symbol {name: $name, kind: $kind})
@@ -194,7 +190,7 @@ class CodeGraph:
         pass
 
     def load(self, legacy_dir: Path) -> bool:
-        """Open the .rl store (creates it if absent). Returns True if already existed."""
+        """Open the .rl store, creating it if absent. Returns True if it existed."""
         existed = (legacy_dir / GRAPH_FILE).exists()
         self._open(legacy_dir, read_only=False)
         return existed
@@ -218,15 +214,17 @@ class CodeGraph:
         )
         result = []
         for row in rows:
-            result.append({
-                "relative_path": row["relative_path"],
-                "language":      row["language"] or "",
-                "lines":         row["lines"] or 0,
-                "sha256":        row["sha256"] or "",
-                "size_bytes":    row["size_bytes"] or 0,
-                "symbols":       [],   # loaded separately when needed
-                "imports":       [],
-            })
+            result.append(
+                {
+                    "relative_path": row["relative_path"],
+                    "language": row["language"] or "",
+                    "lines": row["lines"] or 0,
+                    "sha256": row["sha256"] or "",
+                    "size_bytes": row["size_bytes"] or 0,
+                    "symbols": [],  # loaded separately when needed
+                    "imports": [],
+                }
+            )
         return result
 
     def files_by_language(self, language: str) -> list[dict[str, Any]]:
@@ -248,7 +246,8 @@ class CodeGraph:
     def dependents_of(self, relative_path: str) -> list[str]:
         """Files that import *relative_path*."""
         rows = self._c().execute(
-            "MATCH (importer:File)-[:IMPORTS]->(:File {path: $p}) RETURN importer.path AS path",
+            "MATCH (importer:File)-[:IMPORTS]->(:File {path: $p}) RETURN importer.path "
+            "AS path",
             {"p": relative_path},
         )
         return [row["path"] for row in rows]
@@ -306,22 +305,22 @@ class CodeGraph:
     def stats(self) -> dict[str, Any]:
         c = self._c()
         file_count = c.execute("MATCH (f:File) RETURN count(f) AS n").single()["n"]
-        edge_count = c.execute("MATCH ()-[r:IMPORTS]->() RETURN count(r) AS n").single()["n"]
-        total_lines = c.execute(
-            "MATCH (f:File) RETURN sum(f.lines) AS n"
-        ).single()["n"] or 0
-
-        lang_rows = c.execute(
-            "MATCH (f:File) RETURN f.language AS lang, count(f) AS n"
+        edge_count = c.execute(
+            "MATCH ()-[r:IMPORTS]->() RETURN count(r) AS n"
+        ).single()["n"]
+        total_lines = (
+            c.execute("MATCH (f:File) RETURN sum(f.lines) AS n").single()["n"] or 0
         )
+
+        lang_rows = c.execute("MATCH (f:File) RETURN f.language AS lang, count(f) AS n")
         langs = {row["lang"]: row["n"] for row in lang_rows if row["lang"]}
 
         return {
-            "files":        file_count,
+            "files": file_count,
             "dependencies": edge_count,
-            "languages":    langs,
-            "total_lines":  total_lines,
-            "components":   len(self.connected_components()),
+            "languages": langs,
+            "total_lines": total_lines,
+            "components": len(self.connected_components()),
         }
 
     # ------------------------------------------------------------------
@@ -371,7 +370,7 @@ class CodeGraph:
             )
             RETURN [n IN nodes(path) | n.path] AS chain
             LIMIT 1
-            """,
+            """,  # noqa: E501
             {"src": from_path, "dst": to_path},
         )
         row = next(iter(rows), None)

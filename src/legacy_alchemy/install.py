@@ -20,8 +20,8 @@ import json
 import shutil
 import sys
 from pathlib import Path
+from typing import Any
 
-import click
 from rich.console import Console
 from rich.panel import Panel
 from rich.syntax import Syntax
@@ -63,7 +63,7 @@ Legacy Alchemy is installed in this workspace. You can call its tools directly.
 ```
 
 The `directory` argument is always the project root where `.legacy-alchemy/` lives.
-"""
+"""  # noqa: E501
 
 
 def _find_mcp_script() -> str:
@@ -96,9 +96,9 @@ def _resolve_workspace(workspace: str | None) -> Path:
 
 def run_install(workspace: str | None, force: bool) -> None:
     ws = _resolve_workspace(workspace)
-    kiro_dir      = ws / ".kiro"
-    settings_dir  = kiro_dir / "settings"
-    steering_dir  = kiro_dir / "steering"
+    kiro_dir = ws / ".kiro"
+    settings_dir = kiro_dir / "settings"
+    steering_dir = kiro_dir / "steering"
     mcp_json_path = settings_dir / "mcp.json"
     steering_path = steering_dir / "legacy-alchemy.md"
 
@@ -114,17 +114,20 @@ def run_install(workspace: str | None, force: bool) -> None:
     # ------------------------------------------------------------------
     settings_dir.mkdir(parents=True, exist_ok=True)
 
-    existing: dict = {}
+    existing: dict[str, Any] = {}
     if mcp_json_path.exists():
         try:
             existing = json.loads(mcp_json_path.read_text())
         except json.JSONDecodeError:
             existing = {}
 
-    servers: dict = existing.setdefault("mcpServers", {})
+    servers: dict[str, Any] = existing.setdefault("mcpServers", {})
 
     if "legacy-alchemy" in servers and not force:
-        console.print("  [yellow]⚠[/]  [bold]legacy-alchemy[/] already in mcp.json — skipping (use --force to overwrite)")
+        console.print(
+            "  [yellow]⚠[/]  [bold]legacy-alchemy[/] already in mcp.json — skipping "
+            "(use --force to overwrite)"
+        )
     else:
         # Build the command: split if it's a python -m invocation
         parts = mcp_script.split()
@@ -148,7 +151,10 @@ def run_install(workspace: str | None, force: bool) -> None:
     steering_dir.mkdir(parents=True, exist_ok=True)
 
     if steering_path.exists() and not force:
-        console.print(f"  [yellow]⚠[/]  Steering file already exists — skipping (use --force to overwrite)")
+        console.print(
+            "  [yellow]⚠[/]  Steering file already exists — skipping (use --force to "
+            "overwrite)"
+        )
     else:
         steering_path.write_text(STEERING_CONTENT)
         console.print(f"  [green]✔[/]  Wrote [bold]{steering_path.relative_to(ws)}[/]")
@@ -168,7 +174,8 @@ def run_install(workspace: str | None, force: bool) -> None:
                 "[dim]MCP server    :[/] [cyan]legacy-alchemy[/]\n"
                 f"[dim]Config file  :[/] {mcp_json_path.relative_to(ws)}\n"
                 f"[dim]Steering file:[/] {steering_path.relative_to(ws)}\n\n"
-                "[bold]Restart the MCP server[/] in Kiro (search [italic]MCP[/] in the command palette)\n"
+                "[bold]Restart the MCP server[/] in Kiro (search [italic]MCP[/] in the "
+                "command palette)\n"
                 "then ask the agent:\n\n"
                 '  [italic cyan]"Analyse the src/ folder with legacy-alchemy"[/]'
             ),

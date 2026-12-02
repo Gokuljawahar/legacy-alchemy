@@ -39,9 +39,16 @@ def _infer_endpoints(symbols: list[str]) -> list[dict[str, str]]:
         for pattern, method in verb_map.items():
             if pattern.match(sym):
                 # snake_case → /resource-name
-                resource = re.sub(r"^(get|fetch|retrieve|list|find|search|create|add|insert|post|register|save|update|edit|modify|patch|set|delete|remove|destroy|purge)_?", "", sym, flags=re.I)
+                resource = re.sub(
+                    r"^(get|fetch|retrieve|list|find|search|create|add|insert|post|register|save|update|edit|modify|patch|set|delete|remove|destroy|purge)_?",
+                    "",
+                    sym,
+                    flags=re.I,
+                )
                 resource = resource.replace("_", "-").lower() or "resource"
-                endpoints.append({"method": method, "path": f"/{resource}", "handler": sym})
+                endpoints.append(
+                    {"method": method, "path": f"/{resource}", "handler": sym}
+                )
                 break
     return endpoints
 
@@ -53,9 +60,15 @@ def _rules_to_user_stories(rules: list[str]) -> list[str]:
         # Strip classifier brackets like [DATA]
         clean = re.sub(r"\[.*?\]\s*", "", rule).strip()
         if "test" in clean.lower() or "quality" in clean.lower():
-            stories.append(f"As a developer, I want automated tests covering {clean.lower()} so regressions are caught early.")
+            stories.append(
+                f"As a developer, I want automated tests covering {clean.lower()} so "
+                f"regressions are caught early."
+            )
         else:
-            stories.append(f"As a system user, I need the system to handle {clean.lower()} correctly and reliably.")
+            stories.append(
+                f"As a system user, I need the system to handle {clean.lower()} "
+                f"correctly and reliably."
+            )
     return stories
 
 
@@ -109,7 +122,9 @@ def _render_spec(
         for rule in rules:
             lines.append(f"- {rule}")
     else:
-        lines.append("- No specific business rules inferred — manual review recommended.")
+        lines.append(
+            "- No specific business rules inferred — manual review recommended."
+        )
     lines.append("")
 
     # --- api contract ---
@@ -122,7 +137,9 @@ def _render_spec(
         for ep in endpoints:
             lines.append(f"| `{ep['method']}` | `{ep['path']}` | `{ep['handler']}` |")
     else:
-        lines.append("*No REST endpoints inferred. Module may be a library or utility.*")
+        lines.append(
+            "*No REST endpoints inferred. Module may be a library or utility.*"
+        )
     lines.append("")
 
     # --- user stories ---
@@ -141,13 +158,16 @@ def _render_spec(
         "| Concern | Recommendation |",
         "|---------|----------------|",
         f"| Language | Rewrite in target stack; `{language}` constructs need mapping |",
-        "| Coupling | Review `imports` section — high fan-in modules should become stable interfaces |",
+        "| Coupling | Review `imports` section — high fan-in modules should become "
+        "stable interfaces |",
         "| Testing  | Write contract tests from Section 4 before rewriting |",
-        "| State    | Identify all mutable module-level state and move to explicit context objects |",
+        "| State    | Identify all mutable module-level state and move to explicit "
+        "context objects |",
         "",
         "---",
         "",
-        "*This spec was generated automatically. Treat it as a starting point, not a final design.*",
+        "*This spec was generated automatically. Treat it as a starting point, not a "
+        "final design.*",
     ]
 
     return "\n".join(lines) + "\n"
@@ -165,12 +185,12 @@ def run(graph: Any, state: MigrationState, legacy_dir: Path) -> int:
     processed = 0
 
     for mod in analyzed:
-        file_meta = next(
+        file_meta: dict[str, Any] = next(
             (f for f in graph.all_files() if f["relative_path"] == mod.relative_path),
             {"symbols": [], "imports": []},
         )
-        symbols    = file_meta.get("symbols", [])
-        deps       = graph.dependencies_of(mod.relative_path)
+        symbols = file_meta.get("symbols", [])
+        deps = graph.dependencies_of(mod.relative_path)
         dependents = graph.dependents_of(mod.relative_path)
 
         content = _render_spec(
