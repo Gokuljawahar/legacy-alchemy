@@ -47,6 +47,16 @@ ruff check src tests
 mypy src
 ```
 
+The CLI `--help` output and the MCP tool list are snapshot-tested
+(`tests/snapshots/`). If you change a command, option, help text or MCP tool on
+purpose, the snapshot tests fail with a diff. Update the snapshots and commit
+them with the change:
+
+```bash
+UPDATE_SNAPSHOTS=1 pytest tests/test_snapshots.py
+```
+
+
 ## Project structure
 
 ```

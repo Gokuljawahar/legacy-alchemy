@@ -1,0 +1,318 @@
+[
+ {
+  "description": "Run the full multi-agent analysis pipeline on a source tree. Stages: Scan → Graph → Archaeologist → Logic Miner → Spec Writer. Fully resumable — re-running continues from where it left off.",
+  "input_schema": {
+   "properties": {
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    },
+    "force": {
+     "default": false,
+     "title": "Force",
+     "type": "boolean"
+    },
+    "source": {
+     "default": "",
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory"
+   ],
+   "title": "la_analyzeArguments",
+   "type": "object"
+  },
+  "name": "la_analyze"
+ },
+ {
+  "description": "Run a read-only Cypher statement against the code knowledge graph. Use MATCH patterns to explore files, symbols, and import relationships. Always use $parameters, never string-interpolate values.",
+  "input_schema": {
+   "properties": {
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    },
+    "params": {
+     "default": "{}",
+     "title": "Params",
+     "type": "string"
+    },
+    "statement": {
+     "title": "Statement",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory",
+    "statement"
+   ],
+   "title": "la_graph_cypherArguments",
+   "type": "object"
+  },
+  "name": "la_graph_cypher"
+ },
+ {
+  "description": "Find all files that define symbols matching a keyword. Use this to locate the boundary of a feature (e.g. 'payment', 'auth', 'export').",
+  "input_schema": {
+   "properties": {
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    },
+    "keyword": {
+     "title": "Keyword",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory",
+    "keyword"
+   ],
+   "title": "la_graph_find_featureArguments",
+   "type": "object"
+  },
+  "name": "la_graph_find_feature"
+ },
+ {
+  "description": "Find the shortest import chain between two files. Useful for tracing how a change in one module propagates to another.",
+  "input_schema": {
+   "properties": {
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    },
+    "from_path": {
+     "title": "From Path",
+     "type": "string"
+    },
+    "to_path": {
+     "title": "To Path",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory",
+    "from_path",
+    "to_path"
+   ],
+   "title": "la_graph_import_chainArguments",
+   "type": "object"
+  },
+  "name": "la_graph_import_chain"
+ },
+ {
+  "description": "Query the dependency graph for a specific file. Find what a file imports and what files import it.",
+  "input_schema": {
+   "properties": {
+    "direction": {
+     "default": "both",
+     "title": "Direction",
+     "type": "string"
+    },
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    },
+    "relative_path": {
+     "title": "Relative Path",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory",
+    "relative_path"
+   ],
+   "title": "la_graph_queryArguments",
+   "type": "object"
+  },
+  "name": "la_graph_query"
+ },
+ {
+  "description": "Return graph statistics for the analysed codebase: file count, language breakdown, dependency edges, and top hub files.",
+  "input_schema": {
+   "properties": {
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory"
+   ],
+   "title": "la_graph_statsArguments",
+   "type": "object"
+  },
+  "name": "la_graph_stats"
+ },
+ {
+  "description": "Initialise a legacy-alchemy project. Creates .legacy-alchemy/config.toml and .legacyignore, like `git init`.",
+  "input_schema": {
+   "properties": {
+    "description": {
+     "default": "",
+     "title": "Description",
+     "type": "string"
+    },
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    },
+    "force": {
+     "default": false,
+     "title": "Force",
+     "type": "boolean"
+    },
+    "name": {
+     "default": "",
+     "title": "Name",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory"
+   ],
+   "title": "la_initArguments",
+   "type": "object"
+  },
+  "name": "la_init"
+ },
+ {
+  "description": "Retrieve a cross-session agent memory entry by key.",
+  "input_schema": {
+   "properties": {
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    },
+    "key": {
+     "title": "Key",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory",
+    "key"
+   ],
+   "title": "la_memory_getArguments",
+   "type": "object"
+  },
+  "name": "la_memory_get"
+ },
+ {
+  "description": "Store a cross-session agent memory entry. Use this to persist facts, decisions, or notes across pipeline runs.",
+  "input_schema": {
+   "properties": {
+    "agent": {
+     "default": "",
+     "title": "Agent",
+     "type": "string"
+    },
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    },
+    "key": {
+     "title": "Key",
+     "type": "string"
+    },
+    "value": {
+     "title": "Value",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory",
+    "key",
+    "value"
+   ],
+   "title": "la_memory_setArguments",
+   "type": "object"
+  },
+  "name": "la_memory_set"
+ },
+ {
+  "description": "Full-text search over module summaries using FTS5. Find all modules related to a concept like 'payment', 'auth', or 'queue'.",
+  "input_schema": {
+   "properties": {
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    },
+    "limit": {
+     "default": 20,
+     "title": "Limit",
+     "type": "integer"
+    },
+    "query": {
+     "title": "Query",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory",
+    "query"
+   ],
+   "title": "la_searchArguments",
+   "type": "object"
+  },
+  "name": "la_search"
+ },
+ {
+  "description": "List all generated Language-Agnostic Spec files.",
+  "input_schema": {
+   "properties": {
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory"
+   ],
+   "title": "la_spec_listArguments",
+   "type": "object"
+  },
+  "name": "la_spec_list"
+ },
+ {
+  "description": "Read the full content of a specific Language-Agnostic Spec. Get the spec name from la_spec_list.",
+  "input_schema": {
+   "properties": {
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    },
+    "spec_name": {
+     "title": "Spec Name",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory",
+    "spec_name"
+   ],
+   "title": "la_spec_readArguments",
+   "type": "object"
+  },
+  "name": "la_spec_read"
+ },
+ {
+  "description": "Return migration progress as structured JSON. Shows per-module status, inferred business rules, and spec locations.",
+  "input_schema": {
+   "properties": {
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory"
+   ],
+   "title": "la_statusArguments",
+   "type": "object"
+  },
+  "name": "la_status"
+ }
+]

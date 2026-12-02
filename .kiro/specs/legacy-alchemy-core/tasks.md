@@ -12,11 +12,11 @@ Implements `requirements.md` and `design.md`. Work one task at a time, in order.
 
 ## Behaviour-preservation checks
 
-Used for T1 and reusable for any refactor-only task (T14 especially). They are not yet automated in CI.
+Used for T1 and reusable for any refactor-only task (T14 especially). Checks 2 and 3 become pytest tests in T3. Checks 1 and 4 stay manual.
 
 1. **AST equality.** Hash `ast.dump(ast.parse(src))` per file before and after a formatting or string-wrapping step. Equal hashes prove no value or logic changed. T1 used this to show that 127 long-string splits changed no string. Build a reference tree (`git archive HEAD`, apply only the mechanical tools) and compare the working tree against it, so each step is checked separately from the hand edits.
-2. **CLI help snapshot.** `--help` for the root and every subcommand, diffed before and after.
-3. **MCP tool surface.** Names, descriptions and input schemas from `list_tools()`, diffed before and after.
+2. **CLI help snapshot.** Automated in T3 (`tests/test_snapshots.py`).
+3. **MCP tool surface.** Automated in T3 (`tests/test_snapshots.py`).
 4. **End-to-end run.** `init`, `analyze`, `status`, `search`, `ask --no-save`, `spec list` on a small fixture with old and new code; compare output and generated specs.
 
 ## Status
@@ -25,7 +25,8 @@ Used for T1 and reusable for any refactor-only task (T14 especially). They are n
 |---|---|---|
 | T1 | done | `c6c849a`, floor raised to 3.11 in a follow-up commit |
 | T2 | done (committed early, before T1, so T1 stays a pure lint commit) | `172bf45` |
-| T3 to T21 | not started | |
+| T3 | done | (this commit) |
+| T4 to T21 | not started | |
 
 ## Order and mapping
 
@@ -86,6 +87,8 @@ Done when: the commit exists, the working tree shows no stray changes from this 
 - Characterisation tests that pin current behaviour, not ideal behaviour: `search` hit and miss, `ask` (multi-agent, `--role`, `--list-roles`, `--no-save`, unknown role, missing init, missing analysis), `install` (writes `mcp.json` and steering, `--force`), and each of the 13 MCP tools called as plain functions on a temp project.
 - A guard test that fails if any module under `src/` imports `openai`, `anthropic`, `requests`, `httpx` or `urllib.request` (R5.2). It passes today.
 - Record in the test docstrings any current behaviour that looks like a bug. Do not fix it here.
+- **Surface snapshots (automated, replaces manual checks 2 and 3 above):** a pytest that captures `--help` for the root and every command and subcommand (discovered by walking the Click tree, so a new command changes the snapshot) and compares it to `tests/snapshots/cli_help.txt`. A second pytest compares MCP tool names, descriptions and input schemas to `tests/snapshots/mcp_tools.json`. A mismatch fails with a diff. Updating a snapshot is deliberate: `UPDATE_SNAPSHOTS=1 pytest tests/test_snapshots.py`, then review the diff in the commit. From T4 onward, any task that changes the CLI or MCP surface updates the snapshot in the same commit.
+- The AST check and the fixture end-to-end run stay manual.
 
 Done when: new tests pass on unchanged code. Coverage report included in the task report.
 

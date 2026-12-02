@@ -1,0 +1,163 @@
+=== legacy-alchemy
+Usage: main [OPTIONS] COMMAND [ARGS]...
+
+  Legacy Alchemy — transform legacy code into modernisation specs.
+
+  Workflow:
+    1. legacy-alchemy init            initialise project
+    2. legacy-alchemy analyze <src>   run the multi-agent pipeline
+    3. legacy-alchemy status          check progress
+    4. legacy-alchemy spec list       browse generated specs
+
+Options:
+  --version  Show the version and exit.
+  --help     Show this message and exit.
+
+Commands:
+  analyze  Run the multi-agent analysis pipeline on SOURCE_DIR.
+  ask      Ask a question about the codebase — answered by specialist agents.
+  info     Show project configuration and pipeline overview.
+  init     Initialise a legacy-alchemy project (like git init).
+  install  Install Legacy Alchemy as a Kiro MCP server in WORKSPACE_DIR.
+  search   Full-text search over module summaries.
+  spec     Browse and inspect generated Language-Agnostic Specs.
+  status   Show migration progress for every tracked module.
+
+=== legacy-alchemy analyze
+Usage: main analyze [OPTIONS] SOURCE_DIR
+
+  Run the multi-agent analysis pipeline on SOURCE_DIR.
+
+  SOURCE_DIR defaults to the current directory.
+
+  Agents:
+    Archaeologist  maps file boundaries and architectural tiers
+    Logic Miner    infers business rules and invariants
+    Spec Writer    generates Language-Agnostic Specs (Markdown)
+
+Options:
+  -f, --force  Re-run even if pipeline already completed.
+  --help       Show this message and exit.
+
+=== legacy-alchemy ask
+Usage: main ask [OPTIONS] QUESTION
+
+  Ask a question about the codebase — answered by specialist agents.
+
+  Examples:
+    legacy-alchemy ask "How do I modernise the payment module?"
+    legacy-alchemy ask "What is the test coverage story for auth?"
+    legacy-alchemy ask "How is this service deployed?" --role devops_engineer
+    legacy-alchemy ask "List roles" --list-roles
+
+Options:
+  -r, --role TEXT          Ask a specific role agent (e.g. qa_engineer, sre,
+                           security_engineer).
+  -n, --max-roles INTEGER  Maximum number of agents to dispatch.  [default: 5]
+  -l, --list-roles         List all available role agents and exit.
+  --no-save                Print the answer but do not write a spec file.
+  --help                   Show this message and exit.
+
+=== legacy-alchemy info
+Usage: main info [OPTIONS]
+
+  Show project configuration and pipeline overview.
+
+Options:
+  --help  Show this message and exit.
+
+=== legacy-alchemy init
+Usage: main init [OPTIONS] [DIRECTORY]
+
+  Initialise a legacy-alchemy project (like git init).
+
+Options:
+  -n, --name TEXT         Project name (default: directory name).
+  -d, --description TEXT  Short project description.
+  -f, --force             Reinitialise even if already set up.
+  --help                  Show this message and exit.
+
+=== legacy-alchemy install
+Usage: main install [OPTIONS] WORKSPACE_DIR
+
+  Install Legacy Alchemy as a Kiro MCP server in WORKSPACE_DIR.
+
+  What this does:
+    1. Writes .kiro/settings/mcp.json  — registers legacy-alchemy-mcp
+    2. Writes .kiro/steering/legacy-alchemy.md  — teaches Kiro agents
+       which tools exist and how to use them
+
+  WORKSPACE_DIR defaults to the nearest .kiro or .git root (cwd if none found).
+
+  After installing, open Kiro's command palette → "MCP: Restart Servers"
+  then ask the agent:  "Analyse src/ with legacy-alchemy"
+
+Options:
+  -f, --force  Overwrite existing MCP entry and steering file.
+  --help       Show this message and exit.
+
+=== legacy-alchemy search
+Usage: main search [OPTIONS] QUERY
+
+  Full-text search over module summaries.
+
+  QUERY uses FTS5 syntax: words, AND, OR, NOT, phrase "exact match".
+
+  Examples:
+    legacy-alchemy search payment
+    legacy-alchemy search "auth OR login"
+    legacy-alchemy search "NOT test"
+
+Options:
+  -n, --limit INTEGER  Maximum number of results.  [default: 20]
+  --help               Show this message and exit.
+
+=== legacy-alchemy spec
+Usage: main spec [OPTIONS] COMMAND [ARGS]...
+
+  Browse and inspect generated Language-Agnostic Specs.
+
+Options:
+  --help  Show this message and exit.
+
+Commands:
+  export  Copy all specs to OUTPUT_DIR.
+  list    List all generated specs.
+  show    Print the content of a spec file.
+
+=== legacy-alchemy spec export
+Usage: main spec export [OPTIONS] OUTPUT_DIR
+
+  Copy all specs to OUTPUT_DIR.
+
+Options:
+  --help  Show this message and exit.
+
+=== legacy-alchemy spec list
+Usage: main spec list [OPTIONS]
+
+  List all generated specs.
+
+Options:
+  --help  Show this message and exit.
+
+=== legacy-alchemy spec show
+Usage: main spec show [OPTIONS] SPEC_NAME
+
+  Print the content of a spec file.
+
+  SPEC_NAME is the filename (with or without .md) from `spec list`.
+
+Options:
+  --help  Show this message and exit.
+
+=== legacy-alchemy status
+Usage: main status [OPTIONS]
+
+  Show migration progress for every tracked module.
+
+Options:
+  --help  Show this message and exit.
+
+=== legacy-alchemy --version
+legacy-alchemy, version 0.1.0
