@@ -7,12 +7,38 @@ only `(relative_path, text)`.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Iterator
 from pathlib import Path
 
 from legacy_alchemy.parsers.base import ParsedFile, ParsedProject
-from legacy_alchemy.parsers.lookup import parse_bytes
+from legacy_alchemy.parsers.lookup import language_for, parse_bytes
 from legacy_alchemy.parsers.registry import ParserRegistry, default_registry
-from legacy_alchemy.scanner import iter_source_files
+
+# One implementation of `.legacyignore` for the scanner and this layer.
+from legacy_alchemy.scanner import _load_ignore_spec
+
+
+def iter_source_files(
+    root: Path, registry: ParserRegistry | None = None
+) -> Iterator[tuple[Path, str, str]]:
+    """Yield `(absolute_path, relative_path, language)` for each recognised file.
+
+    Sorted by path. Honours `.legacyignore` exactly as the scanner does. The
+    language comes from this layer's registry and extension table, which can
+    differ from the scanner's catalog until the tree-sitter languages are
+    wrapped as `LanguageParser`s.
+    """
+    spec = _load_ignore_spec(root)
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(root).as_posix()
+        if spec.match_file(rel):
+            continue
+        language = language_for(rel, registry)
+        if language is None:
+            continue
+        yield path, rel, language
 
 
 def parse_project(root: Path, registry: ParserRegistry | None = None) -> ParsedProject:

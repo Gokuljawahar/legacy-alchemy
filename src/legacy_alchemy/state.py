@@ -280,6 +280,23 @@ class MigrationState:
             _tbl(db, "modules").insert_all(new_rows, pk="relative_path", ignore=True)
             _sync_fts(db)
 
+    def remove_missing(self, keep: set[str]) -> int:
+        """Drop tracked modules whose files are no longer in the scan."""
+        db = self._ensure_db()
+        gone = [row["relative_path"] for row in db["modules"].rows
+                if row["relative_path"] not in keep]
+        for rel in gone:
+            db["business_rules"].delete_where("relative_path = ?", [rel])
+            db["modules"].delete(rel)
+        if gone:
+            _sync_fts(db)
+        return len(gone)
+
+    def clear_spec(self, relative_path: str) -> None:
+        """Forget a module's spec path (its spec is missing or out of date)."""
+        db = self._ensure_db()
+        db["modules"].update(relative_path, {"spec_path": "", "updated_at": _now()})
+
     def set_module_status(
         self,
         relative_path: str,
@@ -436,6 +453,19 @@ class MigrationState:
             row["key"]: json.loads(row["value"])
             for row in _tbl(db, "agent_memory").rows_where(where, params)
         }
+
+    def set_partial_files(self, problems: dict[str, str]) -> None:
+        """Replace the recorded parse problems with *problems* (path -> reason).
+
+        Replacing rather than adding means a file that was fixed or deleted
+        loses its warning on the next `analyze`, with or without `--force`.
+        """
+        db = self._ensure_db()
+        _tbl(db, "agent_memory").delete_where(
+            "agent = ? AND key LIKE ?", ["scanner", f"{PARSE_PARTIAL_PREFIX}%"]
+        )
+        for path, reason in sorted(problems.items()):
+            self.memory_set(f"{PARSE_PARTIAL_PREFIX}{path}", reason, agent="scanner")
 
     def partial_files(self) -> dict[str, str]:
         """Files the parser could not read: relative path -> "SyntaxError at line 3".

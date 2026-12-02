@@ -24,34 +24,34 @@ from legacy_alchemy.state import MigrationState, ModuleStatus
 
 # Heuristic keyword → architectural tier mapping
 _TIER_HINTS: dict[str, str] = {
-    "model": "data",
-    "schema": "data",
-    "entity": "data",
-    "migration": "data",
+    "model":      "data",
+    "schema":     "data",
+    "entity":     "data",
+    "migration":  "data",
     "repository": "data",
-    "dao": "data",
-    "service": "service",
-    "manager": "service",
-    "handler": "service",
-    "processor": "service",
+    "dao":        "data",
+    "service":    "service",
+    "manager":    "service",
+    "handler":    "service",
+    "processor":  "service",
     "controller": "controller",
-    "view": "controller",
-    "router": "controller",
-    "route": "controller",
-    "api": "controller",
-    "endpoint": "controller",
-    "util": "utility",
-    "helper": "utility",
-    "common": "utility",
-    "shared": "utility",
-    "config": "config",
-    "settings": "config",
-    "main": "entry",
-    "app": "entry",
-    "server": "entry",
-    "cli": "entry",
-    "test": "test",
-    "spec": "test",
+    "view":       "controller",
+    "router":     "controller",
+    "route":      "controller",
+    "api":        "controller",
+    "endpoint":   "controller",
+    "util":       "utility",
+    "helper":     "utility",
+    "common":     "utility",
+    "shared":     "utility",
+    "config":     "config",
+    "settings":   "config",
+    "main":       "entry",
+    "app":        "entry",
+    "server":     "entry",
+    "cli":        "entry",
+    "test":       "test",
+    "spec":       "test",
 }
 
 
@@ -82,14 +82,11 @@ def _summarise(
 
     dep_str = (
         ", ".join(Path(d).stem for d in deps[:5]) + ("…" if len(deps) > 5 else "")
-        if deps
-        else "none"
+        if deps else "none"
     )
     dep_on_str = (
-        ", ".join(Path(d).stem for d in dependents[:5])
-        + ("…" if len(dependents) > 5 else "")
-        if dependents
-        else "none"
+        ", ".join(Path(d).stem for d in dependents[:5]) + ("…" if len(dependents) > 5 else "")
+        if dependents else "none"
     )
 
     return (
@@ -113,21 +110,15 @@ def run(graph: CodeGraph, state: MigrationState) -> int:
     for mod in pending:
         state.set_module_status(mod.relative_path, ModuleStatus.ANALYZING)
 
-        file_meta: dict[str, Any] = next(
-            (f for f in graph.all_files() if f["relative_path"] == mod.relative_path),
-            {
-                "relative_path": mod.relative_path,
-                "language": mod.language,
-                "lines": 0,
-                "symbols": [],
-                "imports": [],
-            },
-        )
+        file_meta = graph.file_meta(mod.relative_path) or {
+            "relative_path": mod.relative_path, "language": mod.language,
+            "lines": 0, "symbols": [], "imports": [],
+        }
 
-        deps = graph.dependencies_of(mod.relative_path)
+        deps       = graph.dependencies_of(mod.relative_path)
         dependents = graph.dependents_of(mod.relative_path)
-        symbols = file_meta.get("symbols", [])
-        tier = _classify_tier(mod.relative_path, symbols)
+        symbols    = file_meta.get("symbols", [])
+        tier       = _classify_tier(mod.relative_path, symbols)
 
         # Promote hub files explicitly
         if mod.relative_path in hub_set and tier == "unknown":

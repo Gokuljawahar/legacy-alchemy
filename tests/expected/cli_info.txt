@@ -9,4 +9,4 @@ $ legacy-alchemy info
   Version           legacy-alchemy 0.1.0
   Config            <ROOT>/.legacy-alchemy/config.toml
   Pipeline          completed  (3 modules tracked)
-  Source root       src
+  Source root       <ROOT>/src

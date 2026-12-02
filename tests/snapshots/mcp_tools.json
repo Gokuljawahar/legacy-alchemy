@@ -1,6 +1,6 @@
 [
  {
-  "description": "Run the full multi-agent analysis pipeline on a source tree. Stages: Scan → Graph → Archaeologist → Logic Miner → Spec Writer. Fully resumable — re-running continues from where it left off.",
+  "description": "Parse a source tree and build the code graph (deterministic, no LLM). Stages: Scan → Graph → Archaeologist → Reconcile existing specs. Afterwards, write specs with la_spec_next / la_spec_context / la_spec_write.",
   "input_schema": {
    "properties": {
     "directory": {
@@ -147,6 +147,33 @@
   "name": "la_graph_stats"
  },
  {
+  "description": "List the symbols (functions, classes, methods) a file defines, with line ranges, plus what each calls and what calls it. Resolved statically, so calls through untyped variables are not included.",
+  "input_schema": {
+   "properties": {
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    },
+    "include_calls": {
+     "default": true,
+     "title": "Include Calls",
+     "type": "boolean"
+    },
+    "relative_path": {
+     "title": "Relative Path",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory",
+    "relative_path"
+   ],
+   "title": "la_graph_symbolsArguments",
+   "type": "object"
+  },
+  "name": "la_graph_symbols"
+ },
+ {
   "description": "Initialise a legacy-alchemy project. Creates .legacy-alchemy/config.toml and .legacyignore, like `git init`.",
   "input_schema": {
    "properties": {
@@ -233,6 +260,43 @@
   "name": "la_memory_set"
  },
  {
+  "description": "Read source code from the analysed codebase, optionally a line range or a single symbol. Use this to ground every claim in actual code. Pass `symbol` (a qualname from la_graph_symbols) to read exactly that function/class.",
+  "input_schema": {
+   "properties": {
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    },
+    "end_line": {
+     "default": 0,
+     "title": "End Line",
+     "type": "integer"
+    },
+    "relative_path": {
+     "title": "Relative Path",
+     "type": "string"
+    },
+    "start_line": {
+     "default": 0,
+     "title": "Start Line",
+     "type": "integer"
+    },
+    "symbol": {
+     "default": "",
+     "title": "Symbol",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory",
+    "relative_path"
+   ],
+   "title": "la_read_sourceArguments",
+   "type": "object"
+  },
+  "name": "la_read_source"
+ },
+ {
   "description": "Full-text search over module summaries using FTS5. Find all modules related to a concept like 'payment', 'auth', or 'queue'.",
   "input_schema": {
    "properties": {
@@ -260,6 +324,28 @@
   "name": "la_search"
  },
  {
+  "description": "Get everything needed to write the spec for one module: symbols with line ranges, calls and callers, imports and dependents, specs of its dependencies, line-numbered source, the spec template and writing rules. Write the spec yourself from this context, then save it with la_spec_write.",
+  "input_schema": {
+   "properties": {
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    },
+    "relative_path": {
+     "title": "Relative Path",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory",
+    "relative_path"
+   ],
+   "title": "la_spec_contextArguments",
+   "type": "object"
+  },
+  "name": "la_spec_context"
+ },
+ {
   "description": "List all generated Language-Agnostic Spec files.",
   "input_schema": {
    "properties": {
@@ -275,6 +361,28 @@
    "type": "object"
   },
   "name": "la_spec_list"
+ },
+ {
+  "description": "List modules that still need a spec (never written, or source changed since), ordered so dependencies come first. Work through them with la_spec_context and la_spec_write.",
+  "input_schema": {
+   "properties": {
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    },
+    "limit": {
+     "default": 10,
+     "title": "Limit",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "directory"
+   ],
+   "title": "la_spec_nextArguments",
+   "type": "object"
+  },
+  "name": "la_spec_next"
  },
  {
   "description": "Read the full content of a specific Language-Agnostic Spec. Get the spec name from la_spec_list.",
@@ -297,6 +405,33 @@
    "type": "object"
   },
   "name": "la_spec_read"
+ },
+ {
+  "description": "Save a spec you wrote for a module. It is checked first: all template sections must be present and every business rule must cite real source lines as (L<n>) or (L<start>-L<end>). On errors nothing is saved; fix them and call again.",
+  "input_schema": {
+   "properties": {
+    "content": {
+     "title": "Content",
+     "type": "string"
+    },
+    "directory": {
+     "title": "Directory",
+     "type": "string"
+    },
+    "relative_path": {
+     "title": "Relative Path",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory",
+    "relative_path",
+    "content"
+   ],
+   "title": "la_spec_writeArguments",
+   "type": "object"
+  },
+  "name": "la_spec_write"
  },
  {
   "description": "Return migration progress as structured JSON. Shows per-module status, inferred business rules, and spec locations.",

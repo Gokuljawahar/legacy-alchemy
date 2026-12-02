@@ -2,12 +2,12 @@
  "count": 5,
  "rows": [
   {
-   "kind": "function",
+   "kind": "class",
    "name": "Order",
    "path": "models.py"
   },
   {
-   "kind": "function",
+   "kind": "class",
    "name": "User",
    "path": "models.py"
   },

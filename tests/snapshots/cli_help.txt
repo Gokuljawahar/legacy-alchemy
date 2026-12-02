@@ -14,26 +14,31 @@ Options:
   --help     Show this message and exit.
 
 Commands:
-  analyze  Run the multi-agent analysis pipeline on SOURCE_DIR.
-  ask      Ask a question about the codebase — answered by specialist agents.
-  info     Show project configuration and pipeline overview.
-  init     Initialise a legacy-alchemy project (like git init).
-  install  Install Legacy Alchemy as a Kiro MCP server in WORKSPACE_DIR.
-  search   Full-text search over module summaries.
-  spec     Browse and inspect generated Language-Agnostic Specs.
-  status   Show migration progress for every tracked module.
+  analyze   Parse SOURCE_DIR and build the code graph (deterministic, no LLM).
+  ask       Ask a question about the codebase — answered by specialist agents.
+  grammars  List and build the tree-sitter grammars used to parse legacy...
+  info      Show project configuration and pipeline overview.
+  init      Initialise a legacy-alchemy project (like git init).
+  install   Install Legacy Alchemy as a Kiro MCP server in WORKSPACE_DIR.
+  search    Full-text search over module summaries.
+  spec      Browse and inspect generated Language-Agnostic Specs.
+  status    Show migration progress for every tracked module.
 
 === legacy-alchemy analyze
 Usage: main analyze [OPTIONS] SOURCE_DIR
 
-  Run the multi-agent analysis pipeline on SOURCE_DIR.
+  Parse SOURCE_DIR and build the code graph (deterministic, no LLM).
 
   SOURCE_DIR defaults to the current directory.
 
-  Agents:
-    Archaeologist  maps file boundaries and architectural tiers
-    Logic Miner    infers business rules and invariants
-    Spec Writer    generates Language-Agnostic Specs (Markdown)
+  Stages:
+    Scan / Parse   files, symbols, imports, calls
+    Graph          stored in .legacy-alchemy/code.rl
+    Archaeologist  file boundaries and architectural tiers
+    Reconcile      keeps specs whose source is unchanged
+
+  Specs are then written by your coding agent's LLM (e.g. Kiro) through the
+  la_spec_next / la_spec_context / la_spec_write MCP tools.
 
 Options:
   -f, --force  Re-run even if pipeline already completed.
@@ -57,6 +62,37 @@ Options:
   -l, --list-roles         List all available role agents and exit.
   --no-save                Print the answer but do not write a spec file.
   --help                   Show this message and exit.
+
+=== legacy-alchemy grammars
+Usage: main grammars [OPTIONS] COMMAND [ARGS]...
+
+  List and build the tree-sitter grammars used to parse legacy languages.
+
+Options:
+  --help  Show this message and exit.
+
+Commands:
+  build  Fetch and compile grammars.
+  list   Show every catalog language, its grammar and whether it is built.
+
+=== legacy-alchemy grammars build
+Usage: main grammars build [OPTIONS] [NAMES]...
+
+  Fetch and compile grammars. NAMES are grammar or language ids (e.g.
+  powerscript, powerbuilder, cobol).
+
+Options:
+  --all        Build every grammar in the catalog.
+  -f, --force  Rebuild even if already built.
+  --help       Show this message and exit.
+
+=== legacy-alchemy grammars list
+Usage: main grammars list [OPTIONS]
+
+  Show every catalog language, its grammar and whether it is built.
+
+Options:
+  --help  Show this message and exit.
 
 === legacy-alchemy info
 Usage: main info [OPTIONS]

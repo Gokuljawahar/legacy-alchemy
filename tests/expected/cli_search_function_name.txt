@@ -1,3 +1,14 @@
 $ legacy-alchemy search charge_payment
 [exit 0]
-No modules matched 'charge_payment'
+
+      Search: 'charge_payment'
+┏━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┓
+┃ Module     ┃ Snippet             ┃
+┡━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━┩
+│ service.py │ …get_user,          │
+│            │   Imports  : models │
+│            │   Used by  : none   │
+│            │   Tier…             │
+└────────────┴─────────────────────┘
+
+  1 result(s)

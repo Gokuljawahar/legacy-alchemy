@@ -2,15 +2,23 @@
  "count": 2,
  "files": [
   {
+   "end_line": 2,
+   "kind": "class",
    "language": "python",
    "lines": 6,
    "path": "models.py",
+   "qualname": "User",
+   "start_line": 1,
    "symbol": "User"
   },
   {
+   "end_line": 4,
+   "kind": "function",
    "language": "python",
    "lines": 8,
    "path": "service.py",
+   "qualname": "get_user",
+   "start_line": 3,
    "symbol": "get_user"
   }
  ],

@@ -1,0 +1,338 @@
+# Legacy Alchemy language catalog.
+#
+# [grammars.*]   third-party tree-sitter grammars, pinned to a commit.
+#                Built locally by `legacy-alchemy grammars build`.
+# [languages.*]  source languages Legacy Alchemy recognises, mapped to a
+#                grammar and a query file in languages/queries/.
+#                status = "validated"    tested on real open-source code
+#                status = "experimental" grammar builds, little real-world testing
+# [unsupported.*] major legacy languages with no usable open-source grammar
+#                yet. Files are inventoried (counted, hashed) but not parsed.
+
+# ---------------------------------------------------------------------------
+# Grammars
+# ---------------------------------------------------------------------------
+
+[grammars.cobol]
+repo    = "https://github.com/Spantree/tree-sitter-cobol-enterprise.git"
+commit  = "86a2c479cb7e299e8dc3bb9db7a346502335d21e"
+license = "MIT"
+
+[grammars.jcl]
+repo    = "https://github.com/Simon-Peleska/tree-sitter-jcl.git"
+commit  = "0f02d274cd86f55ec3d84a39da3a77a0c33e0f89"
+license = "MIT"
+
+[grammars.pli]
+repo    = "https://github.com/Simon-Peleska/tree-sitter-pli.git"
+commit  = "2b0c5e2b8e925779f31df7ba3ab093009b46f533"
+license = "MIT"
+
+[grammars.hlasm]
+repo    = "https://github.com/janus-llm/tree-sitter-ibmhlasm.git"
+commit  = "5f7ef6f2c4628f46fb5155eb1ac59df5e8de8ee6"
+license = "Apache-2.0"
+
+[grammars.rpgle]
+repo    = "https://github.com/barrettotte/treesitter-ibmi.git"
+commit  = "141c2ea8f43e9ab68e4d1fe593afec9e4f971564"
+path    = "grammars/rpgle"
+license = "MIT"
+
+[grammars.clle]
+repo    = "https://github.com/barrettotte/treesitter-ibmi.git"
+commit  = "141c2ea8f43e9ab68e4d1fe593afec9e4f971564"
+path    = "grammars/cl"
+license = "MIT"
+
+[grammars.dds_pf]
+repo    = "https://github.com/barrettotte/treesitter-ibmi.git"
+commit  = "141c2ea8f43e9ab68e4d1fe593afec9e4f971564"
+path    = "grammars/dds/pf"
+license = "MIT"
+
+[grammars.dds_lf]
+repo    = "https://github.com/barrettotte/treesitter-ibmi.git"
+commit  = "141c2ea8f43e9ab68e4d1fe593afec9e4f971564"
+path    = "grammars/dds/lf"
+license = "MIT"
+
+[grammars.dds_dspf]
+repo    = "https://github.com/barrettotte/treesitter-ibmi.git"
+commit  = "141c2ea8f43e9ab68e4d1fe593afec9e4f971564"
+path    = "grammars/dds/dspf"
+license = "MIT"
+
+[grammars.powerscript]
+repo    = "https://github.com/pb-shrugged/tree-sitter-powerscript.git"
+commit  = "568093b9e0c8c13056a617d3286312014cf2ef1b"
+license = "MIT"
+
+[grammars.datawindow]
+repo    = "https://github.com/pb-shrugged/tree-sitter-datawindow.git"
+commit  = "c824efa5500902832f2bec7e7be0f7b06ad9a1cc"
+path    = "grammars/datawindow_syntax"
+license = "MIT"
+
+[grammars.vb6]
+repo    = "https://github.com/joannefan/tree-sitter-vb6.git"
+commit  = "1ee443353ce49f12e39a8e627b557c59e348b729"
+license = "MIT"
+
+[grammars.plsql]
+repo    = "https://github.com/njank/tree-sitter-plsql.git"
+commit  = "07c7accfd5fb8c58f00abd61dd6b8141376ba6be"
+license = "MIT"
+
+[grammars.abap]
+repo    = "https://github.com/kennyhml/tree-sitter-abap.git"
+commit  = "360e0c13383c4ea4c3f624cb7f4f6d8af58de8ed"
+license = "MIT"
+
+[grammars.pascal]
+repo    = "https://github.com/Isopod/tree-sitter-pascal.git"
+commit  = "3a274dce7346b7d5e3238ff7450e0a45c0701d78"
+license = "MIT"
+
+[grammars.fortran]
+repo    = "https://github.com/stadelmanma/tree-sitter-fortran.git"
+commit  = "d05165a6f0bd044ba1f89865927a752dd5168e66"
+license = "MIT"
+
+[grammars.abl]
+repo    = "https://github.com/usagi-coffee/tree-sitter-abl.git"
+commit  = "0caa50726a3006eba419eabc30892d0d7944cd86"
+license = "MIT"
+
+[grammars.ada]
+repo    = "https://github.com/briot/tree-sitter-ada.git"
+commit  = "b1d2035a83c43c0c66bf249ef8188ddfd12b9ca0"
+license = "MIT"
+
+# ---------------------------------------------------------------------------
+# Languages
+# ---------------------------------------------------------------------------
+# Measured parse quality = % of source lines inside tree-sitter ERROR nodes on
+# the open-source samples listed (see `legacy-alchemy grammars list`).
+# content_pattern: regex tested against the first 4 KB when two languages
+# share an extension; the first matching language wins.
+
+[languages.cobol]
+label      = "COBOL (IBM Enterprise, CICS, DB2)"
+family     = "mainframe"
+extensions = [".cbl", ".cob", ".cobol", ".pco", ".sqb"]
+grammar    = "cobol"
+query      = "cobol.scm"
+status     = "validated"
+notes      = "0.5% lines in error on AWS CardDemo + IBM zopeneditor-sample (49 programs)."
+
+[languages.copybook]
+label      = "COBOL copybook"
+family     = "mainframe"
+extensions = [".cpy", ".copy", ".cblcpy"]
+grammar    = ""
+status     = "validated"
+notes      = "Indexed as COPY targets; record layouts are read through the including program."
+
+[languages.jcl]
+label      = "JCL (z/OS job control)"
+family     = "mainframe"
+extensions = [".jcl", ".prc", ".proc", ".jcls", ".cntl"]
+grammar    = "jcl"
+query      = "jcl.scm"
+status     = "validated"
+notes      = "0.0% lines in error on CardDemo, zopeneditor-sample, moshix/mvs (91 members)."
+
+[languages.pli]
+label      = "PL/I"
+family     = "mainframe"
+extensions = [".pli", ".pl1", ".plinc"]
+grammar    = "pli"
+query      = "pli.scm"
+status     = "experimental"
+notes      = "0.7% lines in error, but only 4 public sample programs were available."
+
+[languages.hlasm]
+label      = "IBM High Level Assembler"
+family     = "mainframe"
+extensions = [".asm", ".mlc", ".alc", ".mac", ".hlasm"]
+grammar    = "hlasm"
+query      = "hlasm.scm"
+status     = "experimental"
+notes      = "34.6% lines in error on CardDemo + moshix/mvs; macro-heavy code parses poorly."
+
+[languages.rpgle]
+label      = "RPG IV / RPGLE (IBM i)"
+family     = "ibm_i"
+extensions = [".rpgle", ".sqlrpgle", ".rpgleinc", ".rpg", ".sqlrpg"]
+grammar    = "rpgle"
+query      = "rpgle.scm"
+status     = "experimental"
+notes      = "18.6% lines in error on SJLennon + IBM ibmi-company_system (65 members)."
+
+[languages.clle]
+label      = "CL / CLLE (IBM i control language)"
+family     = "ibm_i"
+extensions = [".clle", ".clp", ".cl"]
+grammar    = "clle"
+query      = "clle.scm"
+status     = "experimental"
+notes      = "14.3% lines in error on SJLennon (46 members)."
+
+[languages.dds_dspf]
+label      = "DDS display file (IBM i)"
+family     = "ibm_i"
+extensions = [".dspf"]
+grammar    = "dds_dspf"
+query      = "dds.scm"
+status     = "experimental"
+notes      = "1.7% lines in error on 13 display files."
+
+[languages.dds_pf]
+label      = "DDS physical file (IBM i)"
+family     = "ibm_i"
+extensions = [".pf"]
+grammar    = "dds_pf"
+query      = "dds.scm"
+status     = "experimental"
+
+[languages.dds_lf]
+label      = "DDS logical file (IBM i)"
+family     = "ibm_i"
+extensions = [".lf"]
+grammar    = "dds_lf"
+query      = "dds.scm"
+status     = "experimental"
+
+[languages.powerbuilder]
+label      = "PowerBuilder (PowerScript objects)"
+family     = "client_server"
+extensions = [".sru", ".srw", ".srm", ".srs", ".sra", ".srf", ".srp", ".srj", ".srx", ".srq"]
+grammar    = "powerscript"
+query      = "powerbuilder.scm"
+status     = "validated"
+notes      = "0.0% lines in error on PFC 2017 + pbjson (300 objects, 240k lines)."
+
+[languages.datawindow]
+label      = "PowerBuilder DataWindow"
+family     = "client_server"
+extensions = [".srd"]
+grammar    = "datawindow"
+query      = "datawindow.scm"
+status     = "experimental"
+notes      = "9.2% lines in error on PFC 2017 (165 DataWindows)."
+
+[languages.vb6]
+label      = "Visual Basic 6 / VBA"
+family     = "client_server"
+extensions = [".bas", ".frm", ".cls", ".ctl", ".dsr"]
+grammar    = "vb6"
+query      = "vb6.scm"
+status     = "validated"
+content_pattern = "(?im)^\\s*(VERSION\\s+\\d|Attribute\\s+VB_|Begin\\s+VB\\.|Option\\s+Explicit|(Public|Private)?\\s*(Sub|Function)\\s)"
+notes      = "1.3% lines in error on gdzx/chernobyl-simulator (67 modules/forms)."
+
+[languages.plsql]
+label      = "Oracle PL/SQL"
+family     = "database"
+extensions = [".pks", ".pkb", ".pck", ".pls", ".plb", ".tps", ".tpb", ".fnc", ".trg", ".sql", ".ddl"]
+grammar    = "plsql"
+query      = "plsql.scm"
+status     = "validated"
+notes      = "4.8% lines in error on utPLSQL + oracle db-sample-schemas (300 files)."
+
+[languages.abap]
+label      = "SAP ABAP"
+family     = "erp"
+extensions = [".abap"]
+grammar    = "abap"
+query      = "abap.scm"
+status     = "validated"
+notes      = "1.5% lines in error on abap2xlsx (105 objects, 45k lines)."
+
+[languages.delphi]
+label      = "Delphi / Object Pascal"
+family     = "client_server"
+extensions = [".pas", ".dpr", ".dpk", ".pp", ".lpr"]
+grammar    = "pascal"
+query      = "pascal.scm"
+status     = "validated"
+content_pattern = "(?im)^\\s*(unit|program|library|package|interface|implementation|uses|procedure|function|type|var|const|\\{\\$)\\b"
+notes      = "0.6% lines in error on stascorp/rdpwrap."
+
+[languages.fortran]
+label      = "Fortran"
+family     = "scientific"
+extensions = [".f", ".for", ".f77", ".ftn", ".f90", ".f95", ".f03", ".f08"]
+grammar    = "fortran"
+query      = "fortran.scm"
+status     = "experimental"
+notes      = "74% lines in error on LAPACK: the grammar targets free-form; fixed-form F77 parses poorly."
+
+[languages.abl]
+label      = "Progress OpenEdge ABL (4GL)"
+family     = "client_server"
+extensions = [".p", ".w", ".i"]
+grammar    = "abl"
+query      = "abl.scm"
+status     = "experimental"
+notes      = "Grammar builds; no public business-application sample was tested."
+
+[languages.ada]
+label      = "Ada"
+family     = "defense"
+extensions = [".adb", ".ads", ".ada"]
+grammar    = "ada"
+query      = "ada.scm"
+status     = "experimental"
+notes      = "Grammar builds; not yet tested on a real codebase."
+
+# ---------------------------------------------------------------------------
+# Major legacy languages with no usable open-source tree-sitter grammar (2026-12).
+# Files are inventoried so their volume shows up in planning, but not parsed.
+# ---------------------------------------------------------------------------
+
+[unsupported.natural]
+label      = "Software AG Natural (Adabas)"
+extensions = [".nsp", ".nsn", ".nss", ".nsl", ".nsa", ".nsg", ".nsh", ".nsm", ".nsc", ".nst"]
+reason     = "No open-source grammar found."
+
+[unsupported.easytrieve]
+label      = "CA Easytrieve"
+extensions = [".ezt", ".ezy"]
+reason     = "No open-source grammar found."
+
+[unsupported.rexx]
+label      = "REXX"
+extensions = [".rexx", ".rex", ".exec"]
+reason     = "No open-source tree-sitter grammar found."
+
+[unsupported.informix_4gl]
+label      = "Informix 4GL"
+extensions = [".4gl", ".per"]
+reason     = "No open-source grammar found."
+
+[unsupported.oracle_forms]
+label      = "Oracle Forms / Reports"
+extensions = [".fmb", ".fmt", ".mmb", ".pll", ".rdf"]
+reason     = "Binary formats; convert .fmb to .fmt/.xml with Oracle tools first."
+
+[unsupported.xbase]
+label      = "Clipper / Visual FoxPro / xBase"
+extensions = [".prg", ".ch", ".scx", ".vcx", ".frx"]
+reason     = "No open-source grammar found."
+
+[unsupported.mumps]
+label      = "MUMPS / M (InterSystems Caché)"
+extensions = [".mumps", ".int", ".ro"]
+reason     = "No open-source grammar found. (.m is ambiguous with Objective-C/MATLAB and is not claimed.)"
+
+[unsupported.vbscript]
+label      = "VBScript / Classic ASP"
+extensions = [".vbs", ".asp"]
+reason     = "No dedicated grammar evaluated yet."
+
+[unsupported.cics_bms]
+label      = "CICS BMS map (assembler macros)"
+extensions = [".bms"]
+reason     = "Screen definitions; indexed as CICS SEND/RECEIVE MAPSET targets."

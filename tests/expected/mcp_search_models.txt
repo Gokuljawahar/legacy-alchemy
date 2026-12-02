@@ -4,15 +4,15 @@
  "results": [
   {
    "relative_path": "models.py",
-   "snippet": "[HUB] [models].py (python, 6 lines)\n  Symbols  : none detected\n  Imports…"
+   "snippet": "[HUB] [models].py (python, 6 lines)\n  Symbols  : User, Order\n  Imports…"
   },
   {
    "relative_path": "test_models.py",
-   "snippet": "[TEST] test_[models].py (python, 3 lines)\n  Symbols  : none detected…"
+   "snippet": "[TEST] test_[models].py (python, 3 lines)\n  Symbols  : test_x…"
   },
   {
    "relative_path": "service.py",
-   "snippet": "…Symbols  : none detected\n  Imports  : [models]\n  Used by  : none\n  Tier     : service"
+   "snippet": "…user, charge_payment\n  Imports  : [models]\n  Used by  : none\n  Tier     : service"
   }
  ]
 }

@@ -6,11 +6,11 @@ $ legacy-alchemy search models
 ┃ Module         ┃ Snippet                           ┃
 ┡━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
 │ models.py      │ [HUB] .py (python, 6 lines)       │
-│                │   Symbols  : none detected        │
+│                │   Symbols  : User, Order          │
 │                │   Imports…                        │
 │ test_models.py │ [TEST] test_.py (python, 3 lines) │
-│                │   Symbols  : none detected…       │
-│ service.py     │ …Symbols  : none detected         │
+│                │   Symbols  : test_x…              │
+│ service.py     │ …user, charge_payment             │
 │                │   Imports  :                      │
 │                │   Used by  : none                 │
 │                │   Tier     : service              │

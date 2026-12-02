@@ -13,7 +13,8 @@ import pytest
 from click.testing import CliRunner
 
 from legacy_alchemy.cli import main
-from legacy_alchemy.scanner import scan
+from legacy_alchemy.parsing import ParsedFile
+from legacy_alchemy.scanner import parse_problem, scan
 from legacy_alchemy.state import MigrationState
 from tests.conftest import MODELS_PY, SERVICE_PY
 
@@ -37,15 +38,40 @@ def project_with_broken_file(
     return tmp_path
 
 
-def test_scanner_reports_the_parse_error_without_changing_to_dict(
-    tmp_path: Path,
-) -> None:
+@pytest.mark.parametrize(
+    ("parsed", "expected"),
+    [
+        (ParsedFile(error="SyntaxError: invalid syntax (<unknown>, line 3)"), "SyntaxError at line 3"),
+        (ParsedFile(error="SyntaxError: something odd"), "SyntaxError"),
+        (ParsedFile(error="grammar 'powerscript' is not built"), "not parsed: grammar 'powerscript' is not built"),
+        (ParsedFile(parsed=True, error_nodes=4, error_lines=12), "parse errors on 12 line(s)"),
+        (ParsedFile(parsed=True), ""),
+        (ParsedFile(), ""),  # no grammar for the language at all: inventoried, not broken
+    ],
+)
+def test_parse_problem(parsed: ParsedFile, expected: str) -> None:
+    assert parse_problem(parsed) == expected
+
+
+def test_scanner_exposes_the_parse_problem(tmp_path: Path) -> None:
     (tmp_path / "bad.py").write_text(BROKEN)
     (tmp_path / "good.py").write_text("def f():\n    return 1\n")
     nodes = {n.relative_path: n for n in scan(tmp_path)}
-    assert nodes["bad.py"].parse_error == "SyntaxError at line 3"
-    assert nodes["good.py"].parse_error == ""
-    assert "parse_error" not in nodes["bad.py"].to_dict()
+    assert parse_problem(nodes["bad.py"].parsed) == "SyntaxError at line 3"
+    assert parse_problem(nodes["good.py"].parsed) == ""
+
+
+def test_recorded_problems_are_replaced_not_accumulated(tmp_path: Path) -> None:
+    state = MigrationState()
+    state.open(tmp_path)
+    try:
+        state.memory_set("qa_engineer:topic", {"keep": True}, agent="qa_engineer")
+        state.set_partial_files({"a.py": "SyntaxError at line 1", "b.py": "x"})
+        state.set_partial_files({"b.py": "SyntaxError at line 9"})
+        assert state.partial_files() == {"b.py": "SyntaxError at line 9"}
+        assert state.memory_get("qa_engineer:topic") == {"keep": True}
+    finally:
+        state.close()
 
 
 def test_analyze_records_the_partial_file(project_with_broken_file: Path) -> None:
@@ -124,6 +150,19 @@ def test_the_note_goes_away_once_the_file_is_fixed_and_reanalysed(
         main, ["ask", "how is this tested?", "--role", "qa_engineer"]
     ).output
     assert "Partial files" not in out and "partial:" not in out
+
+
+def test_a_deleted_broken_file_loses_its_warning(
+    project_with_broken_file: Path, runner: CliRunner
+) -> None:
+    (project_with_broken_file / "src" / "test_broken.py").unlink()
+    assert runner.invoke(main, ["analyze", "src", "--force"]).exit_code == 0
+    state = MigrationState()
+    state.load(project_with_broken_file / ".legacy-alchemy")
+    try:
+        assert state.partial_files() == {}
+    finally:
+        state.close()
 
 
 def test_the_parse_note_is_not_mistaken_for_an_agent_finding(

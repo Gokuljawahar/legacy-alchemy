@@ -1,11 +1,15 @@
 {
  "stats": {
+  "calls": 1,
+  "calls_resolved": 1,
+  "calls_seen": 1,
   "components": 2,
   "dependencies": 1,
   "files": 3,
   "languages": {
    "python": 3
   },
+  "symbols": 5,
   "total_lines": 17
  },
  "top_hubs": [

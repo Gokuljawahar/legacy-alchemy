@@ -1,7 +1,3 @@
 $ legacy-alchemy spec list
 [exit 0]
-
-<ROOT>/.legacy-alchemy/specs
-├── models.py.md  1,243 bytes
-├── service.py.md  1,255 bytes
-└── test_models.py.md  1,266 bytes
+No specs generated yet. Run legacy-alchemy analyze first.
