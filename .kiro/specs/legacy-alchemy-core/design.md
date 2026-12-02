@@ -34,14 +34,18 @@ src/legacy_alchemy/
   scanner.py                                          (existing; file walking + hashing only)
   parsers/        base.py  registry.py  languages/python.py                       **new**
   store/          base.py  sqlite.py  migrations/NNNN_*.sql                       **new**
-  graph/          base.py  relate_repo.py  builder.py  resolver.py                **new**
+  graph/          __init__.py  legacy.py  resolver/  base.py  relate_repo.py  builder.py   **new**
   services/       discovery.py  query.py  tasks.py  runs.py                       **new**
   agents/
     contracts.py  registry.py  orchestrator.py                                    **new / extended**
     archaeologist.py logic_miner.py spec_writer.py    (existing, become personas' tool helpers)
     roles/ …                                          (existing 17, become lenses)
   resources/steering/*.md                                                         **new**
-  graph.py  state.py                                  (existing; become thin shims, then deprecated)
+  state.py                                            (existing; becomes a thin shim, then deprecated)
+  graph/legacy.py                                     (the existing CodeGraph, moved with git mv; graph/__init__.py
+                                                       re-exports it lazily so `from legacy_alchemy.graph import
+                                                       CodeGraph` still works and importing graph.resolver does not
+                                                       import relate)
 ```
 
 `graph.py` and `state.py` keep their public classes during migration so the 21 existing tests and MCP tools stay green. They delegate to the new repositories.
@@ -74,7 +78,6 @@ class ImportRef:  source: str; target: str; names: tuple[str, ...]; aliases: tup
 @dataclass(frozen=True)
 class CallSite:   caller: str; callee_text: str; line: int          # "self.save", "utils.fmt"
 @dataclass(frozen=True)
-class Dependency: source_file: str; target: str; kind: Literal["internal","stdlib","third_party","unknown"]
 @dataclass(frozen=True)
 class Diagnostic: path: str; line: int | None; message: str
 
@@ -87,7 +90,7 @@ class ParsedFile:
 @dataclass(frozen=True)
 class ParsedProject:
     root: str; files: tuple[ParsedFile, ...]
-    dependencies: tuple[Dependency, ...]; parser_versions: Mapping[str, str]
+    unparsed_languages: tuple[str, ...]; parser_versions: Mapping[str, str]   # no dependencies: see Resolution
 ```
 
 A parser returns **unresolved** names (`callee_text`, `bases`, import targets). Resolution is a separate deterministic step (§3) so parsers stay simple per language and resolution rules live in one place.
@@ -156,12 +159,47 @@ Deviations from the sketch above, and details it did not settle:
 
 For backward compatibility with the existing steering file and role agents, a `File` label is kept as a second label on `Module` nodes during migration, and `Symbol` is dropped once roles are ported to the repository interface (T-tracked in tasks). The `la_graph_cypher` tool is unchanged apart from the documented schema.
 
-### Resolution (`graph/resolver.py`)
+### Resolution (`graph/resolver/`, as built in T5)
 
-Deterministic and testable without relate. Input `ParsedProject`, output `ResolvedEdges`:
-1. Import targets resolve through a module index (dotted path ↔ file). Relative imports resolve with `level`. The existing fuzzy `endswith` fallback is removed. An import that doesn't match exactly becomes `unresolved` and keeps its text.
-2. A call resolves in order: same-scope name, `self.`/`cls.` to enclosing class methods, imported name or alias, `module.func` through the import table, then unique-name match inside the project. A unique-name match gets `resolution="heuristic"`. Ambiguous or dynamic calls stay `unresolved`.
-3. Every edge stores `resolution ∈ {exact, heuristic, unresolved}` so agents can weigh confidence.
+`resolve(ParsedProject) -> ResolvedProject` is pure: no relate, no SQLite, no file access (tested by importing it in a clean interpreter). The builder (T8) persists its result. Agents never call it.
+
+**Dependencies are resolver output, not parser output.** T4 had the parser tag each import `internal`/`stdlib`/`third_party` by name matching. That field, `ParsedProject.dependencies` and the `Dependency` type are removed from `parsers/`. `ResolvedProject.dependencies` carries `kind` in `internal | stdlib | third_party | unresolved`, plus `target_path` and a `resolution` label, computed from real module resolution.
+
+**Identity.** `node_id = path::qualified_name`. Qualified names come from the file path relative to the analysis root (`src/pkg/mod.py` is `src.pkg.mod`), not from import roots, so ids do not depend on guessing which directory is on `sys.path`. A second definition with the same qualified name in the same file (property setter, `typing.overload`, `if/else` definitions) gets `#2`, `#3`. The first keeps the plain id, so ids stay stable while the order of the redefinitions does. Every scanned file gets a module node: an unparsed language (no parser) gets a bare module node with `parse_status = "unparsed"`.
+
+**Labels.**
+
+| Label | Meaning |
+|---|---|
+| `exact` | Python's own binding rules decide the target |
+| `heuristic` | a stated rule chose a likely target and it can be wrong; never present as fact |
+| `unresolved` | no target in the project (external, builtin, dynamic) or several equally good ones and the resolver refuses to pick; `candidates` lists them |
+
+An edge is `unresolved` exactly when `dst_id` is empty. A chain takes the weakest label of its steps (`import json` that hits a local `json.py` makes every call through it `heuristic`).
+
+**Import roots.** A dotted name is looked up under: the analysis root; the parent of every top-level regular package (so a `src/` layout works); and the importing file's own directory when it is not a package (script semantics). A name found as different files under two roots is `unresolved: ambiguous-module`. A package beats a module of the same name in one directory (`exact: package-over-module`). A project module named like a stdlib module resolves to the local file as `heuristic: shadows-stdlib`. There is **no suffix matching**. Limitation: packages below the root need `__init__.py` to be recognised as import roots; otherwise pass the real import root to `analyze`.
+
+**Name resolution for calls and base classes**, in order:
+1. A definition or import binding in the visible scopes, innermost first. Enclosing class scopes are skipped from inside a method, as in Python. A name both defined and imported in one scope is `unresolved: multiple-bindings`. Two imports binding one name to different targets are `unresolved: ambiguous-binding`.
+2. `self.x` / `cls.x` in a method: the class, then its bases left to right. Own method `exact: self-method`; one base `exact: inherited`; several bases `heuristic: mro-approx`; a base that is external or unresolved makes a miss `unresolved: external-base`.
+3. `super().x`: single resolved base `exact: super-single-base`, several `heuristic: super-mro-approx`.
+4. `module.name`, `Class.member`, re-exports through a package `__init__` (`exact: reexport`), and submodules.
+5. `from m import *`: names defined in a project module are `heuristic: star-import`; two stars supplying one name are `unresolved: ambiguous-star`; a name that might come from a star-imported module we cannot see (external, partial) is `unresolved: possible-star-import:<module>`. A star import that shadows a builtin is not detected.
+6. Builtins: `unresolved: builtin`.
+7. A bare name no scope binds: exactly one module-level function or class of that name in the project is `heuristic: unique-name`; several are `unresolved: ambiguous-name`.
+8. `receiver.method()` with an unknown receiver (two-part names only): one method of that name in the project is `heuristic: unique-method-name`; several are `unresolved: ambiguous-method`; none or a longer chain is `unresolved: unknown-receiver`.
+
+External targets are `unresolved: external:stdlib` or `external:third_party`, with `dst_ref` set to the dotted name with import aliases expanded (`np.zeros` becomes `numpy.zeros`). A call through a dynamic expression is `unresolved: dynamic`.
+
+**Reason codes** are a closed vocabulary, asserted by a test (`REASONS` in `tests/graph/test_resolver_project.py`): `containment, module, submodule, relative, relative-in-namespace-dir, package-over-module, shadows-stdlib, namespace-package, scope, import, module-attr, reexport, star-import, class-member, self-method, inherited, mro-approx, super-single-base, super-mro-approx, unique-name, unique-method-name, redefined:N` (resolved); `dynamic, builtin, external:stdlib, external:third_party, unknown-name, ambiguous-name, ambiguous-method, ambiguous-module, ambiguous-star, ambiguous-binding, multiple-bindings, unknown-receiver, attribute-not-found, external-base, module-not-found, relative-beyond-root, name-not-in-module, partial-module, possible-star-import:<m>, base-not-a-class, dynamic-base, function-attribute, call-of-module, import-cycle, super-outside-class` (unresolved). Persisting stores `reason` and `candidates` with each edge.
+
+**Known limits.** Polymorphism is not modelled: `self.save()` resolves to the class's own `save` even if a subclass overrides it. Variables are not typed, so `obj.method()` is only ever a heuristic or a refusal. Calls to a class resolve to the class node, not `__init__`. Names bound by assignment (`log = ...`) are not nodes, so `log.info()` is `unknown-receiver`. The builtin list is `dir(builtins)` of the running interpreter.
+
+**Parse errors and partial files.** A file with parse diagnostics keeps its module node, flagged `parse_status = "partial"`, and its symbols are *unknown*, not absent. The rules that follow from that:
+- a name looked up in a partial module and not found is `unresolved: partial-module`, never `name-not-in-module`;
+- a star import of a partial module makes unknown names `possible-star-import:<path>(partial)`;
+- persisting (T8) stores `parse_status` and the diagnostics with the file;
+- showing (T17): every place that lists a file's symbols or answers from it marks a partial file, for example `service.py (partial: SyntaxError at line 3, symbols may be missing)`, and an answer must not say a symbol does not exist in such a file. T17 has a test for this wording. Until T8 and T17, the current pipeline and `ask` do not carry diagnostics, so a broken file there still looks like an empty one. The expected-output tests do not cover a broken file yet.
 
 ### Repository interface (`graph/base.py`)
 

@@ -39,8 +39,9 @@ Used for T1 and reusable for any refactor-only task (T14 especially). Checks 2 a
 | T2 | done (committed early, before T1, so T1 stays a pure lint commit) | `172bf45` |
 | T3 | done | (this commit) |
 | T3 follow-up | quirks 1 and 4 fixed | see `git log` |
-| T4 | done | (this commit) |
-| T5 to T21 | not started | |
+| T4 | done | `ecc2c55` |
+| T5 | done | `e7adc2b` (prep), then the resolver commit |
+| T6 to T21 | not started | |
 
 ## Order and mapping
 
@@ -126,9 +127,12 @@ Done when: the conformance suite passes for Python, `scanner.scan` output is unc
 
 Done when: resolver tests pass and two same-named functions in different files get distinct ids.
 
+As built: see design.md "Resolution (as built in T5)". Beyond the plan: `graph.py` became the `graph/` package (`legacy.py` plus a lazy `__init__`), the T4 parser-side dependency classification was removed, accuracy tests assert label and reason for each refusal case, and committed expected-output tests pin `search`, `ask`, `status` and MCP output before T8 changes it.
+
 ## T6. SQLite migrations 0001–0003 and repositories
 
 - `store/migrations/` runner: ordered `NNNN_name.sql`, one transaction each, `meta.schema_version` plus `schema_migrations(version, name, applied_at, checksum)`, automatic `state.db.bak-v<from>` copy before any migration (R3.2).
+- Edges carry the resolver's output: `edges` gets `reason TEXT` and `candidates_json TEXT`, and `resolution` is `exact|heuristic|unresolved`. `entities` gets `node_id` (unique, `path::qualified_name` with `#n` for redefinitions) and `source_files` gets `parse_status` (`parsed|partial|unparsed`) next to `diagnostics_json`. `dependencies` is a table of resolver `Dependency` rows (`kind` in `internal|stdlib|third_party|unresolved`, `target_path`, `line`, `resolution`).
 - `0001` and `0002` reproduce today's schema with `IF NOT EXISTS`. A database already at version 2 skips them. `0003` adds `projects`, `source_files`, `entities`, `edges`, `mod_tasks`, `task_deps`, `agent_runs`, `decisions`, `graph_state`, `graph_pending` with the indexes in design §4.
 - Tests: fresh database reaches v3, a fixture v2 database (with `modules`, `business_rules`, `agent_memory` rows) migrates with all rows intact, a second run is a no-op, the backup file is written, a failing migration rolls back.
 - `store/base.py` protocols and `store/sqlite.py` on stdlib `sqlite3` (WAL, `busy_timeout`, parameterised SQL only, context-manager commit/rollback/close, R3.5). Repositories: projects, files, entities, edges, tasks, runs, decisions. `MigrationState` keeps working on the same file.
@@ -148,6 +152,8 @@ Done when: repository tests pass against relate in `tmp_path`, `la_graph_cypher`
 
 - `graph/builder.py`: compare `sha256` with `source_files`, parse only new or changed files, remove deleted ones (R2.14).
 - Write order per design §4.1: one SQLite transaction (entities, edges, generation bump, `status='dirty'`, `graph_pending` rows), then **one relate transaction** (delete the paths' nodes, `UNWIND` batches of 2,000, `Meta.generation`, a single commit), then clear pending and set `synced`. No per-batch commits.
+- The builder consumes `graph.resolver.resolve()` output. It does not read any parser-side dependency or classification (those were removed in T5). A module node is written for every scanned file, including unparsed languages, and `parse_status` and diagnostics are persisted with the file.
+- **Output review.** Switching `analyze` to the builder changes ids and data behind `search`, `ask`, `status` and the MCP tools. `tests/expected/` and `tests/test_expected_output.py` pin today's output. Regenerate them in the T8 commit and list every changed file and why in the commit message. Known changes to expect: classes stored as kind `class` (today `function`), node ids `path::qualified_name`, methods and nested symbols appearing, call edges, graph paths.
 - `GraphSync.ensure()`: re-apply pending paths from SQLite when `dirty`, fail with the repair command after two failed attempts. Missing or corrupt relate store falls through to the rebuild path in T10.
 - New command `parse [--changed]`. `analyze` calls the builder instead of `graph.build`, with unchanged stages and output.
 - Tests: first build, no-op rebuild skips parsing, one changed file updates only its nodes, a failing relate write leaves `dirty` and `ensure()` repairs it. The crash-window tests come in T11.
@@ -232,6 +238,7 @@ Done when: no code path moves a task to `approved` or `done` without the require
 
 - `agents/orchestrator.py` deterministic router: intent classification, identifier lookup through `find_entities`, lens candidates from the existing keyword router.
 - `services/query.py` evidence builder: spans, signatures, docstrings, callers and callees with `resolution`, bounded source excerpts, business-rule candidates.
+- **Partial files.** An answer that lists or relies on a file with `parse_status = "partial"` says so (for example `service.py (partial: SyntaxError at line 3, symbols may be missing)`) and never states that a symbol is absent from it. Edges labelled `heuristic` are shown as such, and `unresolved` ones are not presented as calls to a known target. Test with a fixture that has a syntax error.
 - `ask` output: routing, evidence with `path:start-end`, existing findings with `path:line` where known, and a paste-ready Kiro prompt naming the steering file to load (Q1 default). Records an `agent_runs` row unless `--no-save`.
 - MCP `la_ask` exposes the same service.
 - Not-initialised or not-analysed cases print the next command and do not raise (R6.3).

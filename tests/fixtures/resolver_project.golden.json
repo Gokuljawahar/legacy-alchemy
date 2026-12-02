@@ -1,0 +1,762 @@
+{
+ "nodes": [
+  {
+   "node_id": "app/__init__.py::app",
+   "kind": "module",
+   "name": "app",
+   "qualified_name": "app",
+   "path": "app/__init__.py",
+   "start_line": 1,
+   "end_line": 5,
+   "parent_id": null,
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/models.py::app.models",
+   "kind": "module",
+   "name": "models",
+   "qualified_name": "app.models",
+   "path": "app/models.py",
+   "start_line": 1,
+   "end_line": 20,
+   "parent_id": null,
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/models.py::app.models.Base",
+   "kind": "class",
+   "name": "Base",
+   "qualified_name": "app.models.Base",
+   "path": "app/models.py",
+   "start_line": 4,
+   "end_line": 6,
+   "parent_id": "app/models.py::app.models",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/models.py::app.models.Base.describe",
+   "kind": "method",
+   "name": "describe",
+   "qualified_name": "app.models.Base.describe",
+   "path": "app/models.py",
+   "start_line": 5,
+   "end_line": 6,
+   "parent_id": "app/models.py::app.models.Base",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/models.py::app.models.User",
+   "kind": "class",
+   "name": "User",
+   "qualified_name": "app.models.User",
+   "path": "app/models.py",
+   "start_line": 9,
+   "end_line": 14,
+   "parent_id": "app/models.py::app.models",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/models.py::app.models.User.__init__",
+   "kind": "method",
+   "name": "__init__",
+   "qualified_name": "app.models.User.__init__",
+   "path": "app/models.py",
+   "start_line": 10,
+   "end_line": 11,
+   "parent_id": "app/models.py::app.models.User",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/models.py::app.models.User.label",
+   "kind": "method",
+   "name": "label",
+   "qualified_name": "app.models.User.label",
+   "path": "app/models.py",
+   "start_line": 13,
+   "end_line": 14,
+   "parent_id": "app/models.py::app.models.User",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/models.py::app.models.Order",
+   "kind": "class",
+   "name": "Order",
+   "qualified_name": "app.models.Order",
+   "path": "app/models.py",
+   "start_line": 17,
+   "end_line": 19,
+   "parent_id": "app/models.py::app.models",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/models.py::app.models.Order.total",
+   "kind": "method",
+   "name": "total",
+   "qualified_name": "app.models.Order.total",
+   "path": "app/models.py",
+   "start_line": 18,
+   "end_line": 19,
+   "parent_id": "app/models.py::app.models.Order",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/services.py::app.services",
+   "kind": "module",
+   "name": "services",
+   "qualified_name": "app.services",
+   "path": "app/services.py",
+   "start_line": 1,
+   "end_line": 34,
+   "parent_id": null,
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/services.py::app.services.get_user",
+   "kind": "function",
+   "name": "get_user",
+   "qualified_name": "app.services.get_user",
+   "path": "app/services.py",
+   "start_line": 12,
+   "end_line": 13,
+   "parent_id": "app/services.py::app.services",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/services.py::app.services.charge",
+   "kind": "function",
+   "name": "charge",
+   "qualified_name": "app.services.charge",
+   "path": "app/services.py",
+   "start_line": 16,
+   "end_line": 20,
+   "parent_id": "app/services.py::app.services",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/services.py::app.services.finalize",
+   "kind": "function",
+   "name": "finalize",
+   "qualified_name": "app.services.finalize",
+   "path": "app/services.py",
+   "start_line": 23,
+   "end_line": 24,
+   "parent_id": "app/services.py::app.services",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/services.py::app.services.Ledger",
+   "kind": "class",
+   "name": "Ledger",
+   "qualified_name": "app.services.Ledger",
+   "path": "app/services.py",
+   "start_line": 27,
+   "end_line": 33,
+   "parent_id": "app/services.py::app.services",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/services.py::app.services.Ledger.add",
+   "kind": "method",
+   "name": "add",
+   "qualified_name": "app.services.Ledger.add",
+   "path": "app/services.py",
+   "start_line": 28,
+   "end_line": 30,
+   "parent_id": "app/services.py::app.services.Ledger",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/services.py::app.services.Ledger.audit",
+   "kind": "method",
+   "name": "audit",
+   "qualified_name": "app.services.Ledger.audit",
+   "path": "app/services.py",
+   "start_line": 32,
+   "end_line": 33,
+   "parent_id": "app/services.py::app.services.Ledger",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/utils.py::app.utils",
+   "kind": "module",
+   "name": "utils",
+   "qualified_name": "app.utils",
+   "path": "app/utils.py",
+   "start_line": 1,
+   "end_line": 7,
+   "parent_id": null,
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/utils.py::app.utils.round_money",
+   "kind": "function",
+   "name": "round_money",
+   "qualified_name": "app.utils.round_money",
+   "path": "app/utils.py",
+   "start_line": 1,
+   "end_line": 2,
+   "parent_id": "app/utils.py::app.utils",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "app/utils.py::app.utils.format_line",
+   "kind": "function",
+   "name": "format_line",
+   "qualified_name": "app.utils.format_line",
+   "path": "app/utils.py",
+   "start_line": 5,
+   "end_line": 6,
+   "parent_id": "app/utils.py::app.utils",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "cli.py::cli",
+   "kind": "module",
+   "name": "cli",
+   "qualified_name": "cli",
+   "path": "cli.py",
+   "start_line": 1,
+   "end_line": 15,
+   "parent_id": null,
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "cli.py::cli.main",
+   "kind": "function",
+   "name": "main",
+   "qualified_name": "cli.main",
+   "path": "cli.py",
+   "start_line": 6,
+   "end_line": 10,
+   "parent_id": "cli.py::cli",
+   "parse_status": "parsed"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "DEFINES",
+   "src_id": "app/models.py::app.models",
+   "dst_id": "app/models.py::app.models.Base",
+   "dst_ref": "app.models.Base",
+   "line": 4,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "app/models.py::app.models.Base",
+   "dst_id": "app/models.py::app.models.Base.describe",
+   "dst_ref": "app.models.Base.describe",
+   "line": 5,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "app/models.py::app.models",
+   "dst_id": "app/models.py::app.models.User",
+   "dst_ref": "app.models.User",
+   "line": 9,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "app/models.py::app.models.User",
+   "dst_id": "app/models.py::app.models.User.__init__",
+   "dst_ref": "app.models.User.__init__",
+   "line": 10,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "app/models.py::app.models.User",
+   "dst_id": "app/models.py::app.models.User.label",
+   "dst_ref": "app.models.User.label",
+   "line": 13,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "app/models.py::app.models",
+   "dst_id": "app/models.py::app.models.Order",
+   "dst_ref": "app.models.Order",
+   "line": 17,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "app/models.py::app.models.Order",
+   "dst_id": "app/models.py::app.models.Order.total",
+   "dst_ref": "app.models.Order.total",
+   "line": 18,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "app/services.py::app.services",
+   "dst_id": "app/services.py::app.services.get_user",
+   "dst_ref": "app.services.get_user",
+   "line": 12,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "app/services.py::app.services",
+   "dst_id": "app/services.py::app.services.charge",
+   "dst_ref": "app.services.charge",
+   "line": 16,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "app/services.py::app.services",
+   "dst_id": "app/services.py::app.services.finalize",
+   "dst_ref": "app.services.finalize",
+   "line": 23,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "app/services.py::app.services",
+   "dst_id": "app/services.py::app.services.Ledger",
+   "dst_ref": "app.services.Ledger",
+   "line": 27,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "app/services.py::app.services.Ledger",
+   "dst_id": "app/services.py::app.services.Ledger.add",
+   "dst_ref": "app.services.Ledger.add",
+   "line": 28,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "app/services.py::app.services.Ledger",
+   "dst_id": "app/services.py::app.services.Ledger.audit",
+   "dst_ref": "app.services.Ledger.audit",
+   "line": 32,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "app/utils.py::app.utils",
+   "dst_id": "app/utils.py::app.utils.round_money",
+   "dst_ref": "app.utils.round_money",
+   "line": 1,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "app/utils.py::app.utils",
+   "dst_id": "app/utils.py::app.utils.format_line",
+   "dst_ref": "app.utils.format_line",
+   "line": 5,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "cli.py::cli",
+   "dst_id": "cli.py::cli.main",
+   "dst_ref": "cli.main",
+   "line": 6,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "IMPORTS",
+   "src_id": "app/__init__.py::app",
+   "dst_id": "app/models.py::app.models",
+   "dst_ref": ".models",
+   "line": 3,
+   "resolution": "exact",
+   "reason": "relative",
+   "candidates": []
+  },
+  {
+   "kind": "IMPORTS",
+   "src_id": "app/__init__.py::app",
+   "dst_id": "app/services.py::app.services",
+   "dst_ref": ".services",
+   "line": 4,
+   "resolution": "exact",
+   "reason": "relative",
+   "candidates": []
+  },
+  {
+   "kind": "IMPORTS",
+   "src_id": "app/services.py::app.services",
+   "dst_id": "app/models.py::app.models",
+   "dst_ref": "app.models",
+   "line": 5,
+   "resolution": "exact",
+   "reason": "module",
+   "candidates": []
+  },
+  {
+   "kind": "IMPORTS",
+   "src_id": "app/services.py::app.services",
+   "dst_id": "app/__init__.py::app",
+   "dst_ref": ".",
+   "line": 7,
+   "resolution": "exact",
+   "reason": "relative",
+   "candidates": []
+  },
+  {
+   "kind": "IMPORTS",
+   "src_id": "app/services.py::app.services",
+   "dst_id": "app/utils.py::app.utils",
+   "dst_ref": ".utils",
+   "line": 7,
+   "resolution": "exact",
+   "reason": "submodule",
+   "candidates": []
+  },
+  {
+   "kind": "IMPORTS",
+   "src_id": "cli.py::cli",
+   "dst_id": "app/__init__.py::app",
+   "dst_ref": "app",
+   "line": 3,
+   "resolution": "exact",
+   "reason": "module",
+   "candidates": []
+  },
+  {
+   "kind": "IMPORTS",
+   "src_id": "cli.py::cli",
+   "dst_id": "app/services.py::app.services",
+   "dst_ref": "app.services",
+   "line": 3,
+   "resolution": "exact",
+   "reason": "submodule",
+   "candidates": []
+  },
+  {
+   "kind": "INHERITS",
+   "src_id": "app/models.py::app.models.User",
+   "dst_id": "app/models.py::app.models.Base",
+   "dst_ref": "Base",
+   "line": 9,
+   "resolution": "exact",
+   "reason": "scope",
+   "candidates": []
+  },
+  {
+   "kind": "INHERITS",
+   "src_id": "app/models.py::app.models.Order",
+   "dst_id": "app/models.py::app.models.Base",
+   "dst_ref": "Base",
+   "line": 17,
+   "resolution": "exact",
+   "reason": "scope",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "app/models.py::app.models.Base.describe",
+   "dst_id": null,
+   "dst_ref": "type",
+   "line": 6,
+   "resolution": "unresolved",
+   "reason": "builtin",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "app/models.py::app.models.User.label",
+   "dst_id": "app/models.py::app.models.Base.describe",
+   "dst_ref": "self.describe",
+   "line": 14,
+   "resolution": "exact",
+   "reason": "inherited",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "app/models.py::app.models.Order.total",
+   "dst_id": null,
+   "dst_ref": "sum",
+   "line": 19,
+   "resolution": "unresolved",
+   "reason": "builtin",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "app/services.py::app.services",
+   "dst_id": null,
+   "dst_ref": "logging.getLogger",
+   "line": 9,
+   "resolution": "unresolved",
+   "reason": "external:stdlib",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "app/services.py::app.services.get_user",
+   "dst_id": "app/models.py::app.models.User",
+   "dst_ref": "User",
+   "line": 13,
+   "resolution": "exact",
+   "reason": "import",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "app/services.py::app.services.charge",
+   "dst_id": null,
+   "dst_ref": "log.info",
+   "line": 17,
+   "resolution": "unresolved",
+   "reason": "unknown-receiver",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "app/services.py::app.services.charge",
+   "dst_id": "app/utils.py::app.utils.round_money",
+   "dst_ref": "utils.round_money",
+   "line": 18,
+   "resolution": "exact",
+   "reason": "module-attr",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "app/services.py::app.services.charge",
+   "dst_id": "app/services.py::app.services.get_user",
+   "dst_ref": "get_user",
+   "line": 19,
+   "resolution": "exact",
+   "reason": "scope",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "app/services.py::app.services.charge",
+   "dst_id": "app/services.py::app.services.finalize",
+   "dst_ref": "finalize",
+   "line": 20,
+   "resolution": "exact",
+   "reason": "scope",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "app/services.py::app.services.charge",
+   "dst_id": "app/models.py::app.models.User.label",
+   "dst_ref": "user.label",
+   "line": 20,
+   "resolution": "heuristic",
+   "reason": "unique-method-name",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "app/services.py::app.services.finalize",
+   "dst_id": "app/utils.py::app.utils.format_line",
+   "dst_ref": "utils.format_line",
+   "line": 24,
+   "resolution": "exact",
+   "reason": "module-attr",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "app/services.py::app.services.Ledger.add",
+   "dst_id": null,
+   "dst_ref": "self.entries.append",
+   "line": 29,
+   "resolution": "unresolved",
+   "reason": "unknown-receiver",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "app/services.py::app.services.Ledger.add",
+   "dst_id": "app/services.py::app.services.Ledger.audit",
+   "dst_ref": "self.audit",
+   "line": 30,
+   "resolution": "exact",
+   "reason": "self-method",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "app/services.py::app.services.Ledger.audit",
+   "dst_id": null,
+   "dst_ref": "print",
+   "line": 33,
+   "resolution": "unresolved",
+   "reason": "builtin",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "app/utils.py::app.utils.round_money",
+   "dst_id": null,
+   "dst_ref": "round",
+   "line": 2,
+   "resolution": "unresolved",
+   "reason": "builtin",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "cli.py::cli.main",
+   "dst_id": "app/models.py::app.models.User",
+   "dst_ref": "User",
+   "line": 7,
+   "resolution": "exact",
+   "reason": "reexport",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "cli.py::cli.main",
+   "dst_id": "app/services.py::app.services.charge",
+   "dst_ref": "charge",
+   "line": 8,
+   "resolution": "exact",
+   "reason": "reexport",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "cli.py::cli.main",
+   "dst_id": "app/services.py::app.services.get_user",
+   "dst_ref": "services.get_user",
+   "line": 9,
+   "resolution": "exact",
+   "reason": "module-attr",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "cli.py::cli.main",
+   "dst_id": null,
+   "dst_ref": "sys.exit",
+   "line": 10,
+   "resolution": "unresolved",
+   "reason": "external:stdlib",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "cli.py::cli",
+   "dst_id": "cli.py::cli.main",
+   "dst_ref": "main",
+   "line": 14,
+   "resolution": "exact",
+   "reason": "scope",
+   "candidates": []
+  }
+ ],
+ "dependencies": [
+  {
+   "source_file": "app/__init__.py",
+   "target": "app.models",
+   "kind": "internal",
+   "target_path": "app/models.py",
+   "line": 3,
+   "resolution": "exact"
+  },
+  {
+   "source_file": "app/__init__.py",
+   "target": "app.services",
+   "kind": "internal",
+   "target_path": "app/services.py",
+   "line": 4,
+   "resolution": "exact"
+  },
+  {
+   "source_file": "app/services.py",
+   "target": "logging",
+   "kind": "stdlib",
+   "target_path": null,
+   "line": 3,
+   "resolution": "exact"
+  },
+  {
+   "source_file": "app/services.py",
+   "target": "app.models",
+   "kind": "internal",
+   "target_path": "app/models.py",
+   "line": 5,
+   "resolution": "exact"
+  },
+  {
+   "source_file": "app/services.py",
+   "target": "app",
+   "kind": "internal",
+   "target_path": "app/__init__.py",
+   "line": 7,
+   "resolution": "exact"
+  },
+  {
+   "source_file": "app/services.py",
+   "target": "app.utils",
+   "kind": "internal",
+   "target_path": "app/utils.py",
+   "line": 7,
+   "resolution": "exact"
+  },
+  {
+   "source_file": "cli.py",
+   "target": "sys",
+   "kind": "stdlib",
+   "target_path": null,
+   "line": 1,
+   "resolution": "exact"
+  },
+  {
+   "source_file": "cli.py",
+   "target": "app",
+   "kind": "internal",
+   "target_path": "app/__init__.py",
+   "line": 3,
+   "resolution": "exact"
+  },
+  {
+   "source_file": "cli.py",
+   "target": "app.services",
+   "kind": "internal",
+   "target_path": "app/services.py",
+   "line": 3,
+   "resolution": "exact"
+  }
+ ],
+ "diagnostics": {}
+}
