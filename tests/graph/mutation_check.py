@@ -83,7 +83,8 @@ MUTATIONS = [
     Mutation(
         "two bases treated as single inheritance (exact)",
         "calls.py",
-        '"heuristic" if multi else "exact",\n                        "mro-approx" if multi else "inherited",',
+        '"heuristic" if multi else "exact",\n                        "mro-approx" if '
+        'multi else "inherited",',
         '"exact",\n                        "inherited",',
     ),
     Mutation(
