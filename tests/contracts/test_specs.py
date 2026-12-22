@@ -8,13 +8,16 @@ from typing import Any
 import pytest
 
 from legacy_alchemy.contracts.specs import (
+    AnalystContent,
     AnalystInput,
     AnalystOutput,
     ContractError,
     ReviewerInput,
     ReviewerOutput,
     RunCost,
+    check_spec,
     cited_files,
+    module_key,
     parse,
     validate_review,
     validate_spec,
@@ -48,10 +51,6 @@ def rule(**over: Any) -> dict[str, Any]:
 
 def spec(**over: Any) -> dict[str, Any]:
     s: dict[str, Any] = {
-        "contract": "analyst-output@1",
-        "run_id": 7,
-        "module_path": "CBACT04C.cbl",
-        "source_sha256": MOD,
         "purpose": "Computes monthly interest.",
         "responsibilities": ["Reads the category balance file"],
         "rules": [rule()],
@@ -103,9 +102,39 @@ def test_a_file_outside_the_context_cannot_be_cited() -> None:
     )
 
 
-def test_a_changed_source_is_refused() -> None:
-    errors = errors_of(spec(source_sha256="c" * 64))
-    assert errors == ("source_sha256: the module changed since the context was issued",)
+def test_a_spec_whose_source_changed_is_refused() -> None:
+    stale = AnalystOutput.of(AnalystContent.model_validate(spec()), GIVEN)
+    stale = stale.model_copy(update={"source_sha256": "c" * 64})
+    assert check_spec(stale, GIVEN) == [
+        "source_sha256: the module changed since the context was issued"
+    ]
+
+
+@pytest.mark.parametrize(
+    "field", ["run_id", "module_path", "source_sha256", "contract"]
+)
+def test_the_agent_cannot_set_what_the_workflow_fills_in(field: str) -> None:
+    errors = errors_of(spec(**{field: "x"}))
+    assert any(e.startswith(f"{field}:") for e in errors), errors
+
+
+def test_the_workflow_fills_in_the_run_module_and_hash() -> None:
+    out = validate_spec(spec(), GIVEN)
+    assert (out.run_id, out.module_path, out.source_sha256) == (7, "CBACT04C.cbl", MOD)
+
+
+def test_the_module_part_of_a_rule_id_must_match_the_module() -> None:
+    errors = errors_of(spec(rules=[rule(id="BR-CBACT02C-001")]))
+    assert errors == (
+        "rules[0] (BR-CBACT02C-001).id: the module part must be CBACT04C "
+        "(BR-CBACT04C-NNN)",
+    )
+
+
+def test_module_keys() -> None:
+    assert module_key("app/cbl/CBACT04C.cbl") == "CBACT04C"
+    assert module_key("pkg/order_service.py") == "ORDER_SERVICE"
+    assert module_key("w_main.srw") == "W_MAIN"
 
 
 def test_errors_name_the_failing_field() -> None:
@@ -128,11 +157,6 @@ def test_rule_ids_are_unique() -> None:
     assert any("BR-CBACT04C-003 used more than once" in e for e in errors)
 
 
-def test_a_spec_from_another_run_is_refused() -> None:
-    errors = errors_of(spec(run_id=8))
-    assert errors == ("run_id: 8 is not the run that was given this input",)
-
-
 def test_the_input_must_list_the_modules_own_file() -> None:
     with pytest.raises(ContractError, match="the module's own file is missing"):
         parse(
@@ -148,7 +172,7 @@ def test_the_input_must_list_the_modules_own_file() -> None:
 
 # --- Reviewer ----------------------------------------------------------------
 
-SPEC = AnalystOutput.model_validate(spec())
+SPEC = AnalystOutput.of(AnalystContent.model_validate(spec()), GIVEN)
 
 
 def review_input(run_id: int = 9) -> ReviewerInput:
@@ -156,7 +180,7 @@ def review_input(run_id: int = 9) -> ReviewerInput:
 
 
 def review(**over: Any) -> dict[str, Any]:
-    r: dict[str, Any] = {"run_id": 9, "spec_run_id": 7, "verdict": "accept"}
+    r: dict[str, Any] = {"verdict": "accept"}
     r.update(over)
     return r
 
@@ -183,7 +207,9 @@ def test_a_run_may_not_review_its_own_spec() -> None:
     with pytest.raises(ValueError, match="may not review the spec it wrote"):
         review_input(run_id=7)
     with pytest.raises(ContractError, match="may not review the spec it wrote"):
-        parse(ReviewerOutput, review(run_id=7))
+        parse(ReviewerOutput, {**review(), "run_id": 7, "spec_run_id": 7})
+    out = validate_review(review(), review_input())
+    assert (out.run_id, out.spec_run_id) == (9, 7)
 
 
 # --- costs -------------------------------------------------------------------

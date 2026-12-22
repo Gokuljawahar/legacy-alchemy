@@ -285,6 +285,8 @@ This was tested on Windows on 2026-12-22 with LangGraph 1.3.5 and stand-in agent
 - **Contracts.** Output is a Pydantic model. Invalid output goes back to the agent with the errors.
 - **Runners.** A small adapter per agent: `run(prompt, schema, permissions, limits) -> result, usage`. Claude Code and Codex accept an output schema on the command line; Kiro's output is validated afterwards.
 
+As built (task 16): `workflow/runners.py` defines `RunRequest` (role, prompt, output schema, working directory, time limit, budget), `RunResult` and `Usage`, where an unreported number is None. The tools a role may use come from `ROLE_TOOLS`, not from the caller: the Analyst and Reviewer read files only. `FakeRunner` answers from a function and records how many requests ran at once. `ClaudeCodeRunner` runs `claude --print --output-format json --json-schema ...` with the prompt on stdin, `--tools` and `--allowedTools` set to the role's tools, `--permission-mode dontAsk`, `--permission-prompts none`, `--restricted`, `--strict-mcp-config` and `--no-session-persistence`, in the source root; it stops the process tree when the time limit passes and never passes an option that skips permission checks. The agent returns only the content (`AnalystContent`, `ReviewContent`); the workflow adds the run, module and source hash.
+
 Rules:
 
 - A step may run again after a crash, so saving a result is idempotent, keyed by module and source hash.
