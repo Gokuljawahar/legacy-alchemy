@@ -312,7 +312,7 @@ Adapters only **describe** changes. One shared writer applies them: merge JSON, 
 | Cursor, Codex | to confirm against current docs | to confirm | **no** |
 | Generic | printed snippet | `AGENTS.md` section | – |
 
-Prompts are written once in `resources/agents/` and rendered per host. Configuration refers to a command on `PATH` or `uvx`, never to an absolute virtual-environment path, so it can be committed.
+Prompts are written once in `resources/agents/` and rendered per host. Configuration refers to a command on `PATH` or `uvx`, never to an absolute virtual-environment path, so it can be committed. Deviation (task 4): `install --absolute-path` opts in to this environment's absolute server path, for users who cannot put `legacy-alchemy-mcp` on `PATH`; `install` warns when the command is not on `PATH`.
 
 ### MCP tools
 

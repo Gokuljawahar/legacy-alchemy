@@ -129,8 +129,10 @@ Usage: main install [OPTIONS] WORKSPACE_DIR
   then ask the agent:  "Analyse src/ with legacy-alchemy"
 
 Options:
-  -f, --force  Overwrite existing MCP entry and steering file.
-  --help       Show this message and exit.
+  -f, --force      Overwrite existing MCP entry and steering file.
+  --absolute-path  Point the MCP entry at this environment's absolute server
+                   path instead of the legacy-alchemy-mcp command on PATH.
+  --help           Show this message and exit.
 
 === legacy-alchemy search
 Usage: main search [OPTIONS] QUERY

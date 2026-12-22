@@ -40,7 +40,7 @@ legacy-alchemy analyze ./src
 legacy-alchemy ask "how is interest calculated?"
 ```
 
-To connect Kiro, run `legacy-alchemy install`, restart its MCP servers, and ask: *"Write the legacy-alchemy specs for this project."* Other agents can run the `legacy-alchemy-mcp` command as a stdio MCP server. Built-in setup for them is planned.
+To connect Kiro, run `legacy-alchemy install`, restart its MCP servers, and ask: *"Write the legacy-alchemy specs for this project."* The entry runs `legacy-alchemy-mcp` from `PATH`; if Kiro cannot see your virtual environment, use `legacy-alchemy install --absolute-path`. Other agents can run the `legacy-alchemy-mcp` command as a stdio MCP server. Built-in setup for them is planned.
 
 ## Documentation
 

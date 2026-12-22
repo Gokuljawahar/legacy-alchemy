@@ -15,7 +15,7 @@ from rich.tree import Tree
 
 from legacy_alchemy import __version__
 from legacy_alchemy.init import CONFIG_FILE, LEGACY_DIR, is_initialized, run_init
-from legacy_alchemy.install import run_install
+from legacy_alchemy.install import InstallError, run_install
 
 console = Console()
 
@@ -516,7 +516,13 @@ def search(query: str, limit: int) -> None:
     is_flag=True,
     help="Overwrite existing MCP entry and steering file.",
 )
-def install(workspace: Path | None, force: bool) -> None:
+@click.option(
+    "--absolute-path",
+    is_flag=True,
+    help="Point the MCP entry at this environment's absolute server path "
+    "instead of the legacy-alchemy-mcp command on PATH.",
+)
+def install(workspace: Path | None, force: bool, absolute_path: bool) -> None:
     """Install Legacy Alchemy as a Kiro MCP server in WORKSPACE_DIR.
 
     \b
@@ -531,7 +537,14 @@ def install(workspace: Path | None, force: bool) -> None:
     After installing, open Kiro's command palette → "MCP: Restart Servers"
     then ask the agent:  "Analyse src/ with legacy-alchemy"
     """
-    run_install(str(workspace) if workspace else None, force=force)
+    try:
+        run_install(
+            str(workspace) if workspace else None,
+            force=force,
+            absolute_path=absolute_path,
+        )
+    except InstallError as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------
