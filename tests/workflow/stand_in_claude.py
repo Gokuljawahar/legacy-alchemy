@@ -4,6 +4,8 @@ Records its arguments, working directory and stdin in $STAND_IN_LOG, then acts
 as $STAND_IN_MODE says:
 
   ok        print a JSON result with structured_output and usage
+            (`ok` and `error` name the model in `modelUsage`, as documented;
+            $STAND_IN_MODEL_USAGE replaces it)
   bare      print a result whose content is in `result`, without usage
   error     print a result with is_error true and usage
   exit_result  print a result with usage, then exit with code 3
@@ -30,6 +32,24 @@ if log:
 
 mode = os.environ.get("STAND_IN_MODE", "ok")
 content = json.loads(os.environ.get("STAND_IN_OUTPUT", '{"verdict": "accept"}'))
+#: the documented result has no top-level model; it keys `modelUsage`
+model_usage = json.loads(
+    os.environ.get("STAND_IN_MODEL_USAGE", "")
+    or json.dumps(
+        {
+            "claude-sonnet-4-6": {
+                "inputTokens": 100,
+                "outputTokens": 40,
+                "cacheReadInputTokens": 5,
+                "cacheCreationInputTokens": 20,
+                "webSearchRequests": 0,
+                "costUSD": 0.0123,
+                "contextWindow": 200000,
+                "maxOutputTokens": 32000,
+            }
+        }
+    )
+)
 if mode == "ok":
     print(
         json.dumps(
@@ -45,6 +65,7 @@ if mode == "ok":
                     "cache_read_input_tokens": 5,
                     "output_tokens": 40,
                 },
+                "modelUsage": model_usage,
             }
         )
     )
@@ -59,6 +80,7 @@ elif mode == "error":
                 "result": "budget reached",
                 "total_cost_usd": 0.5,
                 "usage": {"input_tokens": 900, "output_tokens": 10},
+                "modelUsage": model_usage,
             }
         )
     )

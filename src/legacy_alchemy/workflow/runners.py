@@ -326,7 +326,17 @@ def _usage_of(data: Mapping[str, Any]) -> Usage:
         sum(p for p in parts if p is not None) if parts[0] is not None else None
     )
     cost = data.get("total_cost_usd")
-    model = data.get("model") if isinstance(data.get("model"), str) else None
+    # The result names its models only as the keys of `modelUsage` (per-model
+    # totals, Agent SDK reference, SDKResultMessage); there is no top-level
+    # "model". Several models (say a helper call on a smaller one) are all
+    # named, sorted, joined with "+".
+    per_model = data.get("modelUsage")
+    names = (
+        sorted(k for k in per_model if isinstance(k, str) and k)
+        if isinstance(per_model, dict)
+        else []
+    )
+    model = "+".join(names) or None
     return Usage(
         input_tokens=input_tokens,
         output_tokens=_int(usage.get("output_tokens")),
