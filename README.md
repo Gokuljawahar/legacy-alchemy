@@ -17,8 +17,8 @@ There are no API keys and no telemetry. Source code is seen only by the agent yo
 
 | Language | State |
 |---|---|
-| PowerBuilder | working, covered by tests |
-| COBOL | extraction query written, automated tests still needed |
+| PowerBuilder | units are indexed; calls and data access are extracted but **not in the graph yet** |
+| COBOL | same as PowerBuilder, and automated tests are still needed |
 | Python | working |
 | Others in the [catalog](src/legacy_alchemy/languages/catalog.toml) | grammar listed, extraction query still needed. [Contributions welcome](CONTRIBUTING.md#add-a-language) |
 
@@ -32,7 +32,7 @@ cd legacy-alchemy
 uv venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 uv pip install -e ".[dev]"
 
-legacy-alchemy grammars build cobol      # once per machine; needs Node.js, several minutes and about 6 GB of free memory
+legacy-alchemy grammars build cobol      # once per machine; needs Node.js, about 6 GB of free memory and 20+ minutes
 
 cd /path/to/your/project
 legacy-alchemy init

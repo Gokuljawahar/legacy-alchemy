@@ -43,7 +43,10 @@ new engines on the same files, and list every difference with a reason.
 ## 3. Resolver (task 7)
 
 ```
-Do task 7. Keep the T5 rules and reason codes for Python unchanged; its tests must pass unmodified.
+Do task 7. Today resolver.py ignores ParsedFile.references, so COBOL and PowerBuilder have no edges in
+the graph. First write a failing test: a COBOL paragraph that PERFORMs another and CALLs a second program
+must produce both edges.
+Keep the T5 rules and reason codes for Python unchanged; its tests must pass unmodified.
 For COBOL: PERFORM resolves inside the program, CALL 'LITERAL' across the project, CALL through a
 variable only when the variable has one constant VALUE and is never reassigned; otherwise it is
 heuristic or unresolved. Add a mutation check for each new rule.
