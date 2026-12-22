@@ -222,11 +222,12 @@ def _variable(*bindings: ValueBinding) -> ResolvedProject:
     )
 
 
-def test_variable_with_one_value_and_no_writes_is_exact() -> None:
+def test_variable_with_one_value_and_no_writes_is_a_heuristic() -> None:
+    """Likely, not certain: a write to a group containing WS-PGM is not seen."""
     r = _variable(VALUE_B)
     expect(
         one(r, "CALLS", "A.S1.START", "WS-PGM"),
-        "exact",
+        "heuristic",
         "constant-variable",
         "b.cbl::B",
     )

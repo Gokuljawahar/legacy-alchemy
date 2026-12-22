@@ -20,7 +20,9 @@ the project, by PROGRAM-ID of a top-level program.
 
 CALL WS-PGM (form "variable") uses the file's ValueBindings for WS-PGM.
 - one binding, its VALUE clause, a literal, and no statement that may change
-  WS-PGM: resolved as CALL 'value'; reason [constant-variable] when found
+  WS-PGM: resolved as CALL 'value', but heuristic [constant-variable]: a write
+  to a group item that contains WS-PGM is not visible (the model has no data
+  hierarchy yet), so the value is likely, not certain
 - WS-PGM may be changed, all values are literals: unresolved
   [variable-several-values], candidates = programs for those values
 - WS-PGM may be changed to a value that is not a literal, or it has no VALUE:
@@ -39,7 +41,7 @@ from typing import ClassVar
 
 from legacy_alchemy.core.model import CallSite, ValueBinding
 from legacy_alchemy.graph.resolver.index import Index
-from legacy_alchemy.graph.resolver.model import Edge, Node
+from legacy_alchemy.graph.resolver.model import Edge, Node, Resolution
 from legacy_alchemy.graph.resolver.strategy import (
     StrategyResult,
     ancestor_of_kind,
@@ -178,12 +180,17 @@ class CobolStrategy:
         return edge("CALLS", src, text, line, None, "unresolved", reason)
 
     def _call_program(
-        self, src: Node, call: CallSite, name: str, found_reason: str
+        self,
+        src: Node,
+        call: CallSite,
+        name: str,
+        found_reason: str,
+        found_label: Resolution = "exact",
     ) -> Edge:
         found = self._programs.get(name, [])
         text, line = call.callee_text, call.line
         if len(found) == 1:
-            return edge("CALLS", src, text, line, found[0], "exact", found_reason)
+            return edge("CALLS", src, text, line, found[0], found_label, found_reason)
         if found:
             return edge(
                 "CALLS",
@@ -204,7 +211,9 @@ class CobolStrategy:
         text, line = call.callee_text, call.line
         initial = [b for b in bindings if b.initial]
         if len(bindings) == 1 and len(initial) == 1 and initial[0].value is not None:
-            return self._call_program(src, call, initial[0].value, "constant-variable")
+            return self._call_program(
+                src, call, initial[0].value, "constant-variable", "heuristic"
+            )
         if not initial and not bindings:
             return edge(
                 "CALLS", src, text, line, None, "unresolved", "variable-value-unknown"

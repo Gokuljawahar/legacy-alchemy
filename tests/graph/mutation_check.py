@@ -111,7 +111,7 @@ MUTATIONS = [
     Mutation(
         "COBOL: ambiguous paragraph guessed instead of refused",
         "cobol.py",
-        '        if len(found) == 1:\n'
+        "        if len(found) == 1:\n"
         '            return edge("CALLS", src, text, line, '
         'found[0], "exact", "perform")',
         '        if found:\n            return edge("CALLS", src, text, line, '
@@ -138,17 +138,23 @@ MUTATIONS = [
     Mutation(
         "COBOL: ambiguous PROGRAM-ID guessed instead of refused",
         "cobol.py",
-        '        if len(found) == 1:\n'
+        "        if len(found) == 1:\n"
         '            return edge("CALLS", src, text, line, '
-        'found[0], "exact", found_reason)',
+        'found[0], found_label, found_reason)',
         '        if found:\n            return edge("CALLS", src, text, line, '
-        'found[0], "exact", found_reason)',
+        'found[0], found_label, found_reason)',
     ),
     Mutation(
         "COBOL: reassigned variable treated as its VALUE",
         "cobol.py",
         "if len(bindings) == 1 and len(initial) == 1",
         "if len(initial) == 1",
+    ),
+    Mutation(
+        "COBOL: CALL through a constant variable labelled exact",
+        "cobol.py",
+        '"constant-variable", "heuristic"',
+        '"constant-variable", "exact"',
     ),
     Mutation(
         "COBOL: assignment from a non-literal ignored",
