@@ -13,6 +13,7 @@ then source order, so the same input gives byte-identical output.
 from __future__ import annotations
 
 from legacy_alchemy.graph.resolver.cobol import CobolStrategy
+from legacy_alchemy.graph.resolver.data import Access, StoreRef, resolve_accesses
 from legacy_alchemy.graph.resolver.index import Index
 from legacy_alchemy.graph.resolver.model import (
     Dependency,
@@ -31,6 +32,8 @@ from legacy_alchemy.graph.resolver.strategy import ResolverStrategy, StrategyRes
 from legacy_alchemy.parsers.base import ParsedProject
 
 __all__ = [
+    "Access",
+    "StoreRef",
     "Dependency",
     "Edge",
     "EdgeKind",
@@ -88,4 +91,5 @@ def resolve(
         edges=tuple(edges),
         dependencies=tuple(dependencies),
         diagnostics={f.path: f.diagnostics for f in project.files if f.diagnostics},
+        accesses=resolve_accesses(index),
     )

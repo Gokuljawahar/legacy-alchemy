@@ -145,22 +145,30 @@ MUTATIONS = [
         "found[0], found_label, found_reason)",
     ),
     Mutation(
-        "COBOL: reassigned variable treated as its VALUE",
-        "cobol.py",
+        "variable target: reassigned variable treated as its VALUE",
+        "strategy.py",
         "if len(bindings) == 1 and len(initial) == 1",
         "if len(initial) == 1",
     ),
     Mutation(
         "COBOL: CALL through a constant variable labelled exact",
         "cobol.py",
-        '"constant-variable", "heuristic"',
-        '"constant-variable", "exact"',
+        'found.value, found.reason, "heuristic")',
+        'found.value, found.reason, "exact")',
     ),
     Mutation(
-        "COBOL: assignment from a non-literal ignored",
-        "cobol.py",
-        "        if None in values:",
-        "        if False:",
+        "variable target: assignment from a non-literal ignored",
+        "strategy.py",
+        "    if None in values:",
+        "    if False:",
+    ),
+    Mutation(
+        "data: store through a constant variable labelled exact",
+        "data.py",
+        '                            "heuristic",\n'
+        "                            found.reason,",
+        '                            "exact",\n'
+        "                            found.reason,",
     ),
     Mutation(
         "COBOL: ambiguous copybook guessed instead of refused",

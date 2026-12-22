@@ -47,6 +47,7 @@ from legacy_alchemy.graph.resolver.strategy import (
     ancestor_of_kind,
     caller_node,
     edge,
+    variable_value,
 )
 
 COPYBOOK_LANGUAGES = frozenset({"copybook"})
@@ -209,30 +210,10 @@ class CobolStrategy:
         self, src: Node, call: CallSite, bindings: list[ValueBinding]
     ) -> Edge:
         text, line = call.callee_text, call.line
-        initial = [b for b in bindings if b.initial]
-        if len(bindings) == 1 and len(initial) == 1 and initial[0].value is not None:
-            return self._call_program(
-                src, call, initial[0].value, "constant-variable", "heuristic"
-            )
-        if not initial and not bindings:
-            return edge(
-                "CALLS", src, text, line, None, "unresolved", "variable-value-unknown"
-            )
-        values = {b.value for b in bindings}
-        if None in values:
-            return edge(
-                "CALLS", src, text, line, None, "unresolved", "variable-not-constant"
-            )
-        candidates = [
-            n for v in sorted(v for v in values if v) for n in self._programs.get(v, [])
-        ]
+        found = variable_value(bindings)
+        if found.value is not None:
+            return self._call_program(src, call, found.value, found.reason, "heuristic")
+        candidates = [n for v in found.candidates for n in self._programs.get(v, [])]
         return edge(
-            "CALLS",
-            src,
-            text,
-            line,
-            None,
-            "unresolved",
-            "variable-several-values",
-            _ids(candidates),
+            "CALLS", src, text, line, None, "unresolved", found.reason, _ids(candidates)
         )

@@ -24,7 +24,7 @@ One task per branch and pull request. **Done** means: tests written first where 
 - [x] 7. Resolver strategies: move the Python resolver behind a strategy interface; add COBOL (`PERFORM`, `CALL`, `COPY`) and PowerBuilder (ancestors, events). Extend the mutation check.
   - _Requirements: 2.4_
 - [x] 8. Migration 0004: `data_stores` and `ACCESSES`/`INCLUDES` edges
-- [ ] 9. `services/indexing.py`: incremental, single-transaction indexing into `store/`, with kill-the-process tests
+- [x] 9. `services/indexing.py`: incremental, single-transaction indexing into `store/`, with kill-the-process tests
   - _Requirements: 2.5, 2.6_
 - [ ] 10. `services/query.py`: search, callers, callees, impact and path from SQLite; switch `ask`, `search`, `status`, lenses and MCP reads to it
   - _Requirements: 3.1, 3.2_
@@ -47,7 +47,7 @@ One task per branch and pull request. **Done** means: tests written first where 
 
 ## M3 Specs
 
-- [ ] 21. `core/contracts.py`, `core/states.py`, migration 0005 (`specs`, `spec_rules`, `rule_citations`, `work_items`, `events`, `reviews`)
+- [ ] 21. `core/contracts.py`, `core/states.py`, migration 0006 (`specs`, `spec_rules`, `rule_citations`, `work_items`, `events`, `reviews`)
 - [ ] 22. Work queue service and `la_work_*` tools, with multi-process claim, expiry and late-submission tests
   - _Requirements: 6.1 to 6.3, 6.5_
 - [ ] 23. Rule ids and the structured spec format; convert existing specs

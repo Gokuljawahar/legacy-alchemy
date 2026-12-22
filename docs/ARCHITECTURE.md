@@ -178,6 +178,8 @@ The earlier design (D2, tasks T7 to T13) answered questions from relate and ther
 
 As built (task 8, migration 0004): `entities.kind` is open (only `''` is refused) and has a `spelling` column; `data_stores` holds one row per (kind, schema, name) a project uses; `edges` accept `INCLUDES` and `ACCESSES`. An `ACCESSES` edge points at a data store and carries `op`; CHECK constraints keep store targets and `op` to `ACCESSES` only. `edges.replace_all` replaces the project's data stores with its edges, so no store is left that nothing uses.
 
+As built (task 9): `services/indexing.py` `index_project(store, root)`. Migration 0005 adds `source_files.facts_json`, the cached `ParsedFile` of each file; a file is parsed again only when its hash or parser version changes, and a result from a parser whose grammar is not built is never cached. Resolution always covers the whole project. All writes happen in one transaction, committed last; tests kill the process just before and just after the commit. `ACCESSES` edges come from `graph/resolver/data.py`, which shares the variable rule (`strategy.variable_value`) with COBOL `CALL`. Deviation: the specs tables planned as migration 0005 (task 21) become 0006. Not persisted yet: Python module dependencies (no repository for `dependencies`). The CLI and MCP still use the old pipeline until task 10.
+
 Main tables: `source_files`, `entities`, `edges`, `dependencies` *(today)*; `data_stores`, `specs`, `spec_rules`, `rule_citations`, `capabilities`, `reviews`, `work_items`, `events` *(new)*; `mod_tasks`, `task_deps`, `agent_runs`, `decisions` *(today, unused)*.
 
 What goes where in the user's project:

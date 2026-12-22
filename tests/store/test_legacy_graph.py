@@ -269,7 +269,7 @@ def test_v3_database_upgrades_and_keeps_every_entity_and_edge(tmp_path: Path) ->
 
     s = SqliteStore.open(db, backup=False)
     try:
-        assert s.migration_report.to_version == 4  # type: ignore[attr-defined]
+        assert s.migration_report.to_version == 5  # type: ignore[attr-defined]
         f = s.entities.get_by_node_id(1, "a.py::a.f")
         assert f is not None and f.spelling is None
         assert [e.dst_ref for e in s.edges.outgoing(1, "a.py::a.f")] == ["x.y"]

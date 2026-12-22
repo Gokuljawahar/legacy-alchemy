@@ -54,6 +54,18 @@ class FileInput:
     parser_version: str | None = None
     parse_status: ParseStatus = "parsed"
     diagnostics: tuple[dict[str, Any], ...] = ()
+    #: the parser's output (`ParsedFile.to_dict()`), kept so an unchanged file
+    #: is not parsed again; None = do not cache
+    facts: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class CachedFacts:
+    """What a file looked like when its facts were cached."""
+
+    sha256: str
+    parser_version: str | None
+    facts: dict[str, Any]
 
 
 @dataclass(frozen=True)

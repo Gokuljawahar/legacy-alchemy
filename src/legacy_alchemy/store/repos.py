@@ -15,6 +15,7 @@ from typing import Any
 
 from legacy_alchemy.store.models import (
     AgentRun,
+    CachedFacts,
     Counts,
     DataStoreRef,
     Decision,
@@ -151,8 +152,8 @@ class SqliteFiles(_Repo):
         self._conn.execute(
             "INSERT INTO source_files (project_id, path, language, sha256, lines, "
             "size_bytes, parser, parser_version, parse_status, diagnostics_json, "
-            "parsed_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "parsed_at, facts_json) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT (project_id, path) DO UPDATE SET language = "
             "excluded.language, "
             "sha256 = excluded.sha256, lines = excluded.lines, "
@@ -160,7 +161,7 @@ class SqliteFiles(_Repo):
             "parser_version = excluded.parser_version, parse_status = "
             "excluded.parse_status, "
             "diagnostics_json = excluded.diagnostics_json, parsed_at = "
-            "excluded.parsed_at",
+            "excluded.parsed_at, facts_json = excluded.facts_json",
             (
                 project_id,
                 file.path,
@@ -173,6 +174,7 @@ class SqliteFiles(_Repo):
                 file.parse_status,
                 _dumps(list(file.diagnostics)),
                 self._clock(),
+                _dumps(file.facts) if file.facts is not None else None,
             ),
         )
 
@@ -203,6 +205,20 @@ class SqliteFiles(_Repo):
             (project_id,),
         )
         return {r["path"]: r["sha256"] for r in rows}
+
+    def cached_facts(self, project_id: int) -> dict[str, CachedFacts]:
+        """Cached parse results by path, for files that have one."""
+        rows = self._all(
+            "SELECT path, sha256, parser_version, facts_json FROM source_files "
+            "WHERE project_id = ? AND facts_json IS NOT NULL ORDER BY path",
+            (project_id,),
+        )
+        return {
+            r["path"]: CachedFacts(
+                r["sha256"], r["parser_version"], json.loads(r["facts_json"])
+            )
+            for r in rows
+        }
 
     def partial(self, project_id: int) -> list[SourceFile]:
         rows = self._all(

@@ -6,7 +6,7 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 
 ### Changed
 
-- The state database is upgraded to schema 4 on first open, so it can hold COBOL and PowerBuilder units, `COPY` includes and data access. The previous file is kept as `state.db.bak-v3`.
+- The state database is upgraded on first open (schemas 4 and 5), so it can hold COBOL and PowerBuilder units, `COPY` includes, data access and cached parse results. The previous file is kept as `state.db.bak-v<old version>`.
 
 ### Fixed
 

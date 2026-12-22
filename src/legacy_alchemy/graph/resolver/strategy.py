@@ -7,9 +7,11 @@ without a strategy still gets nodes and DEFINES edges.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import ClassVar, Protocol
 
+from legacy_alchemy.core.model import ValueBinding
 from legacy_alchemy.graph.resolver.index import Index
 from legacy_alchemy.graph.resolver.model import (
     Dependency,
@@ -73,3 +75,37 @@ def edge(
             kind, src.node_id, None, text, line, "unresolved", reason, candidates
         )
     return Edge(kind, src.node_id, dst.node_id, text, line, label, reason, candidates)
+
+
+@dataclass(frozen=True)
+class VariableValue:
+    """What a data item used as a target (CALL WS-PGM, DATASET(WS-FILE)) holds."""
+
+    value: str | None  # set only for [constant-variable]
+    reason: str
+    candidates: tuple[str, ...] = ()  # literal values it may hold
+
+
+def variable_value(bindings: Sequence[ValueBinding]) -> VariableValue:
+    """The one rule for a target written as a data item, in every language.
+
+    - one binding, the item's initial VALUE, a literal, nothing else writes
+      it: that value [constant-variable]. Callers label the edge heuristic: a
+      write to a group item containing it is not visible yet.
+    - no binding at all: [variable-value-unknown]
+    - some write is not a literal: [variable-not-constant]
+    - otherwise several literals: [variable-several-values], with candidates
+    """
+    initial = [b for b in bindings if b.initial]
+    if len(bindings) == 1 and len(initial) == 1 and initial[0].value is not None:
+        return VariableValue(initial[0].value, "constant-variable")
+    if not bindings:
+        return VariableValue(None, "variable-value-unknown")
+    values = {b.value for b in bindings}
+    if None in values:
+        return VariableValue(None, "variable-not-constant")
+    return VariableValue(
+        None,
+        "variable-several-values",
+        tuple(sorted(v for v in values if v is not None)),
+    )
