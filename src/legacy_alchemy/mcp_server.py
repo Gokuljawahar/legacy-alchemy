@@ -251,7 +251,7 @@ def la_spec_read(directory: str, spec_name: str) -> str:
         )
         return f"Spec '{name}' not found. Available: {available}"
 
-    return path.read_text()
+    return path.read_text(encoding="utf-8")
 
 
 @mcp.tool(

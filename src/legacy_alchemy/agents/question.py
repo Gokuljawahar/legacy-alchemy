@@ -190,7 +190,7 @@ def _write_spec(md: str, topic: str, legacy_dir: Path) -> Path:
     specs_dir.mkdir(exist_ok=True)
     safe = re.sub(r"[^a-z0-9]+", "-", topic.lower()).strip("-")
     path = specs_dir / f"{safe}.md"
-    path.write_text(md)
+    path.write_text(md, encoding="utf-8")
     return path
 
 
