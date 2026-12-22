@@ -1,19 +1,19 @@
-"""File scanner — walks a source directory and collects file metadata.
+"""Reading source files: `.legacyignore`, decoding and language detection.
 
-Respects .legacyignore rules (pathspec gitignore semantics).
+Walking and parsing live in `parsers/project.py`; this module holds the
+helpers they and the source readers share.
 
-Languages come from languages/catalog.toml (legacy languages, parsed with
-tree-sitter grammars) plus Python (parsed with the standard ``ast`` module).
-When several catalog languages share an extension, the first whose
-``content_pattern`` matches the start of the file wins.
+- `.legacyignore` uses pathspec gitignore semantics.
+- `decode_source` handles UTF-8 and UTF-16 byte order marks (PowerBuilder
+  exports), then UTF-8, then Windows-1252.
+- When several catalog languages share an extension, the first whose
+  ``content_pattern`` matches the start of the file wins.
 """
 
 from __future__ import annotations
 
 import codecs
-import hashlib
 import re
-from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -21,7 +21,6 @@ from typing import Any
 import pathspec
 
 from legacy_alchemy import grammars
-from legacy_alchemy.parsing import ParsedFile, parse
 
 IGNORE_FILE = ".legacyignore"
 
@@ -100,74 +99,6 @@ def source_lines(path: Path) -> list[str]:
     return lines
 
 
-@dataclass
-class FileNode:
-    """Represents a single source file discovered during scanning."""
-
-    path: Path  # absolute path
-    relative_path: str  # relative to project root
-    language: str  # detected language
-    size_bytes: int
-    sha256: str
-    symbols: list[str] = field(default_factory=list)  # qualified names (all defs)
-    imports: list[str] = field(default_factory=list)  # raw import strings
-    lines: int = 0
-    parsed: ParsedFile = field(default_factory=ParsedFile)  # full structural facts
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "path": str(self.path),
-            "relative_path": self.relative_path,
-            "language": self.language,
-            "size_bytes": self.size_bytes,
-            "sha256": self.sha256,
-            "symbols": self.symbols,
-            "imports": self.imports,
-            "lines": self.lines,
-            "parsed": self.parsed.to_dict(),
-        }
-
-    @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> FileNode:
-        return cls(
-            path=Path(d["path"]),
-            relative_path=d["relative_path"],
-            language=d["language"],
-            size_bytes=d["size_bytes"],
-            sha256=d["sha256"],
-            symbols=d.get("symbols", []),
-            imports=d.get("imports", []),
-            lines=d.get("lines", 0),
-            parsed=ParsedFile.from_dict(d.get("parsed", {})),
-        )
-
-
-_SYNTAX_LINE = re.compile(r"line (\d+)")
-
-
-def parse_problem(parsed: ParsedFile) -> str:
-    """Why a file's symbols may be incomplete, or "" when it parsed cleanly.
-
-    Interim: `analyze` records this so `ask` can say a file's symbols are
-    unknown rather than absent (until T8 stores parse status with the file).
-
-    - Python syntax error: "SyntaxError at line 3".
-    - Tree-sitter ERROR nodes: "parse errors on 12 line(s)".
-    - Not parsed because of a fatal problem (grammar not built, query broken):
-      "not parsed: <reason>".
-    - A language with no grammar at all (inventoried only) is not a problem
-      of this kind and returns "".
-    """
-    if parsed.error.startswith("SyntaxError"):
-        found = _SYNTAX_LINE.search(parsed.error)
-        return f"SyntaxError at line {found.group(1)}" if found else "SyntaxError"
-    if parsed.error:
-        return f"not parsed: {parsed.error}"
-    if parsed.parsed and parsed.error_lines:
-        return f"parse errors on {parsed.error_lines} line(s)"
-    return ""
-
-
 def _load_ignore_spec(root: Path) -> pathspec.PathSpec[Any]:
     ignore_path = root / IGNORE_FILE
     patterns: list[str] = []
@@ -177,42 +108,3 @@ def _load_ignore_spec(root: Path) -> pathspec.PathSpec[Any]:
     # always ignore the .legacy-alchemy state dir itself
     patterns.append(".legacy-alchemy/")
     return pathspec.PathSpec.from_lines("gitignore", patterns)
-
-
-def scan(root: Path) -> list[FileNode]:
-    """Walk *root* and return a FileNode for every recognised source file."""
-    spec = _load_ignore_spec(root)
-    nodes: list[FileNode] = []
-
-    for path in sorted(root.rglob("*")):
-        if not path.is_file():
-            continue
-        rel = path.relative_to(root).as_posix()
-        if spec.match_file(rel):
-            continue
-        data = path.read_bytes()
-        source = decode_source(data)
-        lang = detect_language(path, source[:_HEAD_BYTES])
-        if lang is None:
-            continue
-
-        lines = source.count("\n") + 1
-        sha = hashlib.sha256(data).hexdigest()
-
-        parsed = parse(lang, source)
-
-        nodes.append(
-            FileNode(
-                path=path,
-                relative_path=rel,
-                language=lang,
-                size_bytes=path.stat().st_size,
-                sha256=sha,
-                symbols=[s.qualname for s in parsed.symbols],
-                imports=[i.raw for i in parsed.imports],
-                lines=lines,
-                parsed=parsed,
-            )
-        )
-
-    return nodes

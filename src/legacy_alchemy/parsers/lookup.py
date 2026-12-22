@@ -13,6 +13,7 @@ from legacy_alchemy import grammars
 from legacy_alchemy.parsers.base import ParsedFile
 from legacy_alchemy.parsers.languages._extensions import EXTENSION_LANGUAGES
 from legacy_alchemy.parsers.registry import ParserRegistry, default_registry
+from legacy_alchemy.scanner import decode_source
 
 
 def language_for(path: str, registry: ParserRegistry | None = None) -> str | None:
@@ -38,12 +39,13 @@ def parse_bytes(
 ) -> ParsedFile | None:
     """Parse one file's bytes, or return None if no parser handles its suffix.
 
-    Decoding uses `errors="replace"`, as the scanner does. The sha256 is taken
+    Decoding follows `scanner.decode_source`: a UTF-8 or UTF-16 byte order mark
+    (PowerBuilder exports), else UTF-8, else Windows-1252. The sha256 is taken
     from the raw bytes.
     """
     reg = registry or default_registry()
     parser = reg.get_parser_for(relative_path)
     if parser is None:
         return None
-    parsed = parser.parse_file(relative_path, raw.decode("utf-8", errors="replace"))
+    parsed = parser.parse_file(relative_path, decode_source(raw))
     return dataclasses.replace(parsed, sha256=hashlib.sha256(raw).hexdigest())

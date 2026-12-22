@@ -61,7 +61,7 @@ def test_only_the_cypher_package_imports_relate() -> None:
     offenders = []
     for path in sorted(src.rglob("*.py")):
         rel = path.relative_to(src).as_posix()
-        if rel.startswith(("cypher/", "graph/legacy.py")):  # legacy.py: task 12
+        if rel.startswith("cypher/"):
             continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             names = []

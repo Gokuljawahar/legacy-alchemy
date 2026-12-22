@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import hashlib
 import json
 from pathlib import Path
@@ -48,6 +49,16 @@ def test_non_utf8_bytes_are_replaced_not_fatal(tmp_path: Path) -> None:
     (f,) = parse_project(tmp_path).files
     assert f.diagnostics == ()
     assert [e.kind for e in f.entities] == ["module", "function"]
+
+
+def test_utf16_export_is_decoded_before_parsing(tmp_path: Path) -> None:
+    """PowerBuilder exports are often UTF-16LE with a byte order mark."""
+    text = "x = 1\ndef f():\n    return 'é'\n"
+    raw = codecs.BOM_UTF16_LE + text.encode("utf-16-le")
+    (tmp_path / "m.py").write_bytes(raw)
+    (f,) = parse_project(tmp_path).files
+    assert [e.kind for e in f.entities] == ["module", "function"]
+    assert f.sha256 == hashlib.sha256(raw).hexdigest()
 
 
 def test_unparsed_languages_are_reported_and_files_still_listed(tmp_path: Path) -> None:
