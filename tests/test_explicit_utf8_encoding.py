@@ -22,7 +22,8 @@ def test_all_text_io_specifies_explicit_utf8_encoding() -> None:
                 is_utf8 = (
                     enc_kw is not None
                     and isinstance(enc_kw.value, ast.Constant)
-                    and str(enc_kw.value.value).lower() == "utf-8"
+                    # utf-8-sig also accepts the byte order mark Windows editors add
+                    and str(enc_kw.value.value).lower() in ("utf-8", "utf-8-sig")
                 )
                 if not is_utf8:
                     rel = py_file.relative_to(SRC_DIR)

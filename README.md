@@ -24,7 +24,7 @@ There are no API keys and no telemetry. Source code is seen only by the agent yo
 
 ## Try it
 
-Requires Python 3.11+, [uv](https://docs.astral.sh/uv/) and git. Not on PyPI yet. Windows has known problems that are being fixed; Linux is recommended for now.
+Requires Python 3.11+, [uv](https://docs.astral.sh/uv/) and git. Not on PyPI yet.
 
 ```bash
 git clone https://github.com/Gokuljawahar/legacy-alchemy.git
