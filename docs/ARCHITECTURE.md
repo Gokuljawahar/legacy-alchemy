@@ -43,7 +43,7 @@ General code-graph tools stop at the graph. The difference here is the right-han
 | Legacy graph | The COBOL and PowerBuilder queries extract calls, includes and data access, but `resolver.py` reads only Python's `imports` and `calls`. The graph has **no edges** for legacy languages. | The most important functional gap. Closed by M1 tasks 5 to 9. |
 | Storage | `store/` has migrations, entities, edges, tasks and runs, but the pipeline still writes through `MigrationState` and a relate graph. | Move the pipeline onto `store/` (section 6). |
 | Specs | Module specs with a template, cited rules and line-range validation work through MCP. | Keep. This is the strongest part of the product. |
-| Agents | One pipeline and 17 keyword-based role lenses. No contracts, no handoffs, and nothing runs in parallel. | Section 8. The role agents are lens files since task 14. |
+| Agents | One pipeline and 17 keyword-based role lenses. No contracts, no handoffs, and nothing runs in parallel. | Section 8. The role agents are lens files since task 14. Analyst and Reviewer contracts and the tables for specs, reviews and run costs exist since task 15; the workflow that uses them is task 17. |
 | Install | Kiro only. | Section 10. |
 | Grammar setup | Grammars are built on the user's machine. COBOL's parser must also be generated, which needs Node (`npx`) and took 23 minutes and about 5.4 GB of memory on a Windows laptop. | Ship prebuilt grammars (section 5). |
 | Windows | `init` crashed when the target was on another drive. Files were written in the system code page. A redirected console uses the ANSI code page, so printing `✔`-style characters raised `UnicodeEncodeError`. | Fixed (platform-v1 task 1 for files; console prints `?` for symbols it cannot encode). |
@@ -61,20 +61,21 @@ General code-graph tools stop at the graph. The difference here is the right-han
                             └───────────────────┬─────────────────────────┘
                    ┌────────────────────────────▼──────────────────────────────┐
    services        │ indexing · query · specs · planning · workflow · hosts     │
-                   └───┬──────────────┬───────────────┬──────────────┬─────────┘
-                   ┌───▼────┐   ┌─────▼─────┐   ┌─────▼─────┐   ┌────▼─────┐
-   core (pure)     │ model   │   │ resolver  │   │ contracts │   │ rules     │
-                   │ (IR)    │   │           │   │           │   │ (states)  │
-                   └───▲────┘   └───────────┘   └───────────┘   └──────────┘
-                   ┌───┴────────────────┐       ┌──────────────────────────┐
-   adapters        │ languages/ parsers │       │ store/ SQLite · cypher/   │
-                   └────────────────────┘       └──────────────────────────┘
+                   └───┬──────────────┬───────────────┬────────────────────────┘
+                   ┌───▼────┐   ┌─────▼─────┐   ┌─────▼─────┐
+   core (pure)     │ model   │   │ resolver  │   │ rules     │
+                   │ (IR)    │   │           │   │ (states)  │
+                   └───▲────┘   └───────────┘   └───────────┘
+                   ┌───┴────────────────┐  ┌────────────────────┐  ┌─────────────────────────┐
+   adapters        │ languages/ parsers │  │ contracts/ Pydantic │  │ store/ SQLite · cypher/  │
+                   └────────────────────┘  └────────────────────┘  └─────────────────────────┘
 ```
 
 Dependency rules, enforced by a test:
 
 - `interfaces → services → core`. Adapters implement protocols defined in core.
 - `core` imports only the standard library. No I/O.
+- `contracts/` holds each agent's input and output models, written with Pydantic (section 12). It sits beside the adapters: it may import `core`, and `core` never imports it. Decided in task 15; earlier versions of this document put `contracts.py` in `core`, which the standard-library rule does not allow.
 - CLI commands and MCP tools hold no logic. Both call the same service function, so they cannot disagree.
 - Only `store/` contains SQL. Only `cypher/` imports `relate`. Only `workflow/` imports `langgraph`. Our code imports no LLM SDK or HTTP client.
 
@@ -82,7 +83,8 @@ Dependency rules, enforced by a test:
 
 ```
 src/legacy_alchemy/
-  core/          model.py  contracts.py  states.py  ids.py  ports.py  resolver/
+  core/          model.py  states.py  ids.py  ports.py  resolver/
+  contracts/     specs.py (Analyst, Reviewer, run costs)  one module per agent group
   languages/     catalog.toml  queries/*.scm  engine.py  grammars.py  python.py  registry.py
   store/         migrations/  repos.py  sqlite.py
   cypher/        relate_export.py
@@ -190,6 +192,8 @@ As built (task 11): `cypher/relate_export.py` is the only module that imports `r
 As built (task 12): `parsing.py`, `resolver.py` and `graph/legacy.py` are deleted; `analyze` takes files, languages and parse problems from the index, and `scanner.py` keeps only `.legacyignore`, decoding and language detection. Deviation: `state.py` (per-module status, business rules, agent memory, summary search) moved unchanged into `store/progress.py` instead of being rewritten as repositories, because the LangGraph workflow and the specs tables replace it in M2 (tasks 15 and 17). All SQL is now under `store/`; the SQL guard test has no exceptions left. `tests/test_import_direction.py` enforces the layer order (core, adapters, services, agents, interfaces). Catalog languages without a query file are `experimental`; a test keeps them from being marked `validated`.
 
 Main tables: `source_files`, `entities`, `edges`, `dependencies` *(today)*; `data_stores`, `specs`, `spec_rules`, `rule_citations`, `capabilities`, `reviews`, `run_costs` *(new)*; `mod_tasks`, `task_deps`, `agent_runs`, `decisions` *(today, unused)*.
+
+As built (task 15, migration 0006): `specs` holds one row per Analyst run, keyed by module, source hash and attempt; a retry adds the next attempt, so a rejected spec and its reviews are kept. `spec_rules` and `rule_citations` hold the rules, and each citation keeps the cited file's hash, since a rule may cite any file of the module's context, such as a copybook. `reviews` records the Reviewer run, and a trigger refuses a review by the run that wrote the spec. `run_costs` stores NULL for usage a runner did not report, shown as `unknown`. `capabilities` comes with L2 specs. Nothing writes these tables before the workflow (task 17).
 
 What goes where in the user's project:
 

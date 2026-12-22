@@ -6,7 +6,7 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 
 ### Changed
 
-- The state database is upgraded on first open (schemas 4 and 5), so it can hold COBOL and PowerBuilder units, `COPY` includes, data access and cached parse results. The previous file is kept as `state.db.bak-v<old version>`.
+- The state database is upgraded on first open (schemas 4 to 6), so it can hold COBOL and PowerBuilder units, `COPY` includes, data access, cached parse results, and the specs, reviews and run costs the coming workflow writes. The previous file is kept as `state.db.bak-v<old version>`.
 
 - `analyze` indexes into SQLite, and `ask`, `analyze` and the MCP tools read from it. COBOL `CALL`, `PERFORM` and `COPY` and PowerBuilder calls now appear in callers, callees and `used_by`, each with its resolution (`exact`, `heuristic` or `unresolved`).
 
