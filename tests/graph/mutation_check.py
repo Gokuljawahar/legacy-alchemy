@@ -2,10 +2,12 @@
 
     python tests/graph/mutation_check.py
 
-Each mutation edits one line of the resolver so that it guesses where it should
-refuse, or labels a heuristic as exact. The check passes only if `tests/graph`
-then fails. A mutation whose pattern is not found in the source is an error, not
-a skip: if ruff reformats a line, update the pattern here.
+Each mutation edits one line of the resolver (or of the file and folder it
+names, such as a parser) so that it guesses where it should refuse, or labels a
+heuristic as exact. The check passes only if its test folder (`tests/graph`
+unless it names another) then fails. A mutation whose pattern is not found in
+the source is an error, not a skip: if ruff reformats a line, update the
+pattern here.
 
 The source file is restored after every mutation, including on failure.
 """
@@ -27,6 +29,8 @@ class Mutation:
     file: str
     old: str
     new: str
+    folder: str = "src/legacy_alchemy/graph/resolver"  # where *file* is
+    tests: str = "tests/graph"  # the test folder that must fail
 
 
 MUTATIONS = [
@@ -132,8 +136,8 @@ MUTATIONS = [
     Mutation(
         "COBOL: paragraph missing from a partial file reported as not found",
         "cobol.py",
-        '"partial-module" if index.files[path].diagnostics else "paragraph-not-found"',
-        '"paragraph-not-found"',
+        'if index.files[path].status == "partial"',
+        "if False",
     ),
     Mutation(
         "COBOL: ambiguous PROGRAM-ID guessed instead of refused",
@@ -242,16 +246,30 @@ MUTATIONS = [
         "            kinds = _FUNCTIONS\n",
         "            kinds = _MEMBERS\n",
     ),
+    Mutation(
+        "PB: an event call chooses among events like an overload",
+        "powerbuilder.py",
+        "        if kinds == _EVENTS:\n",
+        "        if False:\n",
+    ),
+    Mutation(
+        "PB parser: an on X.create block left in the unit around it, not in X",
+        "query_driven.py",
+        "        if d.owner:\n            owned.append(d)\n",
+        "        if False:\n            owned.append(d)\n",
+        folder="src/legacy_alchemy/parsers",
+        tests="tests/parsers",
+    ),
 ]
 
 
-def run_tests() -> tuple[bool, list[str]]:
+def run_tests(tests: str = "tests/graph") -> tuple[bool, list[str]]:
     proc = subprocess.run(
         [
             sys.executable,
             "-m",
             "pytest",
-            "tests/graph",
+            tests,
             "-q",
             "--no-cov",
             "-p",
@@ -276,7 +294,7 @@ def main() -> int:
         return 2
     problems = 0
     for number, m in enumerate(MUTATIONS, 1):
-        path = RESOLVER / m.file
+        path = ROOT / m.folder / m.file
         source = path.read_text(encoding="utf-8")
         if source.count(m.old) != 1:
             print(
@@ -286,7 +304,7 @@ def main() -> int:
             continue
         path.write_text(source.replace(m.old, m.new, 1), encoding="utf-8", newline="\n")
         try:
-            caught, failed = run_tests()
+            caught, failed = run_tests(m.tests)
         finally:
             path.write_text(source, encoding="utf-8", newline="\n")
         status = "CAUGHT" if caught else "MISSED"

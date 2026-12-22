@@ -28,6 +28,11 @@ Capture names (shared with the older `parsing.py` until task 12 removes it):
                                     argument; gives CallSite.arg_count
   @names_event                      on a call: it is written as an event call
                                     (PowerScript `Event` keyword, `CALL`)
+  @owner                            on a definition: the header unit it belongs
+                                    to, by name, instead of the one around it
+                                    (PowerBuilder `on m_new.create`); when the
+                                    file declares no such unit, the unit gets no
+                                    owner and a warning
   @parameters [+ @parameter.type]   on a definition: its parameter list, and
                                     each parameter's type; gives
                                     Unit.parameters (to tell overloads apart)
@@ -157,6 +162,8 @@ class _Def:
     spelling: str
     start_line: int
     end_line: int
+    owner: str | None = None  # @owner: the unit it belongs to, by name
+    header: bool = False  # from a @definition.<kind>.header
 
 
 @dataclass
@@ -201,7 +208,7 @@ class QueryDrivenParser:
     language_id: ClassVar[str]
     language: ClassVar[str]
     extensions: ClassVar[tuple[str, ...]]
-    version: ClassVar[str] = "4"  # 2: arg counts, parameters; 3: names_event; 4: CBL
+    version: ClassVar[str] = "5"  # 3: names_event; 4: CBL lines; 5: on X owners
 
     def __init__(self) -> None:
         self._spec = grammars.catalog().languages[self.language_id]
@@ -294,6 +301,8 @@ class QueryDrivenParser:
             name_node = names[0] if names else None
             qual_nodes = caps.get("qualifier", [])
             qualifier = normalise(_text(qual_nodes[0]), ci) if qual_nodes else None
+            owner_nodes = caps.get("owner", [])
+            owner = normalise(_text(owner_nodes[0]), ci) if owner_nodes else None
             is_variable = bool(caps.get("variable"))
             arg_list = caps.get("arguments", [])
             args_id = arg_list[0].id if arg_list else None
@@ -310,7 +319,7 @@ class QueryDrivenParser:
             for cap, nodes in caps.items():
                 if cap in _FACT_HELPERS:
                     continue
-                if cap in ("name", "qualifier", "variable", "module.name"):
+                if cap in ("name", "qualifier", "owner", "variable", "module.name"):
                     continue
                 if cap.startswith("_") or cap == "constant.value":
                     continue
@@ -372,6 +381,7 @@ class QueryDrivenParser:
                                 _spelling(raw),
                                 node.start_point[0] + 1,
                                 node.end_point[0] + 1,
+                                owner=owner,
                             )
                         )
                 elif parts[:2] == ["reference", "call"]:
@@ -426,7 +436,7 @@ class QueryDrivenParser:
                     )
 
         defs.extend(_header_extents(headers))
-        units, spans = _nest(defs, module, path, parameters)
+        units, spans, warnings = _nest(defs, module, path, parameters)
         return replace(
             base,
             entities=_with_bases(units, spans, refs, module),
@@ -434,7 +444,7 @@ class QueryDrivenParser:
             includes=_includes(refs, spans, module),
             data_accesses=_data_accesses(refs, spans, module),
             bindings=_bindings(refs, spans, module),
-            diagnostics=_syntax_diagnostics(tree.root_node, path),
+            diagnostics=_syntax_diagnostics(tree.root_node, path) + tuple(warnings),
         )
 
 
@@ -526,6 +536,7 @@ def _header_extents(
                     spelling,
                     node.start_point[0] + 1,
                     last.end_point[0] + 1,
+                    header=True,
                 )
             )
     return out
@@ -539,43 +550,78 @@ def _nest(
     module: Unit,
     path: str,
     parameters: dict[int, dict[int, str]] | None = None,
-) -> tuple[list[Unit], _SpanIndex]:
+) -> tuple[list[Unit], _SpanIndex, list[Diagnostic]]:
     """Units in source order, each nested in the innermost unit containing it.
+
+    A unit with an @owner is nested in the header unit of that name instead.
+    When the file declares none (or several, none of them around it), it gets
+    no owner, a qualified name `<owner>.<name>` at module level, and a
+    warning: the owner is not guessed.
 
     A name defined twice in one parent gets `#2`, `#3` (ARCHITECTURE.md 4)."""
     seen: set[tuple[int, int, str]] = set()
     defs.sort(key=lambda d: (d.start, -d.end))
     stack: list[tuple[int, str]] = []
-    units: list[Unit] = [module]
+    placed: list[tuple[int, int, Unit]] = []
     spans: _SpanIndex = []
     taken: set[str] = {module.qualified_name}
-    for d in defs:
-        if (d.start, d.end, d.name) in seen:
-            continue
-        seen.add((d.start, d.end, d.name))
-        while stack and stack[-1][0] <= d.start:
-            stack.pop()
-        parent = stack[-1][1] if stack else None
-        qname = f"{parent}.{d.name}" if parent else d.name
+    headers: dict[str, list[tuple[int, int, str]]] = {}
+    owned: list[_Def] = []
+    warnings: list[Diagnostic] = []
+
+    def add(d: _Def, parent: str | None, qname: str) -> str:
         unique, n = qname, 1
         while unique in taken:
             n += 1
             unique = f"{qname}#{n}"
         taken.add(unique)
-        units.append(
-            Unit(
-                kind=d.kind,
-                name=d.name,
-                qualified_name=unique,
-                span=Span(path, d.start_line, d.end_line),
-                parent=parent or module.qualified_name,
-                spelling=d.spelling if d.spelling != d.name else None,
-                parameters=_params_of(d, parameters or {}),
+        unit = Unit(
+            kind=d.kind,
+            name=d.name,
+            qualified_name=unique,
+            span=Span(path, d.start_line, d.end_line),
+            parent=parent or module.qualified_name,
+            spelling=d.spelling if d.spelling != d.name else None,
+            parameters=_params_of(d, parameters or {}),
+        )
+        placed.append((d.start, -d.end, unit))
+        spans.append((d.start, d.end, unique))
+        return unique
+
+    for d in defs:
+        if (d.start, d.end, d.name) in seen:
+            continue
+        seen.add((d.start, d.end, d.name))
+        if d.owner:
+            owned.append(d)
+            continue
+        while stack and stack[-1][0] <= d.start:
+            stack.pop()
+        parent = stack[-1][1] if stack else None
+        unique = add(d, parent, f"{parent}.{d.name}" if parent else d.name)
+        stack.append((d.end, unique))
+        if d.header:
+            headers.setdefault(d.name, []).append((d.start, d.end, unique))
+
+    for d in owned:
+        found = headers.get(d.owner or "", [])
+        if len(found) > 1:  # several of that name: only the one around it
+            found = [h for h in found if h[0] <= d.start < h[1]]
+        if len(found) == 1:
+            add(d, found[0][2], f"{found[0][2]}.{d.name}")
+            continue
+        add(d, None, f"{d.owner}.{d.name}")
+        warnings.append(
+            Diagnostic(
+                path,
+                d.start_line,
+                f"{d.owner}.{d.name}: {d.owner} is not declared in this file "
+                f"(an inherited item?), so its owner is not known",
+                "warning",
             )
         )
-        stack.append((d.end, unique))
-        spans.append((d.start, d.end, unique))
-    return units, spans
+    placed.sort(key=lambda p: (p[0], p[1]))
+    return [module, *(u for _s, _e, u in placed)], spans, warnings
 
 
 def _enclosing(byte: int, spans: _SpanIndex, module: Unit) -> str:

@@ -162,7 +162,9 @@ class Index:
 
     def _add_file(self, f: ParsedFile) -> None:
         status: ParseStatus = (
-            "partial" if f.diagnostics else ("parsed" if f.entities else "unparsed")
+            "partial"
+            if f.status == "partial"
+            else ("parsed" if f.entities else "unparsed")
         )
         entities = f.entities
         if not entities:

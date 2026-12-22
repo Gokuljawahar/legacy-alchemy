@@ -159,7 +159,20 @@ class PowerBuilderStrategy:
         parameter count differs from the call are dropped. One left is the
         target; several are ambiguous. Argument types are never guessed.
         None: no member of that name anywhere.
+
+        Events cannot be overloaded: the nearest event of that name is the
+        target, whatever its parameters. Two in one object (which PowerBuilder
+        does not allow) are ambiguous-event.
         """
+        if kinds == _EVENTS:
+            for start in owners:
+                for depth, cls in enumerate(self._chain(start)):
+                    found = self._members(cls, name, _EVENTS)
+                    if len(found) == 1:
+                        return _Choice(found[0], depth > 0)
+                    if found:
+                        return _Choice(None, False, "ambiguous-event", _ids(found))
+            return None
         seen: list[Node] = []
         for start in owners:
             versions: list[tuple[Node, int]] = []
@@ -226,9 +239,11 @@ class PowerBuilderStrategy:
 
         if call.qualifier == "SUPER":
             if owner is None:
-                return edge(
-                    "CALLS", src, text, line, None, "unresolved", "not-in-project"
+                # an `on m_x.create` block whose m_x the file does not declare
+                reason = (
+                    "owner-not-declared" if src.kind == "event" else "not-in-project"
                 )
+                return edge("CALLS", src, text, line, None, "unresolved", reason)
             ancestors = self._chain(owner)[1:]
             if not ancestors:
                 return edge(
@@ -240,7 +255,8 @@ class PowerBuilderStrategy:
                     "unresolved",
                     "ancestor-not-in-project",
                 )
-            hit = self._select(ancestors[:1], text, _MEMBERS, call.arg_count)
+            # `call super::x` calls an event
+            hit = self._select(ancestors[:1], text, _EVENTS, call.arg_count)
             if hit is None:
                 return edge(
                     "CALLS", src, text, line, None, "unresolved", "not-in-ancestor"
@@ -275,10 +291,8 @@ class PowerBuilderStrategy:
 
         # PowerScript calls a function unless the call is written as an event
         # call; Close(this) is the system function, not the close event
-        if call.form == "literal":
+        if call.form == "literal" or call.names_event:
             kinds = _EVENTS
-        elif call.names_event:
-            kinds = _MEMBERS
         else:
             kinds = _FUNCTIONS
         # TriggerEvent's own arguments say nothing about the event's parameters

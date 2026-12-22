@@ -20,6 +20,8 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 - PowerBuilder: a call to an overloaded function goes to the version whose parameter count matches the call. When several versions match, the call is `unresolved` (`ambiguous-overload`) instead of going to the first one.
 - PowerBuilder: a plain call such as `Close(this)` no longer connects to an event of the same name. Only calls written with `Event`, `call ancestor::event`, `TriggerEvent` or `PostEvent` reach events.
 - COBOL: `CBL` and `PROCESS` compiler-options lines before the program are no longer syntax errors.
+- PowerBuilder: an `on m_x.create` or `on m_x.destroy` block belongs to `m_x`, not to the object around it. When the file does not declare `m_x` (an item inherited from the ancestor menu), the block gets a warning and no owner, and its `call super::` is `unresolved` (`owner-not-declared`). Event calls go to the nearest event and are never `ambiguous-overload`.
+- A warning no longer makes a file count as partly parsed.
 
 - `init` no longer crashes when the target is on another Windows drive (#13, thanks @SARTH-SINGH).
 - Text files are always read and written as UTF-8 (#12, thanks @SARTH-SINGH).
