@@ -57,9 +57,6 @@ from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from typing import Any, ClassVar
 
-import sqlglot
-import sqlglot.errors
-from sqlglot import exp
 from tree_sitter import Node, Query, QueryCursor
 
 from legacy_alchemy import grammars
@@ -121,10 +118,19 @@ _HOST_VARIABLE = r":([A-Za-z_][\w$#-]*)(\s*(?:INDICATOR\s*)?:[A-Za-z_][\w$#-]*)?
 _HOST_VARIABLE_RE = re.compile(_HOST_VARIABLE, re.I)
 #: PowerScript ends embedded SQL with `USING <transaction object>`; not SQL
 _USING_TRANSACTION = re.compile(r"\bUSING\s+[A-Za-z_][\w$#]*\s*;?\s*\Z", re.I)
+#: DB2 isolation clause at the end; no sqlglot dialect reads it
+_ISOLATION = re.compile(r"\bWITH\s+(?:UR|CS|RS|RR)\s*;?\s*\Z", re.I)
 #: SELECT ... INTO :a, :b FROM: the targets are host variables, not tables
 _SELECT_INTO = re.compile(
     r"\bINTO\b\s*" + _HOST_VARIABLE + r"(?:\s*,\s*" + _HOST_VARIABLE + r")*", re.I
 )
+#: old outer-join operators; no sqlglot dialect reads them
+_OLD_OUTER_JOIN = re.compile(r"\*=|=\*")
+_SQL_STRING = re.compile(r"'(?:[^']|'')*'")
+_SQL_WORD = re.compile(r"[A-Za-z_][\w$#@]*")
+_FROM = re.compile(r"\bFROM\b", re.I)
+#: tried in order; T-SQL reads TOP, (NOLOCK) and names such as emp#1
+_SQL_DIALECTS: tuple[str | None, ...] = (None, "tsql")
 
 
 @dataclass(frozen=True)
@@ -143,41 +149,58 @@ def _blank(text: str, m: re.Match[str]) -> str:
     return text[: m.start()] + gap + text[m.end() :]
 
 
-def sql_tables(sql: str, statement_op: str) -> SqlTables:
-    """Tables named in embedded SQL. *sql* is the statement without its first
-    keyword, as the grammar captures it; *statement_op* is read, write, update
-    or delete.
+def _outside_strings(text: str, rx: re.Pattern[str], repl: Any) -> str:
+    """`rx.sub(repl, ...)` on the parts of *text* outside string literals."""
+    out: list[str] = []
+    last = 0
+    for m in _SQL_STRING.finditer(text):
+        out.append(rx.sub(repl, text[last : m.start()]))
+        out.append(m.group(0))
+        last = m.end()
+    out.append(rx.sub(repl, text[last:]))
+    return "".join(out)
 
-    A PowerScript `USING <transaction object>` at the end is removed. Host
-    variables become placeholders of the same length, so line offsets are
-    kept, and a table named by one is skipped. `SELECT ... INTO :x` targets are
-    host variables and are removed first. In INSERT, UPDATE and DELETE the
-    target gets the statement's op; every other table is read. CTE names are
-    not tables.
-    """
-    keyword = _SQL_KEYWORD.get(statement_op, "SELECT")
-    text = f"{keyword} {sql}"
-    if m := _USING_TRANSACTION.search(text):
-        text = _blank(text, m)
+
+def _prepare(sql: str, statement_op: str) -> tuple[str, set[str], bool]:
+    """The statement as sqlglot should read it, the placeholder names, and
+    whether it must name a table (a SELECT with FROM, or an INSERT).
+
+    Only line breaks are kept: line offsets are all the caller uses. Each host
+    variable becomes a name that is no word of the statement, so it can never
+    be taken for a table that is really there."""
+    text = f"{_SQL_KEYWORD.get(statement_op, 'SELECT')} {sql}"
+    for rx in (_USING_TRANSACTION, _ISOLATION):
+        if m := rx.search(text):
+            text = _blank(text, m)
     if statement_op == "read":
         for m in reversed(list(_SELECT_INTO.finditer(text))):
             text = _blank(text, m)
+    words = {w.upper() for w in _SQL_WORD.findall(_SQL_STRING.sub("", text))}
     placeholders: set[str] = set()
 
     def placeholder(m: re.Match[str]) -> str:
-        name = "h" + m.group(1).replace("-", "_")
-        placeholders.add(name.upper())
-        return name.ljust(len(m.group(0)))
+        n = len(placeholders) + 1
+        while f"HV{n}" in words or f"HV{n}" in placeholders:
+            n += 1
+        placeholders.add(f"HV{n}")
+        return f"hv{n}" + "\n" * m.group(0).count("\n")
 
-    text = _HOST_VARIABLE_RE.sub(placeholder, text)
-    try:
-        trees = [t for t in sqlglot.parse(text) if t is not None]
-    except (sqlglot.errors.ParseError, sqlglot.errors.TokenError) as exc:
-        first = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
-        return SqlTables(error=f"sqlglot could not parse it: {first}")
-    if not trees or any(isinstance(t, exp.Command) for t in trees):
-        return SqlTables(error="sqlglot read it only as an unparsed command")
+    text = _outside_strings(text, _HOST_VARIABLE_RE, placeholder)
+    text = _outside_strings(text, _OLD_OUTER_JOIN, "=")
+    needs_table = statement_op == "write" or (
+        statement_op == "read" and bool(_FROM.search(_SQL_STRING.sub("''", text)))
+    )
+    return text, placeholders, needs_table
+
+
+def _read_tables(
+    trees: list[Any], statement_op: str, placeholders: set[str]
+) -> tuple[list[tuple[str, str, int]], bool, bool]:
+    """(tables, a table had no name, a table was named by a host variable)."""
+    from sqlglot import exp
+
     out: list[tuple[str, str, int]] = []
+    nameless = by_variable = False
     for tree in trees:
         ctes = {c.alias_or_name.upper() for c in tree.find_all(exp.CTE)}
         target = (
@@ -188,18 +211,67 @@ def sql_tables(sql: str, statement_op: str) -> SqlTables:
         if isinstance(target, exp.Schema):  # INSERT INTO t (a, b)
             target = target.this
         for table in tree.find_all(exp.Table):
+            if table.find_ancestor(exp.Into) is not None:
+                continue
             name = table.name
-            if not name or table.find_ancestor(exp.Into) is not None:
+            if not name:
+                nameless = True
                 continue
             if name.upper() in placeholders:
-                continue  # named by a host variable: not known
+                by_variable = True  # named by a host variable: not known
+                continue
             if not table.db and name.upper() in ctes:
                 continue
             op = statement_op if table is target else "read"
             full = f"{table.db}.{name}" if table.db else name
             line = int(table.this.meta.get("line", 1)) - 1
             out.append((full, op, line))
-    return SqlTables(tuple(dict.fromkeys(out)))
+    return list(dict.fromkeys(out)), nameless, by_variable
+
+
+def sql_tables(sql: str, statement_op: str) -> SqlTables:
+    """Tables named in embedded SQL. *sql* is the statement without its first
+    keyword, as the grammar captures it; *statement_op* is read, write, update
+    or delete.
+
+    Before parsing, a trailing PowerScript `USING <transaction>` and DB2
+    `WITH UR|CS|RS|RR` are removed, `SELECT ... INTO :x` targets are removed,
+    host variables become placeholders, and old outer joins (`*=`, `=*`)
+    become `=` outside strings; none of this changes which tables are named.
+    The default dialect is tried, then T-SQL when it fails or gives a table
+    without a name. In INSERT, UPDATE and DELETE the target gets the
+    statement's op; every other table is read. CTE names are not tables.
+
+    No table is guessed: a statement no dialect reads, or a SELECT with FROM
+    or an INSERT that names no table (except through a host variable), gives
+    an error and no tables.
+    """
+    import sqlglot  # only here: importing it costs about 0.4 s
+    import sqlglot.errors
+    from sqlglot import exp
+
+    text, placeholders, needs_table = _prepare(sql, statement_op)
+    problems: list[str] = []
+    for dialect in _SQL_DIALECTS:
+        label = dialect or "default"
+        try:
+            trees = [t for t in sqlglot.parse(text, read=dialect) if t is not None]
+        except (sqlglot.errors.ParseError, sqlglot.errors.TokenError) as exc:
+            first = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
+            problems.append(f"sqlglot could not parse it ({label}): {first}")
+            continue
+        if not trees or any(isinstance(t, exp.Command) for t in trees):
+            problems.append(f"sqlglot read it only as an unparsed command ({label})")
+            continue
+        found, nameless, by_variable = _read_tables(trees, statement_op, placeholders)
+        if nameless:
+            problems.append(f"sqlglot found a table with no name ({label})")
+            continue
+        if needs_table and not found and not by_variable:
+            problems.append(f"sqlglot found no table ({label})")
+            continue
+        return SqlTables(tuple(found))
+    return SqlTables(error="; ".join(problems))
 
 
 # ---------------------------------------------------------------------------
@@ -263,7 +335,7 @@ class QueryDrivenParser:
     language_id: ClassVar[str]
     language: ClassVar[str]
     extensions: ClassVar[tuple[str, ...]]
-    version: ClassVar[str] = "6"  # 4: CBL lines; 5: on X owners; 6: sqlglot
+    version: ClassVar[str] = "7"  # 5: on X owners; 6: sqlglot; 7: SQL retries
 
     def __init__(self) -> None:
         self._spec = grammars.catalog().languages[self.language_id]

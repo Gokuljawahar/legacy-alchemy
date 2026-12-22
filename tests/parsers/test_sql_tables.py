@@ -77,6 +77,67 @@ def test_a_table_named_by_a_host_variable_is_not_guessed() -> None:
     assert tables(" * FROM :ls_table") == ()
 
 
+def test_a_placeholder_never_equals_a_word_of_the_statement() -> None:
+    # `:ist` once became `hist`, the table's own name, and the table was dropped
+    assert tables(" a INTO :x FROM hist WHERE id = :ist") == (("hist", "read", 0),)
+
+
+def test_an_empty_table_name_is_never_dropped_silently() -> None:
+    # the default dialect reads `emp (NOLOCK)` as a table with no name
+    assert tables(" a INTO :x FROM emp (NOLOCK)") == (("emp", "read", 0),)
+
+
+def test_tsql_is_tried_when_the_default_dialect_fails() -> None:
+    sql = " TOP 1 a INTO :x FROM emp#1 (NOLOCK) WHERE id = :k"
+    assert tables(sql) == (("emp#1", "read", 0),)
+
+
+def test_old_outer_joins_and_isolation_clauses_do_not_hide_tables() -> None:
+    assert tables(" a FROM emp e, dept d\n WHERE e.d *= d.id") == (
+        ("emp", "read", 0),
+        ("dept", "read", 0),
+    )
+    assert tables(" a FROM emp e, dept d WHERE e.d =* d.id") == (
+        ("emp", "read", 0),
+        ("dept", "read", 0),
+    )
+    assert tables(" a FROM emp WITH UR") == (("emp", "read", 0),)
+    assert tables(" a FROM emp WHERE n = 'x *= y' WITH CS") == (("emp", "read", 0),)
+
+
+def test_a_select_from_that_yields_no_table_is_reported() -> None:
+    found = sql_tables(" a FROM (SELECT 1 AS a) t", "read")
+    assert found.tables == ()
+    assert found.error is not None and "no table" in found.error
+
+
+def test_an_insert_that_yields_no_table_is_reported() -> None:
+    found = sql_tables(" INTO (SELECT 1) VALUES (1)", "write")
+    assert found.tables == ()
+    assert found.error is not None
+
+
+def test_a_select_without_from_needs_no_table() -> None:
+    found = sql_tables(" 1 INTO :x", "read")
+    assert found.tables == () and found.error is None
+
+
+def test_sqlglot_is_imported_only_when_a_statement_needs_it() -> None:
+    import subprocess
+    import sys
+
+    code = (
+        "import sys, legacy_alchemy.parsers.query_driven as q\n"
+        "print('sqlglot' in sys.modules)\n"
+        "q.sql_tables(' a FROM t', 'read')\n"
+        "print('sqlglot' in sys.modules)\n"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    ).stdout.split()
+    assert out == ["False", "True"]
+
+
 def test_sql_that_cannot_be_parsed_is_recorded_not_guessed() -> None:
     found = sql_tables(" FROM WHERE (", "read")
     assert found.tables == ()
