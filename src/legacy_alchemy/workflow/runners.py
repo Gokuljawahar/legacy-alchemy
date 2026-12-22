@@ -42,7 +42,12 @@ DEFAULT_TIMEOUT_S = 600.0
 class RunnerError(RuntimeError):
     """The agent did not produce a result: it failed, timed out, or printed
     something that is not a result. The workflow counts it as one failed
-    attempt of the module."""
+    attempt of the module. `usage` is what the agent reported before it
+    failed; None fields were not reported."""
+
+    def __init__(self, message: str, usage: Usage | None = None) -> None:
+        super().__init__(message)
+        self.usage = usage or Usage()
 
 
 class RunnerTimeout(RunnerError):
@@ -232,7 +237,8 @@ class ClaudeCodeRunner:
             ) from exc
         if proc.returncode != 0:
             raise RunnerError(
-                f"exit code {proc.returncode}: {(err or out).strip()[:500]}"
+                f"exit code {proc.returncode}: {(err or out).strip()[:500]}",
+                usage=_reported_usage(out),
             )
         return parse_result(out)
 
@@ -260,23 +266,11 @@ def _int(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def parse_result(stdout: str) -> RunResult:
-    """Claude Code's `--output-format json` result. The content is
-    `structured_output` (from `--json-schema`), else `result` read as JSON.
-    Input tokens add the cache fields, which are input too. A field it does
-    not report stays None."""
-    try:
-        data = json.loads(stdout)
-    except json.JSONDecodeError as exc:
-        raise RunnerError(f"not a JSON result: {stdout.strip()[:200]!r}") from exc
-    if not isinstance(data, dict):
-        raise RunnerError("the result is not a JSON object")
-    if data.get("is_error"):
-        raise RunnerError(
-            f"the agent reported an error: {str(data.get('result'))[:500]}"
-        )
+def _usage_of(data: Mapping[str, Any]) -> Usage:
+    """Usage from a result object. Input tokens add the cache fields, which
+    are input too. A field it does not report stays None."""
     reported = data.get("usage")
-    usage: dict[str, Any] = reported if isinstance(reported, dict) else {}
+    usage: Mapping[str, Any] = reported if isinstance(reported, dict) else {}
     parts = [
         _int(usage.get(k))
         for k in (
@@ -290,12 +284,40 @@ def parse_result(stdout: str) -> RunResult:
     )
     cost = data.get("total_cost_usd")
     model = data.get("model") if isinstance(data.get("model"), str) else None
-    result = Usage(
+    return Usage(
         input_tokens=input_tokens,
         output_tokens=_int(usage.get("output_tokens")),
         cost_usd=float(cost) if isinstance(cost, int | float) else None,
         model=model,
     )
+
+
+def _reported_usage(stdout: str) -> Usage:
+    """Usage in what a failed agent printed, if it printed a result."""
+    try:
+        data = json.loads(stdout)
+    except json.JSONDecodeError:
+        return Usage()
+    return _usage_of(data) if isinstance(data, dict) else Usage()
+
+
+def parse_result(stdout: str) -> RunResult:
+    """Claude Code's `--output-format json` result. The content is
+    `structured_output` (from `--json-schema`), else `result` read as JSON.
+    Input tokens add the cache fields, which are input too. A field it does
+    not report stays None."""
+    try:
+        data = json.loads(stdout)
+    except json.JSONDecodeError as exc:
+        raise RunnerError(f"not a JSON result: {stdout.strip()[:200]!r}") from exc
+    if not isinstance(data, dict):
+        raise RunnerError("the result is not a JSON object")
+    result = _usage_of(data)
+    if data.get("is_error"):
+        raise RunnerError(
+            f"the agent reported an error: {str(data.get('result'))[:500]}",
+            usage=result,
+        )
     if "structured_output" in data and data["structured_output"] is not None:
         return RunResult(data["structured_output"], result)
     text = data.get("result")
@@ -303,5 +325,5 @@ def parse_result(stdout: str) -> RunResult:
         try:
             return RunResult(json.loads(text), result)
         except json.JSONDecodeError as exc:
-            raise RunnerError("the result holds no JSON content") from exc
-    raise RunnerError("the result holds no content")
+            raise RunnerError("the result holds no JSON content", result) from exc
+    raise RunnerError("the result holds no content", result)

@@ -104,6 +104,24 @@ def analyst_input(
     )
 
 
+def disk_hash(root: Path, relative_path: str) -> str | None:
+    """The file's sha256 now, or None when it is gone."""
+    try:
+        return read_file(root, relative_path)[0]
+    except FileNotFoundError:
+        return None
+
+
+def spec_is_current(
+    root: Path, module_path: str, source_sha256: str, cited: Mapping[str, str]
+) -> bool:
+    """True when the module and every file a spec cites still hash as they
+    did when the spec was written (*cited*: path -> hash)."""
+    if disk_hash(root, module_path) != source_sha256:
+        return False
+    return all(disk_hash(root, p) == sha for p, sha in cited.items())
+
+
 def changed_since(root: Path, files: Iterable[ContextFile]) -> list[str]:
     """Paths whose content on disk differs from the hash in *files* (or that
     are gone)."""

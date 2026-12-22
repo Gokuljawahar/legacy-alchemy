@@ -5,7 +5,8 @@ as $STAND_IN_MODE says:
 
   ok        print a JSON result with structured_output and usage
   bare      print a result whose content is in `result`, without usage
-  error     print a result with is_error true
+  error     print a result with is_error true and usage
+  exit_result  print a result with usage, then exit with code 3
   exit      exit with code 3
   garbage   print text that is not JSON
   hang      sleep until killed
@@ -47,7 +48,22 @@ if mode == "ok":
 elif mode == "bare":
     print(json.dumps({"type": "result", "result": json.dumps(content)}))
 elif mode == "error":
-    print(json.dumps({"type": "result", "is_error": True, "result": "budget reached"}))
+    print(
+        json.dumps(
+            {
+                "type": "result",
+                "is_error": True,
+                "result": "budget reached",
+                "total_cost_usd": 0.5,
+                "usage": {"input_tokens": 900, "output_tokens": 10},
+            }
+        )
+    )
+elif mode == "exit_result":
+    print(
+        json.dumps({"type": "result", "is_error": True, "usage": {"output_tokens": 7}})
+    )
+    sys.exit(3)
 elif mode == "exit":
     print("something went wrong", file=sys.stderr)
     sys.exit(3)

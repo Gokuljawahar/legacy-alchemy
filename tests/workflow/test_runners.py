@@ -97,6 +97,29 @@ def test_a_failing_agent_is_a_runner_error(
         runner.run(request(tmp_path))
 
 
+def test_usage_in_an_error_result_is_kept(tmp_path: Path) -> None:
+    runner, _ = stand_in(tmp_path, "error")
+    with pytest.raises(RunnerError) as exc:
+        runner.run(request(tmp_path))
+    assert (exc.value.usage.input_tokens, exc.value.usage.output_tokens) == (900, 10)
+    assert exc.value.usage.cost_usd == pytest.approx(0.5)
+
+
+def test_usage_is_kept_when_the_exit_code_is_not_zero(tmp_path: Path) -> None:
+    runner, _ = stand_in(tmp_path, "exit_result")
+    with pytest.raises(RunnerError, match="exit code 3") as exc:
+        runner.run(request(tmp_path))
+    assert exc.value.usage.output_tokens == 7
+    assert exc.value.usage.input_tokens is None and exc.value.usage.cost_usd is None
+
+
+def test_a_timeout_reports_no_usage(tmp_path: Path) -> None:
+    runner, _ = stand_in(tmp_path, "hang")
+    with pytest.raises(RunnerTimeout) as exc:
+        runner.run(request(tmp_path, timeout_s=1.0))
+    assert exc.value.usage.input_tokens is None and exc.value.usage.cost_usd is None
+
+
 def test_the_time_limit_stops_the_agent(tmp_path: Path) -> None:
     runner, _ = stand_in(tmp_path, "hang")
     started = time.monotonic()

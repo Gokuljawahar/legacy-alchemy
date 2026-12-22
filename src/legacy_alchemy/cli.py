@@ -704,6 +704,7 @@ def _workflow_options(
     timeout: int = 600,
     max_budget_usd: float | None = None,
     model: str | None = None,
+    max_calls: int | None = None,
 ) -> Any:
     from legacy_alchemy.workflow.runners import ClaudeCodeRunner
     from legacy_alchemy.workflow.specs import Options
@@ -714,6 +715,7 @@ def _workflow_options(
         workers=workers,
         timeout_s=float(timeout),
         max_budget_usd=max_budget_usd,
+        max_calls=max_calls,
     )
 
 
@@ -725,6 +727,11 @@ def _print_run(report: Any) -> None:
     for module, p in sorted(report.modules.items()):
         table.add_row(module, p["status"], p.get("reason", ""))
     console.print(table)
+    if report.limit_reached:
+        console.print(
+            f"\n  Stopped at {report.calls} agent calls (--max-calls). "
+            "[bold cyan]legacy-alchemy run[/] continues it; the count goes on.\n"
+        )
     if report.awaiting_approval is not None:
         console.print(
             "\n  Specs wait for approval: [bold cyan]legacy-alchemy approve "
@@ -755,12 +762,19 @@ def _print_run(report: Any) -> None:
     help="Spending limit for one agent call (passed to Claude Code).",
 )
 @click.option("--model", default=None, help="Claude Code model (default: its own).")
+@click.option(
+    "--max-calls",
+    type=click.IntRange(min=1),
+    default=None,
+    help="Most agent calls for the whole run, counted across resumes.",
+)
 @click.option("--yes", is_flag=True, help="Start without asking first.")
 def run_cmd(
     workers: int,
     timeout: int,
     max_budget_usd: float | None,
     model: str | None,
+    max_calls: int | None,
     yes: bool,
 ) -> None:
     """Write and review a spec for every module with Claude Code.
@@ -769,6 +783,7 @@ def run_cmd(
     Claude Code with your subscription. A stopped run resumes where it was.
     """
     from legacy_alchemy.services.query import STATE_DB
+    from legacy_alchemy.workflow.lock import RunLocked
     from legacy_alchemy.workflow.specs import run_specs
 
     legacy_dir = _require_init(Path.cwd())
@@ -783,8 +798,15 @@ def run_cmd(
             "This starts Claude Code agents, which use your subscription. Continue?",
             abort=True,
         )
-    options = _workflow_options(legacy_dir, workers, timeout, max_budget_usd, model)
-    _print_run(run_specs(options))
+    options = _workflow_options(
+        legacy_dir, workers, timeout, max_budget_usd, model, max_calls
+    )
+    try:
+        report = run_specs(options)
+    except RunLocked as exc:
+        console.print(f"[yellow]{exc}[/]")
+        raise click.exceptions.Exit(1) from exc
+    _print_run(report)
 
 
 @main.command()
@@ -793,10 +815,24 @@ def run_cmd(
 @click.option("--reject", is_flag=True, help="Do not approve the specs.")
 def approve(author: str, reason: str, reject: bool) -> None:
     """Approve (or reject) the specs a run is waiting on. Not an MCP tool."""
-    from legacy_alchemy.workflow.specs import approve_specs
+    from legacy_alchemy.workflow.lock import RunLocked
+    from legacy_alchemy.workflow.specs import NothingToApprove, approve_specs
 
     legacy_dir = _require_init(Path.cwd())
-    report = approve_specs(
-        _workflow_options(legacy_dir), approve=not reject, author=author, reason=reason
-    )
+    try:
+        report = approve_specs(
+            _workflow_options(legacy_dir),
+            approve=not reject,
+            author=author,
+            reason=reason,
+        )
+    except NothingToApprove as exc:
+        console.print(
+            "[yellow]Nothing waits for approval.[/] Start one with "
+            "[bold cyan]legacy-alchemy run[/]."
+        )
+        raise click.exceptions.Exit(1) from exc
+    except RunLocked as exc:
+        console.print(f"[yellow]{exc}[/]")
+        raise click.exceptions.Exit(1) from exc
     _print_run(report)

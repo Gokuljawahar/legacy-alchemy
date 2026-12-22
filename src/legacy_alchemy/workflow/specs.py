@@ -1,22 +1,36 @@
 """The spec workflow on LangGraph (platform-v1 task 17, R6.1 to R6.6).
 
     plan -> dispatch -> act (one per module, up to --workers at once) -> dispatch
+                     -> pause (interrupt) when --max-calls is reached
                      -> approve (interrupt) when nothing is left to send
 
-- **plan** reads the index once: the modules, the file dependency graph, its
-  call cycles (each one unit) and the waves, dependencies first.
+Each `legacy-alchemy run` that does not resume an unfinished one is a new
+LangGraph thread (`specs-1`, `specs-2`, ...) and starts with a new plan.
+
+- **plan** indexes the source again, so changed and new files count, then
+  reads the modules, the file dependency graph, its call cycles (each one
+  unit) and the waves, dependencies first. A module whose accepted or
+  approved spec still hashes as written keeps it without an agent call; a
+  changed one is marked stale and redone; one rejected at approval is redone
+  with the reason as feedback; one that needed a human is tried again.
 - **dispatch** starts an `agent_runs` row for each module that is ready in the
   current wave, so the run id exists, and is in the checkpoint, before the
-  agent starts. A unit that depends on a module needing a human waits.
+  agent starts. A unit that depends on a module needing a human waits. It
+  starts no more calls than `--max-calls` leaves, and a module whose file is
+  gone needs a human.
 - **act** makes one agent call (Analyst or Reviewer) for one module,
   validates it against its contract, and saves the result. It is idempotent:
   a run that already finished is read back, never repeated, so a crash between
   saving and checkpointing neither repeats the agent nor adds an attempt.
-- **approve** pauses with `interrupt` until `approve_specs` resumes it.
+- **pause** stops the run cleanly when `--max-calls` is reached; the next
+  `run` continues it, and the count goes on.
+- **approve** waits with `interrupt` for `approve_specs`. A spec whose module
+  or cited files changed since it was written is marked stale, not approved.
 
 LangGraph provides the parallelism (`Send`, `max_concurrency`), the resume
-(`SqliteSaver`), the retries of transient store errors (`RetryPolicy`) and the
-pause (`interrupt`). Nothing here is a queue, a lease or a scheduler.
+(`SqliteSaver`), the retries of a busy database (`RetryPolicy`) and the pauses
+(`interrupt`). Nothing here is a queue, a lease or a scheduler. One process
+at a time works on a project (`project_lock`).
 
 `langgraph` is imported only when a workflow runs. Hosted tracing is off
 unless the user sets LEGACY_ALCHEMY_TRACING=1 (R1.3).
@@ -25,9 +39,12 @@ unless the user sets LEGACY_ALCHEMY_TRACING=1 (R1.3).
 from __future__ import annotations
 
 import json
+import operator
 import os
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+import sys
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict
 
@@ -47,24 +64,44 @@ from legacy_alchemy.contracts.specs import (
     validate_review,
     validate_spec,
 )
+from legacy_alchemy.services.indexing import index_project
 from legacy_alchemy.services.query import STATE_DB, QueryService, load_query
 from legacy_alchemy.store import Store, open_store
 from legacy_alchemy.store.checkpoints import TransientStoreError, checkpoint_connection
-from legacy_alchemy.store.models import CitationInput, RuleInput
+from legacy_alchemy.store.models import CitationInput, RuleInput, SpecRow
 from legacy_alchemy.workflow import context as ctx
-from legacy_alchemy.workflow.runners import Runner, RunnerError, RunRequest
+from legacy_alchemy.workflow.lock import project_lock
+from legacy_alchemy.workflow.runners import Runner, RunnerError, RunRequest, Usage
 
 CHECKPOINT_DB = "workflow.db"
-THREAD_ID = "specs"
+THREAD_PREFIX = "specs-"
 #: three invalid outputs, two rejected reviews, or three changes of the source
 #: while an agent worked, and a module needs a human (R6.6)
 MAX_INVALID = 3
 MAX_REJECTED = 2
 MAX_STALE = 3
+#: The most agent calls one module can take before it is accepted or needs a
+#: human: 2 source changes + 2 invalid outputs + 1 rejected review are not
+#: final, a rejection needs a second Analyst attempt (2 saved specs), and the
+#: last call is final. 2 + 2 + 1 + 2 + 1 = 8.
+MAX_CALLS_PER_MODULE = (
+    (MAX_STALE - 1) + (MAX_INVALID - 1) + (MAX_REJECTED - 1) + MAX_REJECTED + 1
+)
 PROMPTS = Path(__file__).resolve().parents[1] / "resources" / "agents"
 
 Status = Literal["todo", "review", "accepted", "needs_human", "waiting"]
 FINISHED = frozenset({"accepted", "needs_human", "waiting"})
+#: every variable langsmith reads to decide whether to trace
+TRACING_VARIABLES = (
+    "LANGSMITH_TRACING_V2",
+    "LANGCHAIN_TRACING_V2",
+    "LANGSMITH_TRACING",
+    "LANGCHAIN_TRACING",
+)
+
+
+class NothingToApprove(RuntimeError):
+    """No run is waiting for approval."""
 
 
 def _merge(
@@ -75,10 +112,15 @@ def _merge(
 
 
 class SpecRunState(TypedDict, total=False):
+    #: given by `run_specs` when a thread starts: module -> feedback that
+    #: carries over from the previous run (a rejection at approval)
+    carry: dict[str, list[str]]
     units: list[list[str]]  # each unit: one module, or the files of a cycle
     depends: dict[str, list[int]]  # unit index -> the units it depends on
     waves: list[list[int]]  # unit indexes, dependencies first
     modules: Annotated[dict[str, dict[str, Any]], _merge]
+    calls: Annotated[int, operator.add]  # agent calls made in this thread
+    limited: bool  # dispatch held work back because of --max-calls
     approval: dict[str, Any]
 
 
@@ -96,13 +138,15 @@ class Options:
     workers: int = 2
     timeout_s: float = 600.0
     max_budget_usd: float | None = None
+    #: agent calls allowed in the whole run, counted across resumes
+    max_calls: int | None = None
     #: tests only: called after a spec is saved and committed, before the
     #: checkpoint (to kill the process exactly there)
     after_save: Callable[[str, int], None] | None = None
 
 
-def _new_progress() -> dict[str, Any]:
-    return {
+def _new_progress(**over: Any) -> dict[str, Any]:
+    p: dict[str, Any] = {
         "status": "todo",
         "invalid": 0,
         "rejected": 0,
@@ -112,19 +156,77 @@ def _new_progress() -> dict[str, Any]:
         "spec_id": None,
         "reason": "",
     }
+    p.update(over)
+    return p
 
 
 def tracing_off() -> None:
-    """Hosted tracing stays off unless the user opts in (R1.3)."""
+    """Hosted tracing stays off unless the user opts in (R1.3): every
+    variable langsmith reads is set to false, and langsmith's cache of them
+    is cleared if it was loaded."""
     if os.environ.get("LEGACY_ALCHEMY_TRACING") == "1":
         return
-    for name in ("LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2", "LANGCHAIN_TRACING"):
+    for name in TRACING_VARIABLES:
         os.environ[name] = "false"
+    utils = sys.modules.get("langsmith.utils")
+    cached = getattr(utils, "get_env_var", None)
+    if cached is not None and hasattr(cached, "cache_clear"):
+        cached.cache_clear()
+
+
+@contextmanager
+def _no_tracing() -> Iterator[None]:
+    tracing_off()
+    if os.environ.get("LEGACY_ALCHEMY_TRACING") == "1":
+        yield
+        return
+    from langsmith.run_helpers import tracing_context
+
+    with tracing_context(enabled=False):
+        yield
 
 
 # ---------------------------------------------------------------------------
-# Steps
+# Plan
 # ---------------------------------------------------------------------------
+
+
+def _source_root(store: Store, legacy_dir: Path) -> Path:
+    project = store.projects.get_by_root(str(legacy_dir.parent.resolve()))
+    if project is None:
+        raise RuntimeError("the project has not been analyzed yet")
+    return Path(project.source_root or project.root_path)
+
+
+def _cited(store: Store, spec_id: int) -> dict[str, str]:
+    return {c.path: c.file_sha256 for c in store.specs.citations(spec_id)}
+
+
+def _is_current(store: Store, root: Path, spec: SpecRow) -> bool:
+    return ctx.spec_is_current(
+        root, spec.module_path, spec.source_sha256, _cited(store, spec.id)
+    )
+
+
+def _carried(
+    store: Store, root: Path, project_id: int, module: str, carry: list[str]
+) -> dict[str, Any]:
+    """A module's progress at the start of a new plan: an accepted or
+    approved spec that is still current is kept without an agent call; a
+    changed one is marked stale and redone; anything else (no spec, a
+    rejected one, one that needed a human) is tried again, with *carry* as
+    feedback."""
+    specs = store.specs.for_module(project_id, module)
+    latest = specs[-1] if specs else None
+    if latest is None:
+        return _new_progress()
+    current = _is_current(store, root, latest)
+    if latest.status in ("accepted", "approved") and current:
+        return _new_progress(status="accepted", spec_id=latest.id)
+    if latest.status != "rejected" and not current:
+        store.specs.set_status(latest.id, "stale")
+        return _new_progress(feedback=["the source changed since the last spec"])
+    return _new_progress(feedback=list(carry))
 
 
 def _plan(options: Options) -> Callable[[SpecRunState], SpecRunState]:
@@ -133,8 +235,15 @@ def _plan(options: Options) -> Callable[[SpecRunState], SpecRunState]:
             return {}  # resumed: the plan is in the checkpoint
         import networkx as nx
 
+        store = open_store(options.legacy_dir / STATE_DB, backup=False)
+        try:
+            root = _source_root(store, options.legacy_dir)
+            index_project(store, root, project_root=options.legacy_dir.parent)
+        finally:
+            store.close()
         graph = load_query(options.legacy_dir)
         try:
+            pid = graph.project_id
             mods = ctx.modules(graph)
             fg = graph.file_graph().subgraph(mods).copy()
         finally:
@@ -154,14 +263,22 @@ def _plan(options: Options) -> Callable[[SpecRunState], SpecRunState]:
             sorted(index[b] for b in gen)
             for gen in nx.topological_generations(blocks.reverse(copy=True))
         ]
-        return {
-            "units": units,
-            "depends": depends,
-            "waves": waves,
-            "modules": {m: _new_progress() for m in mods},
-        }
+        carry = state.get("carry", {})
+        store = open_store(options.legacy_dir / STATE_DB, backup=False)
+        try:
+            store.begin_write()
+            modules = {m: _carried(store, root, pid, m, carry.get(m, [])) for m in mods}
+            store.commit()
+        finally:
+            store.close()
+        return {"units": units, "depends": depends, "waves": waves, "modules": modules}
 
     return plan
+
+
+# ---------------------------------------------------------------------------
+# Dispatch
+# ---------------------------------------------------------------------------
 
 
 def _blocked_by(state: SpecRunState, unit: int) -> str | None:
@@ -187,23 +304,26 @@ def _start_run(
     return store.runs.start(project_id, role, contract, data).id
 
 
+def _current_wave(state: SpecRunState) -> list[int] | None:
+    mods = state["modules"]
+    for w in state["waves"]:
+        if any(mods[m]["status"] not in FINISHED for u in w for m in state["units"][u]):
+            return w
+    return None
+
+
 def _dispatch(options: Options) -> Callable[[SpecRunState], SpecRunState]:
     def dispatch(state: SpecRunState) -> SpecRunState:
-        mods = state["modules"]
-        wave = next(
-            (
-                w
-                for w in state["waves"]
-                if any(
-                    mods[m]["status"] not in FINISHED
-                    for u in w
-                    for m in state["units"][u]
-                )
-            ),
-            None,
-        )
+        wave = _current_wave(state)
         if wave is None:
-            return {}
+            return {"limited": False}
+        mods = state["modules"]
+        left = (
+            None
+            if options.max_calls is None
+            else options.max_calls - state.get("calls", 0)
+        )
+        limited = False
         updates: dict[str, dict[str, Any]] = {}
         graph = load_query(options.legacy_dir)
         store = open_store(options.legacy_dir / STATE_DB, backup=False)
@@ -220,23 +340,31 @@ def _dispatch(options: Options) -> Callable[[SpecRunState], SpecRunState]:
                         p.update(status="waiting", reason=f"waits for {blocker}")
                         updates[m] = p
                         continue
-                    if p["status"] == "todo":
-                        data = _analyst_data(graph, store, state, unit, m, p)
-                        p["run_id"] = _start_run(
-                            store, pid, "analyst", ANALYST_INPUT, data
-                        )
-                    else:  # review
-                        data = _reviewer_data(store, p["spec_id"])
-                        p["run_id"] = _start_run(
-                            store, pid, "reviewer", REVIEWER_INPUT, data
-                        )
+                    if left is not None and left <= 0:
+                        limited = True
+                        continue
+                    try:
+                        if p["status"] == "todo":
+                            data = _analyst_data(graph, store, state, unit, m, p)
+                            role, contract = "analyst", ANALYST_INPUT
+                        else:  # review
+                            data = _reviewer_data(store, p["spec_id"])
+                            role, contract = "reviewer", REVIEWER_INPUT
+                    except FileNotFoundError as exc:
+                        p.update(status="needs_human", reason=f"missing: {exc}")
+                        updates[m] = p
+                        continue
+                    p["run_id"] = _start_run(store, pid, role, contract, data)
+                    if role == "reviewer":
                         store.specs.set_status(p["spec_id"], "in_review")
+                    if left is not None:
+                        left -= 1
                     updates[m] = p
             store.commit()
         finally:
             store.close()
             graph.close()
-        return {"modules": updates}
+        return {"modules": updates, "limited": limited}
 
     return dispatch
 
@@ -285,6 +413,11 @@ def _reviewer_data(store: Store, spec_id: int) -> dict[str, Any]:
     }
 
 
+# ---------------------------------------------------------------------------
+# Act
+# ---------------------------------------------------------------------------
+
+
 def _prompt(name: str, payload: Mapping[str, Any], prefix: str = "") -> str:
     template = (PROMPTS / f"{name}.md").read_text(encoding="utf-8")
     body = json.dumps(payload, indent=1, ensure_ascii=False)
@@ -292,8 +425,9 @@ def _prompt(name: str, payload: Mapping[str, Any], prefix: str = "") -> str:
 
 
 def _record_cost(
-    store: Store, pid: int, run_id: int, role: str, module: str, usage: Any
+    store: Store, pid: int, run_id: int, role: str, module: str, usage: Usage
 ) -> None:
+    """What the agent reported; a field it did not report stays NULL."""
     store.specs.add_cost(
         pid,
         run_id,
@@ -318,15 +452,20 @@ def _act(options: Options) -> Callable[[ActInput], SpecRunState]:
             root = Path(project.source_root or project.root_path)
             progress = dict(job["progress"], run_id=None)
             store.commit()  # no read transaction while the agent works
+            calls = 0
             if run.status == "started":
+                calls = 1
                 outcome = (
                     _analyse(options, store, run, root, job["module"])
                     if job["role"] == "analyst"
-                    else _review(options, store, run, job["module"])
+                    else _review(options, store, run, root, job["module"])
                 )
             else:  # finished before a crash: read it back, do not repeat it
                 outcome = run.output or {"outcome": "invalid", "errors": [run.error]}
-            return {"modules": {job["module"]: _advance(progress, outcome)}}
+            return {
+                "modules": {job["module"]: _advance(progress, outcome)},
+                "calls": calls,
+            }
         finally:
             store.close()
 
@@ -339,6 +478,28 @@ def _finish(
     store.runs.finish(run_id, status, output=outcome, error=error or None)
     store.commit()
     return outcome
+
+
+def _call(
+    options: Options,
+    store: Store,
+    run: Any,
+    request: RunRequest,
+    module: str,
+    failed: dict[str, Any],
+) -> Any:
+    """The agent's content, or None after recording a failed call. Usage is
+    recorded either way: what was reported, NULL otherwise."""
+    try:
+        result = options.runner.run(request)
+    except RunnerError as exc:
+        store.begin_write()
+        _record_cost(store, run.project_id, run.id, request.role, module, exc.usage)
+        _finish(store, run.id, "failed", {**failed, "errors": [str(exc)]}, str(exc))
+        return None
+    store.begin_write()  # everything from here on writes
+    _record_cost(store, run.project_id, run.id, request.role, module, result.usage)
+    return result
 
 
 def _analyse(
@@ -355,19 +516,11 @@ def _analyse(
         timeout_s=options.timeout_s,
         max_budget_usd=options.max_budget_usd,
     )
-    try:
-        result = options.runner.run(request)
-    except RunnerError as exc:
-        store.begin_write()
-        return _finish(
-            store,
-            run.id,
-            "failed",
-            {"outcome": "invalid", "errors": [str(exc)]},
-            str(exc),
-        )
-    store.begin_write()  # everything from here on writes
-    _record_cost(store, run.project_id, run.id, "analyst", module, result.usage)
+    result = _call(options, store, run, request, module, {"outcome": "invalid"})
+    if result is None:
+        assert run.id is not None
+        got = store.runs.get(run.id)
+        return dict(got.output) if got and got.output else {"outcome": "invalid"}
     try:
         spec = validate_spec(result.output, given)
     except ContractError as exc:
@@ -384,6 +537,12 @@ def _analyse(
     check = [ContextFile(path=p, sha256=hashes[p], lines=0) for p in {module, *cited}]
     changed = ctx.changed_since(root, check)
     if changed:
+        gone = [p for p in changed if ctx.disk_hash(root, p) is None]
+        if gone:
+            why = f"missing: {', '.join(sorted(gone))}"
+            return _finish(
+                store, run.id, "failed", {"outcome": "missing", "errors": [why]}, why
+            )
         why = f"changed while the agent worked: {', '.join(sorted(changed))}"
         return _finish(
             store, run.id, "failed", {"outcome": "stale", "errors": [why]}, why
@@ -417,12 +576,11 @@ def _analyse(
     return outcome
 
 
-def _review(options: Options, store: Store, run: Any, module: str) -> dict[str, Any]:
+def _review(
+    options: Options, store: Store, run: Any, root: Path, module: str
+) -> dict[str, Any]:
     data = dict(run.input)
-    spec_id = int(data.pop("spec_id"))
-    sources = data.pop("sources", {})
-    data.pop("module_path", None)
-    data.pop("spec_run_id", None)
+    spec_id = int(data["spec_id"])
     given = ReviewerInput.model_validate(
         {
             "run_id": run.id,
@@ -430,8 +588,6 @@ def _review(options: Options, store: Store, run: Any, module: str) -> dict[str, 
             "files": data["files"],
         }
     )
-    project = store.projects.get(run.project_id)
-    assert project is not None
     request = RunRequest(
         run_id=run.id,
         role="reviewer",
@@ -440,36 +596,25 @@ def _review(options: Options, store: Store, run: Any, module: str) -> dict[str, 
             {
                 "spec": given.spec.model_dump(mode="json"),
                 "files": data["files"],
-                "sources": sources,
+                "sources": data.get("sources", {}),
             },
         ),
         output_schema=ReviewContent.model_json_schema(),
-        workdir=Path(project.source_root or project.root_path),
+        workdir=root,
         timeout_s=options.timeout_s,
         max_budget_usd=options.max_budget_usd,
     )
-    try:
-        result = options.runner.run(request)
-    except RunnerError as exc:
-        store.begin_write()
-        return _finish(
-            store,
-            run.id,
-            "failed",
-            {"outcome": "invalid", "errors": [str(exc)]},
-            str(exc),
-        )
-    store.begin_write()  # everything from here on writes
-    _record_cost(store, run.project_id, run.id, "reviewer", module, result.usage)
+    # a failed review keeps its spec: only the review is repeated
+    failed = {"outcome": "invalid", "spec_id": spec_id}
+    result = _call(options, store, run, request, module, failed)
+    if result is None:
+        got = store.runs.get(run.id)
+        return dict(got.output) if got and got.output else failed
     try:
         review = validate_review(result.output, given)
     except ContractError as exc:
         return _finish(
-            store,
-            run.id,
-            "rejected",
-            {"outcome": "invalid", "errors": list(exc.errors), "spec_id": spec_id},
-            str(exc),
+            store, run.id, "rejected", {**failed, "errors": list(exc.errors)}, str(exc)
         )
     findings = [f.model_dump(mode="json") for f in review.findings]
     store.specs.save_review(spec_id, run.id, review.verdict, REVIEWER_OUTPUT, findings)
@@ -498,6 +643,8 @@ def _advance(progress: dict[str, Any], outcome: Mapping[str, Any]) -> dict[str, 
         p["status"] = "todo"
         if p["rejected"] >= MAX_REJECTED:
             p.update(status="needs_human", reason=f"{p['rejected']} rejected reviews")
+    elif kind == "missing":
+        p.update(status="needs_human", reason=str(outcome.get("errors", [""])[0]))
     elif kind == "stale":
         p["stale"] += 1
         p["feedback"] = list(outcome.get("errors", []))
@@ -530,7 +677,35 @@ def _route(state: SpecRunState) -> Any:
         for m, p in sorted(state.get("modules", {}).items())
         if p.get("run_id") is not None
     ]
-    return sends or "approve"
+    if sends:
+        return sends
+    return "pause" if state.get("limited") else "approve"
+
+
+# ---------------------------------------------------------------------------
+# Pause and approval
+# ---------------------------------------------------------------------------
+
+
+def _pause(state: SpecRunState) -> SpecRunState:
+    from langgraph.types import interrupt
+
+    interrupt({"kind": "limit", "calls": state.get("calls", 0)})
+    return {"limited": False}  # resumed by a later `run`
+
+
+def summarise(state: Mapping[str, Any]) -> dict[str, Any]:
+    by: dict[str, list[str]] = {s: [] for s in ("accepted", "needs_human", "waiting")}
+    for m, p in sorted(state.get("modules", {}).items()):
+        if p["status"] in by:
+            by[p["status"]].append(m)
+    return {
+        "kind": "approval",
+        **by,
+        "reasons": {
+            m: p["reason"] for m, p in state.get("modules", {}).items() if p["reason"]
+        },
+    }
 
 
 def _approve(options: Options) -> Callable[[SpecRunState], SpecRunState]:
@@ -543,39 +718,42 @@ def _approve(options: Options) -> Callable[[SpecRunState], SpecRunState]:
             answer = {"approve": False, "author": "", "reason": "no answer"}
         store = open_store(options.legacy_dir / STATE_DB, backup=False)
         try:
-            pid = store.projects.get_by_root(str(options.legacy_dir.parent.resolve()))
-            assert pid is not None
-            ids = [state["modules"][m]["spec_id"] for m in summary["accepted"]]
-            if answer.get("approve"):
-                for spec_id in ids:
-                    store.specs.set_status(spec_id, "approved")
-            verdict = "approved" if answer.get("approve") else "not approved"
+            store.begin_write()
+            project = store.projects.get_by_root(
+                str(options.legacy_dir.parent.resolve())
+            )
+            assert project is not None
+            root = Path(project.source_root or project.root_path)
+            decided: list[str] = []
+            stale: list[str] = []
+            for m in summary["accepted"]:
+                spec = store.specs.get(state["modules"][m]["spec_id"])
+                if spec is None:
+                    continue
+                if not _is_current(store, root, spec):
+                    store.specs.set_status(spec.id, "stale")
+                    stale.append(m)
+                    continue
+                store.specs.set_status(
+                    spec.id, "approved" if answer.get("approve") else "rejected"
+                )
+                decided.append(m)
+            verdict = "approved" if answer.get("approve") else "rejected"
+            body = f"specs {verdict}: {', '.join(decided) or 'none'}."
+            if stale:
+                body += f" Not decided, the source changed: {', '.join(stale)}."
             store.decisions.add(
-                pid.id,
+                project.id,
                 "decision",
-                f"specs {verdict}: {', '.join(summary['accepted']) or 'none'}. "
-                f"Reason: {answer.get('reason', '')}",
+                f"{body} Reason: {answer.get('reason', '')}",
                 author=str(answer.get("author", "")),
             )
             store.commit()
         finally:
             store.close()
-        return {"approval": dict(answer)}
+        return {"approval": {**answer, "decided": decided, "stale": stale}}
 
     return approve
-
-
-def summarise(state: Mapping[str, Any]) -> dict[str, Any]:
-    by: dict[str, list[str]] = {s: [] for s in ("accepted", "needs_human", "waiting")}
-    for m, p in sorted(state.get("modules", {}).items()):
-        if p["status"] in by:
-            by[p["status"]].append(m)
-    return {
-        **by,
-        "reasons": {
-            m: p["reason"] for m, p in state.get("modules", {}).items() if p["reason"]
-        },
-    }
 
 
 # ---------------------------------------------------------------------------
@@ -597,68 +775,138 @@ def _compile(options: Options, saver: Any) -> Any:
         input_schema=ActInput,
         retry_policy=RetryPolicy(max_attempts=3, retry_on=TransientStoreError),
     )
+    g.add_node("pause", _pause)
     g.add_node("approve", _approve(options))
     g.add_edge(START, "plan")
     g.add_edge("plan", "dispatch")
-    g.add_conditional_edges("dispatch", _route, ["act", "approve"])
+    g.add_conditional_edges("dispatch", _route, ["act", "pause", "approve"])
     g.add_edge("act", "dispatch")
+    g.add_edge("pause", "dispatch")
     g.add_edge("approve", END)
     return g.compile(checkpointer=saver)
 
 
 @dataclass(frozen=True)
 class RunReport:
-    """Where the run stopped. `awaiting_approval` holds the summary shown at
-    the approval pause."""
+    """Where the run stopped."""
 
     modules: dict[str, dict[str, Any]]
+    #: the summary shown at the approval pause, when the run waits there
     awaiting_approval: dict[str, Any] | None
     approval: dict[str, Any] | None
+    calls: int = 0
+    #: the run stopped at --max-calls; `run` continues it
+    limit_reached: bool = False
+    thread: str = ""
+    extra: dict[str, Any] = field(default_factory=dict)
 
 
-def _run(options: Options, value: Any) -> RunReport:
+def _config(thread: str, options: Options) -> dict[str, Any]:
+    return {
+        "configurable": {"thread_id": thread},
+        "max_concurrency": max(1, options.workers),
+        "recursion_limit": 10_000,
+    }
+
+
+def _pending(snapshot: Any) -> list[dict[str, Any]]:
+    return [
+        i.value
+        for t in snapshot.tasks
+        for i in getattr(t, "interrupts", ())
+        if isinstance(i.value, dict)
+    ]
+
+
+def _threads(graph: Any, options: Options) -> tuple[str, Any, str | None]:
+    """(the current thread, its snapshot, the thread before it). The current
+    thread is the first one that is not finished."""
+    n = 1
+    previous: str | None = None
+    while True:
+        thread = f"{THREAD_PREFIX}{n}"
+        snapshot = graph.get_state(_config(thread, options))
+        if not snapshot.values or snapshot.next:
+            return thread, snapshot, previous
+        previous, n = thread, n + 1
+
+
+def _report(graph: Any, thread: str, options: Options) -> RunReport:
+    snapshot = graph.get_state(_config(thread, options))
+    pending = _pending(snapshot)
+    values = snapshot.values
+    approval_wait = next((p for p in pending if p.get("kind") == "approval"), None)
+    limit = any(p.get("kind") == "limit" for p in pending)
+    return RunReport(
+        dict(values.get("modules", {})),
+        approval_wait,
+        values.get("approval"),
+        calls=int(values.get("calls", 0)),
+        limit_reached=limit,
+        thread=thread,
+    )
+
+
+@contextmanager
+def _graph(options: Options) -> Iterator[Any]:
     from langgraph.checkpoint.sqlite import SqliteSaver
 
-    tracing_off()
     conn = checkpoint_connection(options.legacy_dir / CHECKPOINT_DB)
     try:
-        saver = SqliteSaver(conn)
-        graph = _compile(options, saver)
-        config: dict[str, Any] = {
-            "configurable": {"thread_id": THREAD_ID},
-            "max_concurrency": max(1, options.workers),
-            "recursion_limit": 10_000,
-        }
-        if value is None and graph.get_state(config).next == ():
-            value = {}  # nothing to resume: a new run
-        graph.invoke(value, config)
-        snapshot = graph.get_state(config)
-        pending = [
-            i.value for t in snapshot.tasks for i in getattr(t, "interrupts", ())
-        ]
-        values = snapshot.values
-        return RunReport(
-            dict(values.get("modules", {})),
-            pending[0] if pending else None,
-            values.get("approval"),
-        )
+        yield _compile(options, SqliteSaver(conn))
     finally:
         conn.close()
 
 
+def _carry_from(
+    graph: Any, previous: str | None, options: Options
+) -> dict[str, list[str]]:
+    """Feedback for a new plan: the reason specs were rejected at approval."""
+    if previous is None:
+        return {}
+    values = graph.get_state(_config(previous, options)).values
+    approval = values.get("approval") or {}
+    if approval.get("approve", True):
+        return {}
+    author, reason = approval.get("author", ""), approval.get("reason", "")
+    why = f"Rejected at approval by {author}: {reason}"
+    return {m: [why] for m in approval.get("decided", [])}
+
+
 def run_specs(options: Options) -> RunReport:
-    """Run, or resume after a crash, the spec workflow of the project in
-    `options.legacy_dir`. Stops at the approval pause."""
-    return _run(options, None)
+    """Run the spec workflow of the project in `options.legacy_dir`: resume
+    the current run, or start a new one with a new plan. Stops at the
+    approval pause, or at --max-calls. One process at a time (RunLocked)."""
+    from langgraph.types import Command
+
+    with project_lock(options.legacy_dir), _no_tracing(), _graph(options) as graph:
+        thread, snapshot, previous = _threads(graph, options)
+        config = _config(thread, options)
+        pending = _pending(snapshot)
+        if any(p.get("kind") == "approval" for p in pending):
+            return _report(graph, thread, options)  # waits for `approve`
+        if any(p.get("kind") == "limit" for p in pending):
+            graph.invoke(Command(resume={"continue": True}), config)
+        elif snapshot.values:
+            graph.invoke(None, config)  # resume after a crash
+        else:
+            graph.invoke({"carry": _carry_from(graph, previous, options)}, config)
+        return _report(graph, thread, options)
 
 
 def approve_specs(
     options: Options, *, approve: bool, author: str, reason: str
 ) -> RunReport:
-    """Answer the approval pause."""
+    """Answer the approval pause. Starts no agent: when no run waits for
+    approval it raises NothingToApprove."""
     from langgraph.types import Command
 
-    return _run(
-        options,
-        Command(resume={"approve": approve, "author": author, "reason": reason}),
-    )
+    with project_lock(options.legacy_dir), _no_tracing(), _graph(options) as graph:
+        thread, snapshot, _previous = _threads(graph, options)
+        if not any(p.get("kind") == "approval" for p in _pending(snapshot)):
+            raise NothingToApprove("no run is waiting for approval")
+        graph.invoke(
+            Command(resume={"approve": approve, "author": author, "reason": reason}),
+            _config(thread, options),
+        )
+        return _report(graph, thread, options)
