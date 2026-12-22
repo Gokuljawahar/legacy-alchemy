@@ -22,6 +22,11 @@ dependencies = [
     "ziglang>=0.13",       # C compiler used by grammars.py to build tree-sitter grammars
 ]
 
+[project.urls]
+Homepage = "https://github.com/Gokuljawahar/legacy-alchemy"
+Issues = "https://github.com/Gokuljawahar/legacy-alchemy/issues"
+Changelog = "https://github.com/Gokuljawahar/legacy-alchemy/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0",
@@ -44,7 +49,7 @@ line-length = 88
 extend-exclude = ["tests/fixtures", "tests/parsers/fixtures"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP"]
+select = ["B", "C4", "E", "F", "I", "UP"]
 
 [tool.mypy]
 python_version = "3.11"

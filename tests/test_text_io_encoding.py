@@ -72,9 +72,7 @@ def test_detector_flags_each_style() -> None:
     assert text_io_violations("p.read_text('utf-8')") == []
     assert text_io_violations("p.write_text(s)") != []
     assert text_io_violations("p.write_text(s, encoding='utf-8')") != []
-    assert (
-        text_io_violations("p.write_text(s, encoding='utf-8', newline='\\n')") == []
-    )
+    assert text_io_violations("p.write_text(s, encoding='utf-8', newline='\\n')") == []
     assert text_io_violations("open(p)") != []
     assert text_io_violations("open(p, 'r')") != []
     assert text_io_violations("open(p, 'rb')") == []

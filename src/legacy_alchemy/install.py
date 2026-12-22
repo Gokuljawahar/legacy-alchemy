@@ -119,8 +119,8 @@ def _read_mcp_json(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {}
     try:
-        # utf-8-sig: editors on Windows often save JSON with a byte order mark.
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        # Editors on Windows often save JSON with a byte order mark; drop it.
+        data = json.loads(path.read_text(encoding="utf-8").removeprefix("\ufeff"))
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise InstallError(
             f"{path} is not valid JSON ({exc}). Fix or remove it, then run "

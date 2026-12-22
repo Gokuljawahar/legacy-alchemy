@@ -71,7 +71,11 @@ def load_migrations(package: str = MIGRATIONS_PACKAGE) -> list[Migration]:
         if match is None:
             continue
         found.append(
-            Migration(int(match.group(1)), match.group(2), entry.read_text("utf-8"))
+            Migration(
+                int(match.group(1)),
+                match.group(2),
+                entry.read_text(encoding="utf-8"),
+            )
         )
     return _validated(sorted(found, key=lambda m: m.version))
 

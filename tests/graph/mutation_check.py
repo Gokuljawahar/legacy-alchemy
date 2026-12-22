@@ -140,9 +140,9 @@ MUTATIONS = [
         "cobol.py",
         "        if len(found) == 1:\n"
         '            return edge("CALLS", src, text, line, '
-        'found[0], found_label, found_reason)',
+        "found[0], found_label, found_reason)",
         '        if found:\n            return edge("CALLS", src, text, line, '
-        'found[0], found_label, found_reason)',
+        "found[0], found_label, found_reason)",
     ),
     Mutation(
         "COBOL: reassigned variable treated as its VALUE",

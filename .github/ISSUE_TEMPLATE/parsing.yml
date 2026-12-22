@@ -1,6 +1,6 @@
 name: Wrong or missing parsing result
 description: A program, call, include or data access is missing or wrong
-labels: [bug]
+labels: [bug, language]
 body:
   - type: input
     id: language

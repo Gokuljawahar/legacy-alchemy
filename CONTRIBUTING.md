@@ -1,58 +1,101 @@
 # Contributing
 
-Knowledge of a legacy language is as valuable here as Python. If you know COBOL, PowerBuilder, PL/SQL, VB6 or ABAP, a small sample with the correct answer is a real contribution.
+Thank you for helping to modernize legacy code. First-time contributors are welcome.
 
-## Setup
+You do not have to write Python. A small COBOL, PowerBuilder, PL/SQL, VB6 or ABAP sample with the correct answer is one of the most useful contributions.
+
+By taking part you agree to the [code of conduct](CODE_OF_CONDUCT.md) and the [AI policy](AI_POLICY.md).
+
+## 1. Find or raise an issue
+
+- **Start here:** [good first issues](https://github.com/Gokuljawahar/legacy-alchemy/labels/good%20first%20issue) or [help wanted](https://github.com/Gokuljawahar/legacy-alchemy/labels/help%20wanted).
+- **Claim it** by commenting, and wait to be assigned so that two people do not do the same work. If there is no activity for 14 days, someone else may take it.
+- **Raise a new one** with a [template](https://github.com/Gokuljawahar/legacy-alchemy/issues/new/choose). Search first. One problem per issue.
+- **Typos and small documentation fixes** need no issue.
+- **Larger changes**, new dependencies, and changes to CLI commands or MCP tools must be agreed in an issue before you write code.
+- **Security problems** are reported privately. See [SECURITY.md](SECURITY.md).
+
+Issues labelled `status: blocked` or `status: in progress` are not ready to be picked up.
+
+## 2. Set up
+
+You need Python 3.11+, git and [uv](https://docs.astral.sh/uv/). Fork the repository on GitHub, then:
 
 ```bash
-uv venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+git clone https://github.com/<your-name>/legacy-alchemy.git
+cd legacy-alchemy
+git remote add upstream https://github.com/Gokuljawahar/legacy-alchemy.git
+uv venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 uv pip install -e ".[dev]"
-
-pytest                     # add -m "not slow" for a quick run
-ruff check src tests
-mypy src
+pytest -m "not slow" --no-cov
 ```
 
-Some tests skip until you run `legacy-alchemy grammars build powerbuilder`.
+Some tests are skipped until you build a grammar: `legacy-alchemy grammars build powerbuilder`.
 
-## Workflow
+If tests fail on a fresh copy, check [the latest run on `main`](https://github.com/Gokuljawahar/legacy-alchemy/actions/workflows/ci.yml?query=branch%3Amain) to see whether the failure is known.
 
-1. Pick an issue and comment on it. For anything larger than a small fix, agree on the approach there first.
-2. Fork, and branch from `main`. One topic per pull request.
-3. Add a test that fails without your change.
-4. Open the pull request and fill in the template.
+### Using an AI agent
 
-AI-assisted contributions are welcome. You are responsible for understanding and testing what you submit.
+Start it in the repository root. [`AGENTS.md`](AGENTS.md) holds the project rules, and `.agents/skills/` holds step-by-step procedures. For example:
 
-## Rules the design depends on
+> Read AGENTS.md. Work on issue #8 using the add-language procedure. Show me your plan first.
 
-- Parsers and the resolver are deterministic: no model, network or file access.
-- No LLM SDK and no API keys. Reasoning belongs to the user's agent.
-- A guess is labelled `heuristic`. If several targets are equally likely, return `unresolved`. A missing edge is better than a wrong one.
-- New dependencies need agreement in an issue.
-- **Only submit code you have the right to share.** Never paste an employer's or client's source. Write a small synthetic sample instead.
+Then read the result yourself. You are responsible for it.
 
-See the [architecture](docs/ARCHITECTURE.md) for the reasons.
+## 3. Make the change
+
+```bash
+git fetch upstream
+git switch -c fix/short-description upstream/main
+```
+
+- Name branches `feat/`, `fix/`, `docs/`, `test/`, `refactor/` or `chore/` plus a short description.
+- Follow the [coding standards](docs/CODING_STANDARDS.md).
+- Add a test that fails without your change.
+
+Before you push:
+
+```bash
+ruff check src tests
+ruff format src tests
+mypy src
+pytest
+```
+
+Command help, MCP tools and output are compared with files in `tests/snapshots/` and `tests/expected/`. After an **intended** change, update them and explain the difference in the pull request:
+
+```bash
+UPDATE_SNAPSHOTS=1 pytest tests/test_snapshots.py tests/test_expected_output.py --no-cov
+# PowerShell: $env:UPDATE_SNAPSHOTS=1; pytest ...; Remove-Item Env:UPDATE_SNAPSHOTS
+```
+
+## 4. Open a pull request
+
+1. Push to your fork and open a pull request against `main`. Open it as a **draft** if you want early feedback.
+2. Use a title like `fix: handle empty COBOL paragraphs`. The types are `feat`, `fix`, `docs`, `test`, `refactor` and `chore`.
+3. Fill in the template and link the issue with `Closes #123`.
+4. Leave "Allow edits by maintainers" on.
+
+**What happens next**
+
+- For your first contribution, a maintainer has to start the automated checks, so they may show as waiting.
+- `lint` must pass. Other checks should show no new failures compared with `main`.
+- We aim to reply within a week. If you hear nothing, a polite reminder is fine.
+- Push fixes as new commits. Do not force-push after a review has started, because it hides what changed.
+- Contributor pull requests are squashed into one commit, so your local history does not have to be tidy.
+- Pull requests that wait 30 days for their author may be closed. You can always reopen them.
 
 ## Add a language
 
-The parser layer is being unified (milestone M1), so the steps for tests will change. For now:
+Follow [the add-language procedure](.agents/skills/add-language/SKILL.md). It is written for people as well as agents.
 
-1. Find a tree-sitter grammar with a permissive licence. Check whether it is already in `src/legacy_alchemy/languages/catalog.toml`.
-2. Add or update the catalog entry, with the grammar pinned to a commit.
-3. Write `src/legacy_alchemy/languages/queries/<language>.scm`. The capture names are documented at the top of `src/legacy_alchemy/parsing.py`; `cobol.scm` is a good example.
-4. Add tests modelled on `tests/test_powerbuilder.py`.
+## Licence and samples
 
-## Snapshots
+Your contribution is licensed under the project's [MIT license](LICENSE). There is no separate agreement to sign.
 
-CLI help, MCP tools and command output are compared with files in `tests/snapshots/` and `tests/expected/`. After an intended change:
+**Only submit what you have the right to share.** Legacy code usually belongs to an employer or client, so write a small synthetic sample instead of copying real code, even if you rename things.
 
-```bash
-UPDATE_SNAPSHOTS=1 pytest tests/test_snapshots.py tests/test_expected_output.py
-```
+## Questions
 
-Review the diff and explain it in the pull request.
-
-## Conduct
-
-Be respectful, assume good intent, and criticise code rather than people. Harassment is not tolerated. Report problems privately to the maintainer through their GitHub profile.
+Ask in [Discussions](https://github.com/Gokuljawahar/legacy-alchemy/discussions). No question is too basic.
