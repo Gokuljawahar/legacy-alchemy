@@ -1,0 +1,30 @@
+name: Wrong or missing parsing result
+description: A program, call, include or data access is missing or wrong
+labels: [bug]
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Language and dialect
+      placeholder: IBM Enterprise COBOL
+    validations: { required: true }
+  - type: textarea
+    id: sample
+    attributes:
+      label: Smallest sample that shows the problem
+      description: Write a synthetic sample. Do not paste code you may not share.
+      render: text
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should be found, and what was found?
+      placeholder: "Line 12 should be a call to CUSTUPD. No call is reported."
+    validations: { required: true }
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: Permission
+      options:
+        - label: I may share this sample, and it can be used as an MIT-licensed test fixture.
+          required: true
