@@ -54,6 +54,11 @@ class RunnerTimeout(RunnerError):
     pass
 
 
+class RunnerStopped(Exception):
+    """`Runner.stop` was called (Ctrl+C): the call was stopped or never
+    started. Not a failed attempt; the next run makes the call again."""
+
+
 @dataclass(frozen=True)
 class RunRequest:
     run_id: int
@@ -94,6 +99,10 @@ class Runner(Protocol):
 
     def run(self, request: RunRequest) -> RunResult: ...
 
+    def stop(self) -> None:
+        """Stop every running call and refuse new ones (RunnerStopped)."""
+        ...
+
 
 # ---------------------------------------------------------------------------
 # Fake
@@ -120,8 +129,14 @@ class FakeRunner:
         self.active = 0
         self.max_active = 0
         self.requests: list[RunRequest] = []
+        self.stopped = threading.Event()
+
+    def stop(self) -> None:
+        self.stopped.set()
 
     def run(self, request: RunRequest) -> RunResult:
+        if self.stopped.is_set():
+            raise RunnerStopped("stopped")
         with self._lock:
             self.active += 1
             self.max_active = max(self.max_active, self.active)
@@ -175,6 +190,18 @@ class ClaudeCodeRunner:
         self.command = tuple(command)
         self.model = model
         self._env = dict(env) if env is not None else None
+        self._stopped = threading.Event()
+        self._live: set[subprocess.Popen[str]] = set()
+        self._live_lock = threading.Lock()
+
+    def stop(self) -> None:
+        """Ctrl+C reaches only our process: the agent runs in its own process
+        group, so it is stopped here, with everything it started."""
+        self._stopped.set()
+        with self._live_lock:
+            live = list(self._live)
+        for proc in live:
+            _kill_tree(proc)
 
     def arguments(self, request: RunRequest) -> list[str]:
         tools = ",".join(request.tools)
@@ -206,6 +233,8 @@ class ClaudeCodeRunner:
         return args
 
     def run(self, request: RunRequest) -> RunResult:
+        if self._stopped.is_set():
+            raise RunnerStopped("stopped (Ctrl+C); no new agent is started")
         args = self.arguments(request)
         popen: dict[str, Any] = {}
         if sys.platform == "win32":
@@ -227,14 +256,28 @@ class ClaudeCodeRunner:
             )
         except OSError as exc:
             raise RunnerError(f"cannot start {args[0]}: {exc}") from exc
+        with self._live_lock:
+            self._live.add(proc)
         try:
-            out, err = proc.communicate(request.prompt, timeout=request.timeout_s)
-        except subprocess.TimeoutExpired as exc:
-            _kill_tree(proc)
-            proc.communicate()
-            raise RunnerTimeout(
-                f"no result within {request.timeout_s:g} s; the agent was stopped"
-            ) from exc
+            if self._stopped.is_set():  # stop() ran while this one started
+                _kill_tree(proc)
+            try:
+                out, err = proc.communicate(request.prompt, timeout=request.timeout_s)
+            except subprocess.TimeoutExpired as exc:
+                _kill_tree(proc)
+                proc.communicate()
+                raise RunnerTimeout(
+                    f"no result within {request.timeout_s:g} s; the agent was stopped"
+                ) from exc
+            except (BrokenPipeError, OSError):
+                if not self._stopped.is_set():
+                    raise
+                proc.wait()
+        finally:
+            with self._live_lock:
+                self._live.discard(proc)
+        if self._stopped.is_set():
+            raise RunnerStopped("stopped (Ctrl+C); the next run makes this call again")
         if proc.returncode != 0:
             raise RunnerError(
                 f"exit code {proc.returncode}: {(err or out).strip()[:500]}",

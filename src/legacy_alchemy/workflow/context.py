@@ -115,8 +115,9 @@ def disk_hash(root: Path, relative_path: str) -> str | None:
 def spec_is_current(
     root: Path, module_path: str, source_sha256: str, cited: Mapping[str, str]
 ) -> bool:
-    """True when the module and every file a spec cites still hash as they
-    did when the spec was written (*cited*: path -> hash)."""
+    """True when the module and every file in *cited* (path -> hash: the
+    files the Analyst was given and the files the spec cites) still hash as
+    they did when the spec was written."""
     if disk_hash(root, module_path) != source_sha256:
         return False
     return all(disk_hash(root, p) == sha for p, sha in cited.items())

@@ -16,16 +16,23 @@ LangGraph thread (`specs-1`, `specs-2`, ...) and starts with a new plan.
 - **dispatch** starts an `agent_runs` row for each module that is ready in the
   current wave, so the run id exists, and is in the checkpoint, before the
   agent starts. A unit that depends on a module needing a human waits. It
-  starts no more calls than `--max-calls` leaves, and a module whose file is
-  gone needs a human.
-- **act** makes one agent call (Analyst or Reviewer) for one module,
-  validates it against its contract, and saves the result. It is idempotent:
-  a run that already finished is read back, never repeated, so a crash between
-  saving and checkpointing neither repeats the agent nor adds an attempt.
-- **pause** stops the run cleanly when `--max-calls` is reached; the next
-  `run` continues it, and the count goes on.
-- **approve** waits with `interrupt` for `approve_specs`. A spec whose module
-  or cited files changed since it was written is marked stale, not approved.
+  starts no more calls than the run's limit leaves, and a module whose file
+  is gone needs a human.
+- **act** counts the call (`CallBudget`, committed before the agent starts,
+  so a killed call counts), makes one agent call (Analyst or Reviewer) for
+  one module, validates it against its contract, and saves the result. It is
+  idempotent: a run that already finished is read back, never repeated, so a
+  crash between saving and checkpointing neither repeats the agent nor adds
+  an attempt.
+- **pause** stops the run cleanly at its call limit, which is saved with the
+  run; only a `run` with a higher `--max-calls` continues it.
+- **approve** waits with `interrupt` for `approve_specs`. A spec whose module,
+  given files or cited files changed since it was written is marked stale,
+  not approved.
+
+Ctrl+C stops the running agents (`Runner.stop`; they are in their own process
+group, so Ctrl+C does not reach them) and starts no new one. The stopped
+calls are made again by the next `run`.
 
 LangGraph provides the parallelism (`Send`, `max_concurrency`), the resume
 (`SqliteSaver`), the retries of a busy database (`RetryPolicy`) and the pauses
@@ -39,9 +46,9 @@ unless the user sets LEGACY_ALCHEMY_TRACING=1 (R1.3).
 from __future__ import annotations
 
 import json
-import operator
 import os
 import sys
+import threading
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -67,11 +74,21 @@ from legacy_alchemy.contracts.specs import (
 from legacy_alchemy.services.indexing import index_project
 from legacy_alchemy.services.query import STATE_DB, QueryService, load_query
 from legacy_alchemy.store import Store, open_store
-from legacy_alchemy.store.checkpoints import TransientStoreError, checkpoint_connection
+from legacy_alchemy.store.checkpoints import (
+    CallBudget,
+    TransientStoreError,
+    checkpoint_connection,
+)
 from legacy_alchemy.store.models import CitationInput, RuleInput, SpecRow
 from legacy_alchemy.workflow import context as ctx
 from legacy_alchemy.workflow.lock import project_lock
-from legacy_alchemy.workflow.runners import Runner, RunnerError, RunRequest, Usage
+from legacy_alchemy.workflow.runners import (
+    Runner,
+    RunnerError,
+    RunnerStopped,
+    RunRequest,
+    Usage,
+)
 
 CHECKPOINT_DB = "workflow.db"
 THREAD_PREFIX = "specs-"
@@ -119,7 +136,6 @@ class SpecRunState(TypedDict, total=False):
     depends: dict[str, list[int]]  # unit index -> the units it depends on
     waves: list[list[int]]  # unit indexes, dependencies first
     modules: Annotated[dict[str, dict[str, Any]], _merge]
-    calls: Annotated[int, operator.add]  # agent calls made in this thread
     limited: bool  # dispatch held work back because of --max-calls
     approval: dict[str, Any]
 
@@ -202,10 +218,18 @@ def _cited(store: Store, spec_id: int) -> dict[str, str]:
     return {c.path: c.file_sha256 for c in store.specs.citations(spec_id)}
 
 
+def _given(store: Store, spec: SpecRow) -> dict[str, str]:
+    """Every file the Analyst was given for this spec: path -> hash then."""
+    run = store.runs.get(spec.run_id)
+    files = run.input.get("files", []) if run and isinstance(run.input, dict) else []
+    return {str(f["path"]): str(f["sha256"]) for f in files}
+
+
 def _is_current(store: Store, root: Path, spec: SpecRow) -> bool:
-    return ctx.spec_is_current(
-        root, spec.module_path, spec.source_sha256, _cited(store, spec.id)
-    )
+    """The module, every file the Analyst was given (a copybook no rule cites
+    can still matter) and every cited file hash as they did."""
+    files = {**_given(store, spec), **_cited(store, spec.id)}
+    return ctx.spec_is_current(root, spec.module_path, spec.source_sha256, files)
 
 
 def _carried(
@@ -312,17 +336,25 @@ def _current_wave(state: SpecRunState) -> list[int] | None:
     return None
 
 
-def _dispatch(options: Options) -> Callable[[SpecRunState], SpecRunState]:
+def _thread() -> str:
+    """The LangGraph thread of the node that is running."""
+    from langgraph.config import get_config
+
+    return str(get_config()["configurable"]["thread_id"])
+
+
+def _dispatch(
+    options: Options, budget: CallBudget, stop: threading.Event
+) -> Callable[..., SpecRunState]:
     def dispatch(state: SpecRunState) -> SpecRunState:
+        if stop.is_set():
+            raise RunnerStopped("stopped (Ctrl+C)")
         wave = _current_wave(state)
         if wave is None:
             return {"limited": False}
         mods = state["modules"]
-        left = (
-            None
-            if options.max_calls is None
-            else options.max_calls - state.get("calls", 0)
-        )
+        spent = budget.get(_thread())
+        left = None if spent.max_calls is None else spent.max_calls - spent.calls
         limited = False
         updates: dict[str, dict[str, Any]] = {}
         graph = load_query(options.legacy_dir)
@@ -441,7 +473,9 @@ def _record_cost(
     )
 
 
-def _act(options: Options) -> Callable[[ActInput], SpecRunState]:
+def _act(
+    options: Options, budget: CallBudget, stop: threading.Event
+) -> Callable[..., SpecRunState]:
     def act(job: ActInput) -> SpecRunState:
         store = open_store(options.legacy_dir / STATE_DB, backup=False)
         try:
@@ -452,9 +486,14 @@ def _act(options: Options) -> Callable[[ActInput], SpecRunState]:
             root = Path(project.source_root or project.root_path)
             progress = dict(job["progress"], run_id=None)
             store.commit()  # no read transaction while the agent works
-            calls = 0
             if run.status == "started":
-                calls = 1
+                if stop.is_set():
+                    raise RunnerStopped("stopped (Ctrl+C)")
+                # counted and committed before the agent starts, so a call
+                # whose process is killed still counts
+                if not budget.take(_thread()):
+                    # --max-calls: the run stays started; dispatch reuses it
+                    return {"modules": {job["module"]: progress}}
                 outcome = (
                     _analyse(options, store, run, root, job["module"])
                     if job["role"] == "analyst"
@@ -462,10 +501,7 @@ def _act(options: Options) -> Callable[[ActInput], SpecRunState]:
                 )
             else:  # finished before a crash: read it back, do not repeat it
                 outcome = run.output or {"outcome": "invalid", "errors": [run.error]}
-            return {
-                "modules": {job["module"]: _advance(progress, outcome)},
-                "calls": calls,
-            }
+            return {"modules": {job["module"]: _advance(progress, outcome)}}
         finally:
             store.close()
 
@@ -531,10 +567,14 @@ def _analyse(
             {"outcome": "invalid", "errors": list(exc.errors)},
             str(exc),
         )
-    # the module and every cited file, hashed on disk again (not the echo)
+    # every file the agent was given, cited or not, hashed on disk again
+    # (not the echo)
     hashes = {f.path: f.sha256 for f in given.files}
     cited = cited_files(spec, given)
-    check = [ContextFile(path=p, sha256=hashes[p], lines=0) for p in {module, *cited}]
+    check = [
+        ContextFile(path=p, sha256=hashes[p], lines=0)
+        for p in sorted({module, *cited, *hashes})
+    ]
     changed = ctx.changed_since(root, check)
     if changed:
         gone = [p for p in changed if ctx.disk_hash(root, p) is None]
@@ -690,8 +730,8 @@ def _route(state: SpecRunState) -> Any:
 def _pause(state: SpecRunState) -> SpecRunState:
     from langgraph.types import interrupt
 
-    interrupt({"kind": "limit", "calls": state.get("calls", 0)})
-    return {"limited": False}  # resumed by a later `run`
+    interrupt({"kind": "limit"})
+    return {"limited": False}  # resumed by a later `run` with a higher limit
 
 
 def summarise(state: Mapping[str, Any]) -> dict[str, Any]:
@@ -761,17 +801,19 @@ def _approve(options: Options) -> Callable[[SpecRunState], SpecRunState]:
 # ---------------------------------------------------------------------------
 
 
-def _compile(options: Options, saver: Any) -> Any:
+def _compile(
+    options: Options, saver: Any, budget: CallBudget, stop: threading.Event
+) -> Any:
     from langgraph.graph import END, START, StateGraph
     from langgraph.types import RetryPolicy
 
     # LangGraph's add_node overloads do not type closures like these; Any here only.
     g: Any = StateGraph(SpecRunState)
     g.add_node("plan", _plan(options))
-    g.add_node("dispatch", _dispatch(options))
+    g.add_node("dispatch", _dispatch(options, budget, stop))
     g.add_node(
         "act",
-        _act(options),
+        _act(options, budget, stop),
         input_schema=ActInput,
         retry_policy=RetryPolicy(max_attempts=3, retry_on=TransientStoreError),
     )
@@ -794,10 +836,13 @@ class RunReport:
     #: the summary shown at the approval pause, when the run waits there
     awaiting_approval: dict[str, Any] | None
     approval: dict[str, Any] | None
+    #: agent calls this run has started, killed ones included
     calls: int = 0
-    #: the run stopped at --max-calls; `run` continues it
+    #: the run stopped at its call limit; only a higher --max-calls continues
     limit_reached: bool = False
     thread: str = ""
+    #: the limit saved with the run (None: none)
+    max_calls: int | None = None
     extra: dict[str, Any] = field(default_factory=dict)
 
 
@@ -831,29 +876,33 @@ def _threads(graph: Any, options: Options) -> tuple[str, Any, str | None]:
         previous, n = thread, n + 1
 
 
-def _report(graph: Any, thread: str, options: Options) -> RunReport:
+def _report(graph: Any, thread: str, options: Options, budget: CallBudget) -> RunReport:
     snapshot = graph.get_state(_config(thread, options))
     pending = _pending(snapshot)
     values = snapshot.values
     approval_wait = next((p for p in pending if p.get("kind") == "approval"), None)
     limit = any(p.get("kind") == "limit" for p in pending)
+    spent = budget.get(thread)
     return RunReport(
         dict(values.get("modules", {})),
         approval_wait,
         values.get("approval"),
-        calls=int(values.get("calls", 0)),
+        calls=spent.calls,
         limit_reached=limit,
         thread=thread,
+        max_calls=spent.max_calls,
     )
 
 
 @contextmanager
-def _graph(options: Options) -> Iterator[Any]:
+def _graph(
+    options: Options, budget: CallBudget, stop: threading.Event
+) -> Iterator[Any]:
     from langgraph.checkpoint.sqlite import SqliteSaver
 
     conn = checkpoint_connection(options.legacy_dir / CHECKPOINT_DB)
     try:
-        yield _compile(options, SqliteSaver(conn))
+        yield _compile(options, SqliteSaver(conn), budget, stop)
     finally:
         conn.close()
 
@@ -873,25 +922,77 @@ def _carry_from(
     return {m: [why] for m in approval.get("decided", [])}
 
 
+def _invoke(
+    graph: Any,
+    payload: Any,
+    config: Mapping[str, Any],
+    runner: Runner,
+    stop: threading.Event,
+) -> None:
+    """`graph.invoke` in a worker thread, so that Ctrl+C reaches this one at
+    once (a blocked wait may not see it, on Windows above all). On Ctrl+C the
+    agents are stopped, which Ctrl+C does not reach in their own process
+    group, no new call starts, and the KeyboardInterrupt goes on. The stopped
+    calls stay `started` in the checkpoint; the next `run` makes them again."""
+    failure: list[BaseException] = []
+
+    def work() -> None:
+        try:
+            graph.invoke(payload, config)
+        except BaseException as exc:  # handed to the caller below
+            failure.append(exc)
+
+    worker = threading.Thread(target=work, name="legacy-alchemy-run", daemon=True)
+    worker.start()
+    try:
+        while worker.is_alive():
+            worker.join(0.2)
+    except KeyboardInterrupt:
+        stop.set()
+        runner.stop()
+        while worker.is_alive():
+            worker.join(0.2)
+        raise
+    if failure:
+        raise failure[0]
+
+
 def run_specs(options: Options) -> RunReport:
     """Run the spec workflow of the project in `options.legacy_dir`: resume
     the current run, or start a new one with a new plan. Stops at the
-    approval pause, or at --max-calls. One process at a time (RunLocked)."""
+    approval pause, or at the run's call limit. One process at a time
+    (RunLocked).
+
+    The limit is saved with the run: `options.max_calls` replaces it, None
+    keeps it. A run at its limit makes no call until the limit is raised."""
     from langgraph.types import Command
 
-    with project_lock(options.legacy_dir), _no_tracing(), _graph(options) as graph:
+    budget = CallBudget(options.legacy_dir / CHECKPOINT_DB)
+    stop = threading.Event()
+    with (
+        project_lock(options.legacy_dir),
+        _no_tracing(),
+        _graph(options, budget, stop) as graph,
+    ):
         thread, snapshot, previous = _threads(graph, options)
         config = _config(thread, options)
         pending = _pending(snapshot)
         if any(p.get("kind") == "approval" for p in pending):
-            return _report(graph, thread, options)  # waits for `approve`
+            return _report(graph, thread, options, budget)  # waits for `approve`
+        if not snapshot.values:
+            budget.start(thread, options.max_calls)
+        elif options.max_calls is not None:
+            budget.set_limit(thread, options.max_calls)
         if any(p.get("kind") == "limit" for p in pending):
-            graph.invoke(Command(resume={"continue": True}), config)
+            if budget.get(thread).reached:
+                return _report(graph, thread, options, budget)
+            payload: Any = Command(resume={"continue": True})
         elif snapshot.values:
-            graph.invoke(None, config)  # resume after a crash
+            payload = None  # resume after a crash or Ctrl+C
         else:
-            graph.invoke({"carry": _carry_from(graph, previous, options)}, config)
-        return _report(graph, thread, options)
+            payload = {"carry": _carry_from(graph, previous, options)}
+        _invoke(graph, payload, config, options.runner, stop)
+        return _report(graph, thread, options, budget)
 
 
 def approve_specs(
@@ -901,7 +1002,12 @@ def approve_specs(
     approval it raises NothingToApprove."""
     from langgraph.types import Command
 
-    with project_lock(options.legacy_dir), _no_tracing(), _graph(options) as graph:
+    budget = CallBudget(options.legacy_dir / CHECKPOINT_DB)
+    with (
+        project_lock(options.legacy_dir),
+        _no_tracing(),
+        _graph(options, budget, threading.Event()) as graph,
+    ):
         thread, snapshot, _previous = _threads(graph, options)
         if not any(p.get("kind") == "approval" for p in _pending(snapshot)):
             raise NothingToApprove("no run is waiting for approval")
@@ -909,4 +1015,4 @@ def approve_specs(
             Command(resume={"approve": approve, "author": author, "reason": reason}),
             _config(thread, options),
         )
-        return _report(graph, thread, options)
+        return _report(graph, thread, options, budget)

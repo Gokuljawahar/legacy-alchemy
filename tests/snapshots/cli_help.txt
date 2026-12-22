@@ -166,7 +166,9 @@ Options:
                                 Claude Code).  [x>=0.01]
   --model TEXT                  Claude Code model (default: its own).
   --max-calls INTEGER RANGE     Most agent calls for the whole run, counted
-                                across resumes.  [x>=1]
+                                across resumes and saved with the run. A plain
+                                `run` keeps it; give a higher one to continue.
+                                [x>=1]
   --yes                         Start without asking first.
   --help                        Show this message and exit.
 

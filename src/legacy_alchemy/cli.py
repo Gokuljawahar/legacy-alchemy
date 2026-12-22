@@ -728,9 +728,13 @@ def _print_run(report: Any) -> None:
         table.add_row(module, p["status"], p.get("reason", ""))
     console.print(table)
     if report.limit_reached:
+        limit = report.max_calls
         console.print(
-            f"\n  Stopped at {report.calls} agent calls (--max-calls). "
-            "[bold cyan]legacy-alchemy run[/] continues it; the count goes on.\n"
+            f"\n  Stopped at this run's limit of {limit} agent calls "
+            f"({report.calls} made). A plain [bold cyan]legacy-alchemy run[/] "
+            "keeps this limit; to continue, raise it with "
+            f"[bold cyan]legacy-alchemy run --max-calls N[/] with N higher than "
+            f"{limit}.\n"
         )
     if report.awaiting_approval is not None:
         console.print(
@@ -766,7 +770,10 @@ def _print_run(report: Any) -> None:
     "--max-calls",
     type=click.IntRange(min=1),
     default=None,
-    help="Most agent calls for the whole run, counted across resumes.",
+    help=(
+        "Most agent calls for the whole run, counted across resumes and saved "
+        "with the run. A plain `run` keeps it; give a higher one to continue."
+    ),
 )
 @click.option("--yes", is_flag=True, help="Start without asking first.")
 def run_cmd(
@@ -806,6 +813,13 @@ def run_cmd(
     except RunLocked as exc:
         console.print(f"[yellow]{exc}[/]")
         raise click.exceptions.Exit(1) from exc
+    except KeyboardInterrupt as exc:
+        console.print(
+            "\n[yellow]Stopped.[/] The running agents were stopped. "
+            "[bold cyan]legacy-alchemy run[/] continues and makes the stopped "
+            "calls again."
+        )
+        raise click.exceptions.Exit(130) from exc
     _print_run(report)
 
 
