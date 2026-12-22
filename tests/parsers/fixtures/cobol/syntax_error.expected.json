@@ -87,5 +87,14 @@
    "line": 9,
    "message": "syntax error (line 9)"
   }
+ ],
+ "bindings": [
+  {
+   "scope": "BROKEN01.1000-START",
+   "name": "TO",
+   "value": null,
+   "line": 8,
+   "initial": false
+  }
  ]
 }

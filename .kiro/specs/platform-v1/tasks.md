@@ -21,7 +21,7 @@ One task per branch and pull request. **Done** means: tests written first where 
 - [x] 5. Create `core/model.py`: extend the `parsers/base.py` types to open unit kinds, includes, data access and call scope. Round-trip tests.
 - [x] 6. `QueryDrivenParser` on the new model, with COBOL and PowerBuilder conformance fixtures. Compare its facts with `parsing.py` on the same files and explain every difference.
   - _Requirements: 2.1, 2.2, 2.3_
-- [ ] 7. Resolver strategies: move the Python resolver behind a strategy interface; add COBOL (`PERFORM`, `CALL`, `COPY`) and PowerBuilder (ancestors, events). Extend the mutation check.
+- [x] 7. Resolver strategies: move the Python resolver behind a strategy interface; add COBOL (`PERFORM`, `CALL`, `COPY`) and PowerBuilder (ancestors, events). Extend the mutation check.
   - _Requirements: 2.4_
 - [ ] 8. Migration 0004: `data_stores` and `ACCESSES`/`INCLUDES` edges
 - [ ] 9. `services/indexing.py`: incremental, single-transaction indexing into `store/`, with kill-the-process tests

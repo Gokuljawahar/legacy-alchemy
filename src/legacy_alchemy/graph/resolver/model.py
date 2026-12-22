@@ -3,7 +3,8 @@
 Every edge carries a `resolution` label and a short `reason` code. The labels
 mean:
 
-- `exact`: Python's own name-binding rules determine the target. The same
+- `exact`: the language's own rules determine the target (Python name
+  binding, COBOL PERFORM scope, PowerBuilder ancestor lookup). The same
   source always means the same target, whatever is true at run time.
 - `heuristic`: a likely target, chosen by a stated rule that can be wrong
   (unique name in the project, approximate MRO, a local module that shadows the
@@ -24,7 +25,9 @@ from typing import Any, Literal
 from legacy_alchemy.parsers.base import Diagnostic, Entity
 
 Resolution = Literal["exact", "heuristic", "unresolved"]
-EdgeKind = Literal["DEFINES", "IMPORTS", "INHERITS", "CALLS"]
+#: INCLUDES is a textual include (COBOL COPY); the store accepts it from
+#: migration 0004 (task 8).
+EdgeKind = Literal["DEFINES", "IMPORTS", "INHERITS", "CALLS", "INCLUDES"]
 ParseStatus = Literal["parsed", "partial", "unparsed"]
 DependencyKind = Literal["internal", "stdlib", "third_party", "unresolved"]
 

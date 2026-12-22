@@ -112,5 +112,18 @@ def test_language_for_prefers_parser_then_extension_table() -> None:
     assert language_for("README.md") is None
 
 
+def test_language_for_falls_back_to_the_catalog() -> None:
+    """Copybooks have no parser but must be listed, so COPY can resolve."""
+    assert language_for("copy/CVACT01Y.cpy") == "copybook"
+    assert language_for("jcl/RUN.JCL") == "jcl"
+
+
+def test_copybooks_are_listed_as_unparsed_files(tmp_path: Path) -> None:
+    make_tree(tmp_path, {"CVACT01Y.cpy": "       01  ACCT-REC PIC X.\n"})
+    project = parse_project(tmp_path)
+    assert [f.path for f in project.files] == ["CVACT01Y.cpy"]
+    assert project.unparsed_languages == ("copybook",)
+
+
 def test_parse_bytes_returns_none_without_a_parser() -> None:
     assert parse_bytes("a.js", b"var x;") is None

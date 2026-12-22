@@ -19,6 +19,24 @@
    (value_clause (string_literal) @constant.value))
  (#not-eq? @_lvl "88"))
 
+; ---------------------------------------------------------------- assignments
+; Statements that may change a data item, so CALL WS-PGM resolves only when
+; WS-PGM is never written. Deliberately broad: a false "written" only costs an
+; exact label; a missed write would make a wrong edge look certain.
+; MOVE 'LITERAL' TO a b        -> value 'LITERAL'
+(move_statement . (string_literal) @binding.value (identifier . (WORD) @binding.target))
+; MOVE other-item TO a b       -> value unknown
+(move_statement . (identifier) (identifier . (WORD) @binding.target))
+(initialize_statement (identifier . (WORD) @binding.target))
+(accept_statement (identifier . (WORD) @binding.target))
+(read_statement (identifier . (WORD) @binding.target))
+(string_statement (identifier . (WORD) @binding.target))
+(unstring_statement (identifier . (WORD) @binding.target))
+(set_statement (identifier . (WORD) @binding.target))
+(compute_statement (identifier . (WORD) @binding.target))
+; CALL ... USING item: passed by reference by default, the callee may change it
+(call_statement . (_) (identifier . (WORD) @binding.target))
+
 ; ---------------------------------------------------------------- calls
 ; PERFORM para [THRU para]; condition operands are other node types
 (perform_statement [(WORD) (numeric_name)] @name) @reference.call.local

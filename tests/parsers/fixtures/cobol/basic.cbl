@@ -12,6 +12,7 @@
        WORKING-STORAGE SECTION.
        01  WS-PGM                  PIC X(8) VALUE 'CBACT02C'.
        01  WS-FILE                 PIC X(8) VALUE 'ACCTDAT'.
+       01  WS-NEXT                 PIC X(8) VALUE 'COMEN01C'.
        01  WS-STATUS               PIC X(2).
            88  WS-OK               VALUE '00'.
        COPY CVACT01Y.
@@ -25,7 +26,9 @@
            CALL WS-PGM USING ACCT-RECORD
            GOBACK.
        1000-OPEN-FILES.
-           OPEN INPUT ACCT-FILE.
+           OPEN INPUT ACCT-FILE
+           MOVE 'COADM01C' TO WS-NEXT
+           CALL WS-NEXT.
        2000-READ-ACCOUNT.
            EXEC SQL
                SELECT ACCT_ID INTO :WS-STATUS

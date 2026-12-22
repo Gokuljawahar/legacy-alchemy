@@ -24,6 +24,8 @@ Capture names (shared with the older `parsing.py` until task 12 removes it):
   @variable                         on the @name node: the target is a data
                                     item whose value names it (CALL WS-PGM)
   @constant.name + @constant.value  an initial value (COBOL VALUE 'X')
+  @binding.target [+ @binding.value] a statement that may change a data item;
+                                    value only when it is a literal (MOVE 'X')
   @module.name                      ignored: the program or object unit
                                     already carries the name
   @_anything                        helper for predicates, ignored
@@ -161,6 +163,7 @@ class _Ref:
     store_kind: str = ""
     op: DataOp = "access"
     value: str | None = None
+    initial: bool = True
 
 
 _CALL_SCOPES: dict[str, CallScope] = {
@@ -283,6 +286,21 @@ class QueryDrivenParser:
                 if cap.startswith("_") or cap == "constant.value":
                     continue
                 node = nodes[0]
+                if cap == "binding.value":
+                    continue
+                if cap == "binding.target":
+                    values = caps.get("binding.value", [])
+                    refs.append(
+                        _Ref(
+                            node.start_byte,
+                            "binding",
+                            normalise(_text(node), ci),
+                            node.start_point[0] + 1,
+                            value=normalise(_text(values[0]), ci) if values else None,
+                            initial=False,
+                        )
+                    )
+                    continue
                 if cap == "constant.name":
                     values = caps.get("constant.value", [])
                     if values:
@@ -559,9 +577,9 @@ def _bindings(
     for r in refs:
         if r.kind == "binding":
             b = ValueBinding(
-                _enclosing(r.byte, spans, module), r.target, r.value, r.line, True
+                _enclosing(r.byte, spans, module), r.target, r.value, r.line, r.initial
             )
-            out.setdefault((b.scope, b.name, b.line), b)
+            out.setdefault((b.scope, b.name, b.line, b.value, b.initial), b)
     return tuple(sorted(out.values(), key=lambda b: (b.line, b.name)))
 
 

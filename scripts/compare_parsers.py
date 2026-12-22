@@ -93,8 +93,9 @@ def _new_as_old(new: ParsedFile, report: Report) -> set[tuple[Any, ...]]:
 
     constants: dict[str, set[str | None]] = {}
     for b in new.bindings:
-        constants.setdefault(b.name, set()).add(b.value)
         report.applied["bindings-new"] += 1
+        if b.initial:  # the old engine only knew VALUE clauses
+            constants.setdefault(b.name, set()).add(b.value)
     single = {k: next(iter(v)) for k, v in constants.items() if len(v) == 1}
 
     def via(target: str, applies: bool) -> str:
