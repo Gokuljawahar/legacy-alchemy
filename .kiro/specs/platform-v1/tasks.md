@@ -31,6 +31,10 @@ One task per branch and pull request. **Done** means: tests written first where 
 - [x] 11. Reduce relate to an export behind `la_graph_cypher`, rebuilt when its generation is behind
 - [x] 12. Delete `parsing.py`, `resolver.py`, `graph/legacy.py` and `state.py`. Add the import-direction test. Correct catalog statuses for languages without queries.
 - [ ] 13. Benchmark on a public repository of at least 50,000 lines; record results and budgets in `docs/BENCHMARKS.md`
+- [ ] 13a. Large-codebase test, as described in `docs/LARGE_CODEBASES.md`: a script that downloads the pinned projects, indexes them and reports parsing, connections, time and memory; a hand-checked accuracy sample; a weekly CI run
+  - _Requirements: 2.1 to 2.5_
+- [ ] 13b. Fix the compiler-options line (`CBL`, `PROCESS`) that leaves every Bank-of-Z program partly parsed, starting from a small fixture of our own. Open one issue for each other cause found in 13a.
+  - _Requirements: 2.1, 2.2_
 
 ## M2 Controlled multi-agent specs
 
