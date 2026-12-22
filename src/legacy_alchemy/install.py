@@ -132,7 +132,7 @@ def run_install(workspace: str | None, force: bool) -> None:
     existing: dict[str, Any] = {}
     if mcp_json_path.exists():
         try:
-            existing = json.loads(mcp_json_path.read_text())
+            existing = json.loads(mcp_json_path.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             existing = {}
 
@@ -157,7 +157,7 @@ def run_install(workspace: str | None, force: bool) -> None:
             "env": {},
             "disabled": False,
         }
-        mcp_json_path.write_text(json.dumps(existing, indent=2) + "\n")
+        mcp_json_path.write_text(json.dumps(existing, indent=2) + "\n", encoding="utf-8")
         console.print(f"  [green]✔[/]  Wrote [bold]{mcp_json_path.relative_to(ws)}[/]")
 
     # ------------------------------------------------------------------
@@ -171,7 +171,7 @@ def run_install(workspace: str | None, force: bool) -> None:
             "overwrite)"
         )
     else:
-        steering_path.write_text(STEERING_CONTENT)
+        steering_path.write_text(STEERING_CONTENT, encoding="utf-8")
         console.print(f"  [green]✔[/]  Wrote [bold]{steering_path.relative_to(ws)}[/]")
 
     # ------------------------------------------------------------------

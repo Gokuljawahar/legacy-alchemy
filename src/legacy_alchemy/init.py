@@ -40,7 +40,8 @@ def _write_config(cwd: Path, name: str, description: str) -> None:
         f'created_at  = "{now}"\n'
         f"\n"
         f"[alchemy]\n"
-        f'version = "1"\n'
+        f'version = "1"\n',
+        encoding="utf-8",
     )
 
 
@@ -54,7 +55,8 @@ def _write_ignore(cwd: Path) -> None:
             "*.pyc\n"
             ".git/\n"
             "dist/\n"
-            "build/\n"
+            "build/\n",
+            encoding="utf-8",
         )
 
 
