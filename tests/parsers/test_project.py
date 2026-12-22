@@ -15,7 +15,7 @@ def make_tree(root: Path, files: dict[str, str]) -> None:
     for rel, text in files.items():
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def test_parse_project_walks_sorted_and_honours_legacyignore(tmp_path: Path) -> None:

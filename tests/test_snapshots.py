@@ -32,13 +32,13 @@ MCP_SNAPSHOT = SNAP_DIR / "mcp_tools.json"
 def _check_snapshot(path: Path, actual: str) -> None:
     if os.environ.get("UPDATE_SNAPSHOTS"):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(actual)
+        path.write_text(actual, encoding="utf-8", newline="\n")
         return
     assert path.exists(), (
         f"Missing snapshot {path.name}. Create it with "
         "UPDATE_SNAPSHOTS=1 pytest tests/test_snapshots.py"
     )
-    expected = path.read_text()
+    expected = path.read_text(encoding="utf-8")
     if expected != actual:
         diff = "\n".join(
             difflib.unified_diff(

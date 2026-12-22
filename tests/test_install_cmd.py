@@ -24,14 +24,14 @@ def test_install_writes_mcp_json_and_steering(
     result = runner.invoke(main, ["install", str(tmp_path)])
     assert result.exit_code == 0, result.output
     mcp_json, steering = _paths(tmp_path)
-    config = json.loads(mcp_json.read_text())
+    config = json.loads(mcp_json.read_text(encoding="utf-8"))
     server = config["mcpServers"]["legacy-alchemy"]
     assert server["disabled"] is False
     assert server["env"] == {}
     assert "legacy-alchemy-mcp" in server["command"] or "mcp_server" in " ".join(
         server["args"]
     )
-    assert steering.read_text() == STEERING_CONTENT
+    assert steering.read_text(encoding="utf-8") == STEERING_CONTENT
 
 
 def test_install_second_run_skips_without_force(
@@ -39,27 +39,31 @@ def test_install_second_run_skips_without_force(
 ) -> None:
     runner.invoke(main, ["install", str(tmp_path)])
     mcp_json, steering = _paths(tmp_path)
-    steering.write_text("edited by hand")
+    steering.write_text("edited by hand", encoding="utf-8", newline="\n")
     result = runner.invoke(main, ["install", str(tmp_path)])
     assert "already in mcp.json" in result.output
     assert "Steering file already exists" in result.output
-    assert steering.read_text() == "edited by hand"
+    assert steering.read_text(encoding="utf-8") == "edited by hand"
 
 
 def test_install_force_overwrites(tmp_path: Path, runner: CliRunner) -> None:
     runner.invoke(main, ["install", str(tmp_path)])
     _, steering = _paths(tmp_path)
-    steering.write_text("edited by hand")
+    steering.write_text("edited by hand", encoding="utf-8", newline="\n")
     runner.invoke(main, ["install", str(tmp_path), "--force"])
-    assert steering.read_text() == STEERING_CONTENT
+    assert steering.read_text(encoding="utf-8") == STEERING_CONTENT
 
 
 def test_install_preserves_other_servers(tmp_path: Path, runner: CliRunner) -> None:
     mcp_json, _ = _paths(tmp_path)
     mcp_json.parent.mkdir(parents=True)
-    mcp_json.write_text(json.dumps({"mcpServers": {"other": {"command": "x"}}}))
+    mcp_json.write_text(
+        json.dumps({"mcpServers": {"other": {"command": "x"}}}),
+        encoding="utf-8",
+        newline="\n",
+    )
     runner.invoke(main, ["install", str(tmp_path)])
-    servers = json.loads(mcp_json.read_text())["mcpServers"]
+    servers = json.loads(mcp_json.read_text(encoding="utf-8"))["mcpServers"]
     assert servers["other"] == {"command": "x"}
     assert "legacy-alchemy" in servers
 
@@ -70,9 +74,12 @@ def test_install_replaces_unparseable_mcp_json(
     """QUIRK: invalid JSON is discarded silently, not backed up."""
     mcp_json, _ = _paths(tmp_path)
     mcp_json.parent.mkdir(parents=True)
-    mcp_json.write_text("{not json")
+    mcp_json.write_text("{not json", encoding="utf-8", newline="\n")
     runner.invoke(main, ["install", str(tmp_path)])
-    assert "legacy-alchemy" in json.loads(mcp_json.read_text())["mcpServers"]
+    assert (
+        "legacy-alchemy"
+        in json.loads(mcp_json.read_text(encoding="utf-8"))["mcpServers"]
+    )
 
 
 def test_steering_text_matches_repo_steering_file() -> None:
@@ -84,4 +91,4 @@ def test_steering_text_matches_repo_steering_file() -> None:
         return
     for tool in ("la_init", "la_analyze", "la_status", "la_graph_query"):
         assert tool in STEERING_CONTENT
-        assert tool in repo_copy.read_text()
+        assert tool in repo_copy.read_text(encoding="utf-8")

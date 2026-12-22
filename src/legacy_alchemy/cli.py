@@ -303,7 +303,7 @@ def spec_show(spec_name: str) -> None:
         console.print(f"[red]Spec not found:[/] {name}")
         sys.exit(1)
 
-    md = Markdown(path.read_text())
+    md = Markdown(path.read_text(encoding="utf-8"))
     console.print(md)
 
 

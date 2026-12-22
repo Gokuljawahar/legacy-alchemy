@@ -40,7 +40,9 @@ def _write_config(cwd: Path, name: str, description: str) -> None:
         f'created_at  = "{now}"\n'
         f"\n"
         f"[alchemy]\n"
-        f'version = "1"\n'
+        f'version = "1"\n',
+        encoding="utf-8",
+        newline="\n",
     )
 
 
@@ -54,7 +56,9 @@ def _write_ignore(cwd: Path) -> None:
             "*.pyc\n"
             ".git/\n"
             "dist/\n"
-            "build/\n"
+            "build/\n",
+            encoding="utf-8",
+            newline="\n",
         )
 
 
@@ -99,7 +103,12 @@ def run_init(
         action()
         console.print(f"  [green]✔[/]  {label}")
 
-    rel = os.path.relpath(cwd)
+    try:
+        rel = os.path.relpath(cwd)
+    except ValueError:
+        # Windows: the target is on another drive than the current directory,
+        # so there is no relative path. Show the absolute one.
+        rel = str(cwd)
     console.print(
         Padding(
             Panel(

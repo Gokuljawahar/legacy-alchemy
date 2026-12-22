@@ -291,7 +291,9 @@ def build(
                 "license": spec.license,
             },
             indent=2,
-        )
+        ),
+        encoding="utf-8",
+        newline="\n",
     )
     # keep the node-types for query authoring; drop the clone to save space
     shutil.copy2(src / "node-types.json", out_dir / "node-types.json")
@@ -342,7 +344,7 @@ def load_language(grammar_id: str) -> Language:
             f"Grammar {grammar_id!r} is not built. Run `legacy-alchemy grammars build "
             f"{grammar_id}`."
         )
-    meta = json.loads((grammar_dir(spec) / "meta.json").read_text())
+    meta = json.loads((grammar_dir(spec) / "meta.json").read_text(encoding="utf-8"))
     lib = ctypes.CDLL(str(library_path(spec)))
     _loaded_libs.append(lib)
     fn = getattr(lib, meta["symbol"])

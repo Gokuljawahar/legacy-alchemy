@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from legacy_alchemy.cli import main
@@ -30,6 +31,18 @@ def test_init_creates_config(tmp_path: Path) -> None:
     runner = CliRunner()
     result = runner.invoke(main, ["init", str(tmp_path)])
     assert result.exit_code == 0
+    assert (tmp_path / ".legacy-alchemy" / "config.toml").exists()
+
+
+def test_init_works_when_target_is_on_another_drive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def other_drive(path: object, start: object = None) -> str:
+        raise ValueError("path is on mount 'C:', start on mount 'D:'")
+
+    monkeypatch.setattr("legacy_alchemy.init.os.path.relpath", other_drive)
+    result = CliRunner().invoke(main, ["init", str(tmp_path)])
+    assert result.exit_code == 0, result.output
     assert (tmp_path / ".legacy-alchemy" / "config.toml").exists()
 
 

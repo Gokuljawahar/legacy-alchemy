@@ -4,7 +4,7 @@ One task per branch and pull request. **Done** means: tests written first where 
 
 ## M0 Foundation
 
-- [ ] 1. Make the test suite pass on Windows
+- [x] 1. Make the test suite pass on Windows
   - Pass `encoding="utf-8"` to every `read_text`/`write_text` in `src/`, and add a guard test. Use `newline="\n"` for generated files.
   - `init`: do not crash when the target is on a different drive from the current directory.
   - Add `.gitattributes` with `* text=auto eol=lf`, and mark `.db` fixtures binary (hash-based golden tests depend on LF).

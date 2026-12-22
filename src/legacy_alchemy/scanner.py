@@ -172,7 +172,7 @@ def _load_ignore_spec(root: Path) -> pathspec.PathSpec[Any]:
     ignore_path = root / IGNORE_FILE
     patterns: list[str] = []
     if ignore_path.exists():
-        lines = ignore_path.read_text().splitlines()
+        lines = ignore_path.read_text(encoding="utf-8").splitlines()
         patterns = [ln for ln in lines if ln.strip() and not ln.startswith("#")]
     # always ignore the .legacy-alchemy state dir itself
     patterns.append(".legacy-alchemy/")
