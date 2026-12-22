@@ -38,11 +38,12 @@ General code-graph tools stop at the graph. The difference here is the right-han
 |---|---|---|
 | Parsing | **Two stacks.** `parsing.py` + `resolver.py` (tree-sitter and `ast`) feed the product. `parsers/` + `graph/resolver/` (Python only, better model, conformance tests) have no product caller. | Merge first (section 5). Building on both doubles every later task. |
 | Languages | Catalog lists 19 with grammars or indexing. Only COBOL and PowerBuilder ship query files; Python uses `ast`. | Others are not usable yet. `validated` in the catalog must mean "has a query and passing fixtures". |
+| Legacy graph | The COBOL and PowerBuilder queries extract calls, includes and data access, but `resolver.py` reads only Python's `imports` and `calls`. The graph has **no edges** for legacy languages. | The most important functional gap. Closed by M1 tasks 5 to 9. |
 | Storage | `store/` has migrations, entities, edges, tasks and runs, but the pipeline still writes through `MigrationState` and a relate graph. | Move the pipeline onto `store/` (section 6). |
 | Specs | Module specs with a template, cited rules and line-range validation work through MCP. | Keep. This is the strongest part of the product. |
 | Agents | One pipeline and 17 keyword-based role lenses. No contracts, handoffs or work queue. | Section 8. |
 | Install | Kiro only. | Section 9. |
-| Grammar setup | Grammars are built on the user's machine. COBOL's parser must also be generated, which needs Node (`npx`) and took more than four minutes and about 5.4 GB of memory on a Windows laptop. | Ship prebuilt grammars (section 5). |
+| Grammar setup | Grammars are built on the user's machine. COBOL's parser must also be generated, which needs Node (`npx`) and took 23 minutes and about 5.4 GB of memory on a Windows laptop. | Ship prebuilt grammars (section 5). |
 | Windows | `init` crashed when the target was on another drive. Files were written in the system code page. A redirected console uses the ANSI code page, so printing `✔`-style characters raised `UnicodeEncodeError`. | Fixed (platform-v1 task 1 for files; console prints `?` for symbols it cannot encode). |
 | Dependencies | `mcp[cli]>=1.0` was declared, but the server imports `mcp.server.mcpserver`, which only exists from 2.0. | Fixed (platform-v1 task 2): `>=2.0,<3`, tested on 2.0 to 2.4. |
 

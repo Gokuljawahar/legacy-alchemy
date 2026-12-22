@@ -17,14 +17,14 @@ There are no API keys and no telemetry. Source code is seen only by the agent yo
 
 | Language | State |
 |---|---|
-| PowerBuilder | working, covered by tests |
-| COBOL | extraction query written, automated tests still needed |
+| PowerBuilder | units are indexed; calls and data access are extracted but **not in the graph yet** |
+| COBOL | same as PowerBuilder, and automated tests are still needed |
 | Python | working |
 | Others in the [catalog](src/legacy_alchemy/languages/catalog.toml) | grammar listed, extraction query still needed. [Contributions welcome](CONTRIBUTING.md#add-a-language) |
 
 ## Try it
 
-Requires Python 3.11+, [uv](https://docs.astral.sh/uv/) and git. Not on PyPI yet. Windows has known problems that are being fixed; Linux is recommended for now.
+Requires Python 3.11+, [uv](https://docs.astral.sh/uv/) and git. Not on PyPI yet.
 
 ```bash
 git clone https://github.com/Gokuljawahar/legacy-alchemy.git
@@ -32,7 +32,7 @@ cd legacy-alchemy
 uv venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 uv pip install -e ".[dev]"
 
-legacy-alchemy grammars build cobol      # once per machine; needs Node.js, several minutes and about 6 GB of free memory
+legacy-alchemy grammars build cobol      # once per machine; needs Node.js, about 6 GB of free memory and 20+ minutes
 
 cd /path/to/your/project
 legacy-alchemy init
@@ -42,11 +42,22 @@ legacy-alchemy ask "how is interest calculated?"
 
 To connect Kiro, run `legacy-alchemy install`, restart its MCP servers, and ask: *"Write the legacy-alchemy specs for this project."* The entry runs `legacy-alchemy-mcp` from `PATH`; if Kiro cannot see your virtual environment, use `legacy-alchemy install --absolute-path`. Other agents can run the `legacy-alchemy-mcp` command as a stdio MCP server. Built-in setup for them is planned.
 
+## Contribute
+
+The goal is to help modernize legacy code everywhere, and that takes people who know these languages. AI-assisted contributions are welcome.
+
+1. Read the [contributing guide](CONTRIBUTING.md).
+2. Pick a [good first issue](https://github.com/Gokuljawahar/legacy-alchemy/labels/good%20first%20issue) or [help wanted](https://github.com/Gokuljawahar/legacy-alchemy/labels/help%20wanted) issue and comment on it.
+3. Start your coding agent in the repository. It will find the rules in [AGENTS.md](AGENTS.md).
+
+Questions go to [Discussions](https://github.com/Gokuljawahar/legacy-alchemy/discussions).
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
-- [Contributing](CONTRIBUTING.md)
+- [Coding standards](docs/CODING_STANDARDS.md) and [AI policy](AI_POLICY.md)
+- [Governance](GOVERNANCE.md) and [maintainer guide](docs/MAINTAINING.md)
 - [Security](SECURITY.md)
 
 ## License
