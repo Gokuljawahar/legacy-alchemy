@@ -36,15 +36,16 @@ The two large projects test scale. The two smaller ones are closest to what comp
 
 | Project | Full index | Second index | Peak memory | Main-language files fully parsed | Calls connected |
 |---|---|---|---|---|---|
-| PFC 2025 | 15.7 s | 12.8 s | 147 MB | 738 of 755 | 6,802 of 32,501 |
+| PFC 2025 (after the `on X` fix) | 13.6 s | 10.4 s | 148 MB | 738 of 755 | 6,679 of 32,501 |
 | GnuCOBOL contributions | 29.1 s | 22.6 s | 209 MB | 27 of 586 | 1,375 of 5,442 |
 | CardDemo | 1.1 s | 0.6 s | 51 MB | 28 of 44 | 1,473 of 1,598 |
 | Bank-of-Z | 1.2 s | 0.5 s | 53 MB | 7 of 45 | 970 of 1,478 |
 
 PFC has fewer connected calls than in the first measurement because connections that were wrong are now left unresolved:
 
-- 474 calls to an overloaded function where several versions take that many arguments. They used to go to the first version; now they are `unresolved` (`ambiguous-overload`). Another 333 moved to the version whose parameter count matches.
+- 404 calls to an overloaded function where several versions take that many arguments. They used to go to the first version; now they are `unresolved` (`ambiguous-overload`). Another 333 moved to the version whose parameter count matches. (The overload fix first reported 474; 70 of those were event calls, and events cannot be overloaded. They now go to the nearest event or, see below, have no known owner.)
 - 60 plain calls such as `Close(this)` and `Timer(...)`, which used to go to the window's `close` or `timer` event. PowerScript reaches an event only through `Event`, `call ancestor::event`, `TriggerEvent` or `PostEvent`. These calls are now `not-in-project`.
+- 136 `call super::create` and `call super::destroy` in `on m_x.create` blocks for menu items that the file does not declare, because they are inherited from the ancestor menu (`examples/appexamp.pbl/m_sheetframe.srm:20`). These blocks used to be attached to the menu itself, so `super::` reached the ancestor menu's `create`. The owner is not guessed now: 499 such blocks in 15 files get a warning, and their calls are `owner-not-declared` (233 in all). 13 calls went the other way, from `ambiguous-overload` to connected.
 
 PFC has 2 more calls than before (32,501): two calls on one line with different argument counts are no longer merged.
 
@@ -107,7 +108,7 @@ Why the 34 recorded calls are not connected:
 |---|---|---|
 | Compiler options before the program (`CBL SQL`, `PROCESS CICS,...`) | all 45 Bank-of-Z programs, 73 lines | Fixed (13b): 0 → 7 of 45 fully parsed |
 | Free format: the grammar reads columns 1 to 7 as sequence and indicator area, so `identification division` becomes the paragraph `DIVISION` | 320 of 579 GnuCOBOL programs (108 declare it) | Issue drafted |
-| `partial-module` given to every unfound `CALL` once any file in the project has an error, including runtime routines all 894 unfound GnuCOBOL `CALL`s, many of them runtime routines (`SYSTEM` 90, `CBL_*`, `C$*`); also CardDemo and Bank-of-Z | Issue drafted |
+| `partial-module` given to every unfound `CALL` once any file in the project has an error, including runtime routines | all 894 unfound GnuCOBOL `CALL`s, many of them runtime routines (`SYSTEM` 90, `CBL_*`, `C$*`); also CardDemo and Bank-of-Z | Issue drafted |
 | Loop syntax recorded as paragraph calls (`perform forever`, `exit perform cycle`, a scope end after `exit perform`) | 200 GnuCOBOL calls (`FOREVER` 77, `CYCLE` 34, `END-*` 89), in fixed and free format | Issue drafted |
 | Commas between `STRING` phrases; `FUNCTION MOD (a b)` | 25 and 6 of the 38 Bank-of-Z programs still with errors | Issue drafted |
 | IMS: `EXEC DLI` and `ENTRY 'DLITCBL' USING` | 10 Bank-of-Z programs (`ENTRY`); 3 CardDemo programs each | Issue drafted |
@@ -119,6 +120,8 @@ Why the 34 recorded calls are not connected:
 | `call ancestor::event` with a named ancestor | 304 PFC calls | Issue drafted |
 | PowerScript system functions are labelled `not-in-project` like missing code | 16,132 PFC calls; the documented list needs a decision on scope and licence | Issue drafted |
 | Calls not recorded: `super::of_x()`, `super::Event x()`, `Event x()` and `Post of_x()` with no object | 37 of 27,153 PFC invocations | Issue drafted |
+| `on m_x.create` for a menu item inherited from the ancestor menu: the owner is not declared in the file | 499 blocks in 15 PFC menus, 233 calls `owner-not-declared` | Reported as a warning; finding the item in the ancestor menu needs an issue |
+| Old-style `on clicked` event blocks are not recorded | 11 blocks, all in `pfc libs/pfcwnsrv.pbl/pfc_m_master.srm` | Not drafted yet |
 | A call to a global function is labelled `create-object` (seed 13 #37, `f_setPlatform(...)`) | PFC | Issue drafted |
 
 ## What the test does
