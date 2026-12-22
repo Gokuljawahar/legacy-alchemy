@@ -1,5 +1,7 @@
 # Tasks: legacy-alchemy-core
 
+> **Superseded.** T1 to T6 are done. T7 to T21 are replaced by `.kiro/specs/platform-v1/tasks.md`. Do not start them.
+
 Implements `requirements.md` and `design.md`. Work one task at a time, in order.
 
 ## Definition of done (every task)
