@@ -165,6 +165,8 @@ Options:
   --max-budget-usd FLOAT RANGE  Spending limit for one agent call (passed to
                                 Claude Code).  [x>=0.01]
   --model TEXT                  Claude Code model (default: its own).
+  --max-calls INTEGER RANGE     Most agent calls for the whole run, counted
+                                across resumes.  [x>=1]
   --yes                         Start without asking first.
   --help                        Show this message and exit.
 
