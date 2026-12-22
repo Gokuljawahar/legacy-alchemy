@@ -108,14 +108,18 @@ Why the 34 recorded calls are not connected:
 | Compiler options before the program (`CBL SQL`, `PROCESS CICS,...`) | all 45 Bank-of-Z programs, 73 lines | Fixed (13b): 0 → 7 of 45 fully parsed |
 | Free format: the grammar reads columns 1 to 7 as sequence and indicator area, so `identification division` becomes the paragraph `DIVISION` | 320 of 579 GnuCOBOL programs (108 declare it) | Issue drafted |
 | `partial-module` given to every unfound `CALL` once any file in the project has an error, including runtime routines all 894 unfound GnuCOBOL `CALL`s, many of them runtime routines (`SYSTEM` 90, `CBL_*`, `C$*`); also CardDemo and Bank-of-Z | Issue drafted |
-| GnuCOBOL loop syntax recorded as calls (`perform forever`, `exit perform cycle`) | GnuCOBOL | Issue drafted |
-| Commas between `STRING` phrases, `ENTRY ... USING`, `FUNCTION MOD (a b)` | 25, 10 and 6 of the 38 Bank-of-Z programs still with errors | Issue drafted |
-| Numbers in columns 1 to 6 and text in columns 73 to 80, probably | CardDemo | Issue drafted |
-| `EXEC DLI` (IMS) and `ENTRY` | CardDemo | Issue drafted |
+| Loop syntax recorded as paragraph calls (`perform forever`, `exit perform cycle`, a scope end after `exit perform`) | 200 GnuCOBOL calls (`FOREVER` 77, `CYCLE` 34, `END-*` 89), in fixed and free format | Issue drafted |
+| Commas between `STRING` phrases; `FUNCTION MOD (a b)` | 25 and 6 of the 38 Bank-of-Z programs still with errors | Issue drafted |
+| IMS: `EXEC DLI` and `ENTRY 'DLITCBL' USING` | 10 Bank-of-Z programs (`ENTRY`); 3 CardDemo programs each | Issue drafted |
+| `COPY` between paragraphs in the procedure division | 5 of the 16 CardDemo programs with errors | Issue drafted |
+| `PROGRAM-ID. X IS INITIAL.` | 2 CardDemo programs | Issue drafted |
+| Not a cause: numbers in columns 1 to 6 and text in columns 73 to 80 | checked on a small example of our own: no error | |
 | Two objects with one name (`w_master` in `pfemain.pbl` and `examples/exmmain.pbl`) cut the ancestor chain; the target's library list (`.pbt`) says which one applies | 164 of 2,586 PFC objects and controls, holding 4,230 calls | Issue drafted |
 | Receivers declared with a project type are not read | about 3,200 of 7,029 `receiver-type-unknown` PFC calls (a rough count) | Issue drafted |
 | `call ancestor::event` with a named ancestor | 304 PFC calls | Issue drafted |
 | PowerScript system functions are labelled `not-in-project` like missing code | 16,132 PFC calls; the documented list needs a decision on scope and licence | Issue drafted |
+| Calls not recorded: `super::of_x()`, `super::Event x()`, `Event x()` and `Post of_x()` with no object | 37 of 27,153 PFC invocations | Issue drafted |
+| A call to a global function is labelled `create-object` (seed 13 #37, `f_setPlatform(...)`) | PFC | Issue drafted |
 
 ## What the test does
 
