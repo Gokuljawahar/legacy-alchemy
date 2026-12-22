@@ -293,6 +293,132 @@ def _print(results: list[dict[str, Any]]) -> None:
         )
 
 
+# ---------------------------------------------------------------------------
+# Regressions and budgets
+# ---------------------------------------------------------------------------
+
+BASELINE = Path(__file__).parents[1] / "benchmarks" / "large_codebases.json"
+
+#: docs/BENCHMARKS.md, for PFC 2025 on a machine like the one described there
+BUDGETS = {
+    "pfc-2025": {"seconds": 30.0, "reindex_seconds": 25.0, "peak_memory_mb": 300}
+}
+
+
+def compare(results: list[dict[str, Any]], baseline: dict[str, Any]) -> list[str]:
+    """Problems: fewer files fully parsed or fewer calls connected than the
+    baseline, a budget exceeded, or a second run that parsed or changed."""
+    problems: list[str] = []
+    for r in results:
+        name = r["project"]
+        if r["reindex_parsed"] or not r["reindex_identical"]:
+            problems.append(f"{name}: the second run parsed files or changed edges")
+        base = baseline.get(name)
+        if base is not None:
+            parsed = r["main_files_by_status"].get("parsed", 0)
+            if parsed < base["main_files_parsed"]:
+                problems.append(
+                    f"{name}: {parsed} files fully parsed, "
+                    f"baseline {base['main_files_parsed']}"
+                )
+            if r["calls_connected"] < base["calls_connected"]:
+                problems.append(
+                    f"{name}: {r['calls_connected']} calls connected, "
+                    f"baseline {base['calls_connected']}"
+                )
+        for key, limit in BUDGETS.get(name, {}).items():
+            value = r.get(key)
+            if value is not None and value > limit:
+                problems.append(f"{name}: {key} {value} exceeds the budget {limit}")
+    return problems
+
+
+def baseline_of(results: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        r["project"]: {
+            "commit": r["commit"],
+            "main_files_parsed": r["main_files_by_status"].get("parsed", 0),
+            "calls_connected": r["calls_connected"],
+        }
+        for r in results
+    }
+
+
+# ---------------------------------------------------------------------------
+# Accuracy sample
+# ---------------------------------------------------------------------------
+
+SAMPLE_SEED = 13
+SAMPLE_SIZE = 50
+SAMPLE_KINDS = ("CALLS", "INCLUDES", "INHERITS", "ACCESSES")
+
+
+def sample(project: Project, folder: Path, db: Path, out: Path) -> int:
+    """Write 50 random connections, each with its source line and the target's
+    definition line, to *out* (Markdown). Returns the number written.
+
+    The file holds third-party source text, so it stays in the cache folder.
+    """
+    import random
+
+    from legacy_alchemy.scanner import source_lines
+    from legacy_alchemy.store import open_store
+
+    with open_store(db, backup=False) as store:
+        (pid,) = [
+            p.id for p in [store.projects.get_by_root(str(folder.resolve()))] if p
+        ]
+        units = {
+            e.node_id: e
+            for f in store.files.for_project(pid)
+            for e in store.entities.list_for_file(f.id)
+        }
+        edges = sorted(
+            (
+                e
+                for e in store.edges.for_project(pid, SAMPLE_KINDS)
+                if e.resolution != "unresolved"
+            ),
+            key=_edge_key,
+        )
+    picked = random.Random(SAMPLE_SEED).sample(edges, min(SAMPLE_SIZE, len(edges)))
+    lines_of: dict[str, list[str]] = {}
+
+    def line(path: str, n: int) -> str:
+        if path not in lines_of:
+            lines_of[path] = source_lines(folder / path)
+        text = lines_of[path][n - 1] if 0 < n <= len(lines_of[path]) else ""
+        return text.strip().replace("|", "\\|")[:120]
+
+    rows = [
+        f"# Accuracy sample: {project.name}",
+        "",
+        f"Commit `{project.commit}`, seed {SAMPLE_SEED}, {len(picked)} of "
+        f"{len(edges)} connected edges ({', '.join(SAMPLE_KINDS)}).",
+        "",
+        "| # | Kind | Resolution (reason) | Source | Source line | Target | "
+        "Target line | Verdict |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for i, e in enumerate(picked, 1):
+        src = units[e.src_node_id]
+        if e.dst_store is not None:
+            store_name = ".".join(
+                x for x in (e.dst_store.qualifier, e.dst_store.name) if x
+            )
+            target, target_line = f"{e.dst_store.kind} {store_name} ({e.op})", ""
+        else:
+            dst = units[e.dst_node_id or ""]
+            target = f"`{dst.node_id}` {dst.path}:{dst.start_line}-{dst.end_line}"
+            target_line = line(dst.path, dst.start_line)
+        rows.append(
+            f"| {i} | {e.kind} | {e.resolution} ({e.reason}) | {src.path}:{e.line} | "
+            f"`{line(src.path, e.line)}` | {target} | `{target_line}` | |"
+        )
+    out.write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
+    return len(picked)
+
+
 def main(argv: list[str]) -> int:
     if argv[:1] == ["_child"]:
         name, folder, db, out = argv[1:5]
@@ -302,9 +428,14 @@ def main(argv: list[str]) -> int:
         )
         return 0
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["measure"])
+    parser.add_argument("command", choices=["measure", "sample"])
     parser.add_argument("projects", nargs="*", help=", ".join(PROJECTS))
     parser.add_argument("--cache", type=Path, default=default_cache())
+    parser.add_argument(
+        "--update-baseline",
+        action="store_true",
+        help="write the results as the new baseline (benchmarks/large_codebases.json)",
+    )
     args = parser.parse_args(argv)
     names = args.projects or list(PROJECTS)
     unknown = [n for n in names if n not in PROJECTS]
@@ -312,6 +443,14 @@ def main(argv: list[str]) -> int:
         parser.error(f"unknown project(s): {', '.join(unknown)}")
     results_dir = args.cache / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
+    if args.command == "sample":
+        for name in names:
+            project = PROJECTS[name]
+            folder = fetch(project, args.cache)
+            out = results_dir / f"{name}.sample.md"
+            n = sample(project, folder, results_dir / f"{name}.state.db", out)
+            print(f"{name}: {n} connections in {out}")
+        return 0
     results = []
     for name in names:
         project = PROJECTS[name]
@@ -319,15 +458,22 @@ def main(argv: list[str]) -> int:
         print(f"{name}: indexing {folder}", flush=True)
         results.append(_measure_in_child(project, folder, results_dir / f"{name}.json"))
     _print(results)
-    bad = [
-        r["project"]
-        for r in results
-        if r["reindex_parsed"] or not r["reindex_identical"]
-    ]
-    if bad:
-        print(f"Second run parsed files again or changed the result: {bad}")
-        return 1
-    return 0
+    if args.update_baseline:
+        BASELINE.parent.mkdir(parents=True, exist_ok=True)
+        BASELINE.write_text(
+            json.dumps(baseline_of(results), indent=1, sort_keys=True) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        print(f"baseline written to {BASELINE}")
+        return 0
+    baseline = (
+        json.loads(BASELINE.read_text(encoding="utf-8")) if BASELINE.exists() else {}
+    )
+    problems = compare(results, baseline)
+    for problem in problems:
+        print(f"FAIL {problem}")
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

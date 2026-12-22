@@ -89,3 +89,43 @@ def test_projects_are_pinned_to_full_commits() -> None:
     assert lc.PROJECTS
     for p in lc.PROJECTS.values():
         assert len(p.commit) == 40 and all(c in "0123456789abcdef" for c in p.commit)
+
+
+def _result(**over: object) -> dict[str, object]:
+    r: dict[str, object] = {
+        "project": "pfc-2025",
+        "commit": "x",
+        "main_files_by_status": {"parsed": 738, "partial": 17},
+        "calls_connected": 7336,
+        "reindex_parsed": 0,
+        "reindex_identical": True,
+        "seconds": 13.0,
+        "reindex_seconds": 10.0,
+        "peak_memory_mb": 144,
+    }
+    r.update(over)
+    return r
+
+
+BASE = {"pfc-2025": {"commit": "x", "main_files_parsed": 738, "calls_connected": 7336}}
+
+
+def test_compare_passes_an_unchanged_result() -> None:
+    assert lc.compare([_result()], BASE) == []
+    assert lc.baseline_of([_result()]) == BASE
+
+
+def test_compare_fails_on_fewer_parsed_files_or_connected_calls() -> None:
+    worse = _result(main_files_by_status={"parsed": 737}, calls_connected=7000)
+    problems = lc.compare([worse], BASE)
+    assert len(problems) == 2 and all("baseline" in p for p in problems)
+
+
+def test_compare_fails_when_the_second_run_parses_or_changes() -> None:
+    assert lc.compare([_result(reindex_parsed=3)], BASE)
+    assert lc.compare([_result(reindex_identical=False)], BASE)
+
+
+def test_compare_fails_over_a_budget() -> None:
+    (problem,) = lc.compare([_result(seconds=31.0)], BASE)
+    assert "budget" in problem

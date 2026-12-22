@@ -1,0 +1,22 @@
+{
+ "bank-of-z": {
+  "calls_connected": 970,
+  "commit": "d61b8b9954413cf313bb565aee8c63848496c4e9",
+  "main_files_parsed": 0
+ },
+ "carddemo": {
+  "calls_connected": 1473,
+  "commit": "59cc6c2fd7ebd7ef7925cad552a01a4b8b6e4d5e",
+  "main_files_parsed": 28
+ },
+ "gnucobol-contrib": {
+  "calls_connected": 1375,
+  "commit": "14cccb4dd015921682743caeec867d70d966dc69",
+  "main_files_parsed": 27
+ },
+ "pfc-2025": {
+  "calls_connected": 7336,
+  "commit": "aebc16b8d8ededa95148321f2b842c00821ee1ec",
+  "main_files_parsed": 738
+ }
+}
