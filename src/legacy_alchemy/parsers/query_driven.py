@@ -26,6 +26,8 @@ Capture names (shared with the older `parsing.py` until task 12 removes it):
   @constant.name + @constant.value  an initial value (COBOL VALUE 'X')
   @arguments [+ @argument]          on a call: its argument list, and each
                                     argument; gives CallSite.arg_count
+  @names_event                      on a call: it is written as an event call
+                                    (PowerScript `Event` keyword, `CALL`)
   @parameters [+ @parameter.type]   on a definition: its parameter list, and
                                     each parameter's type; gives
                                     Unit.parameters (to tell overloads apart)
@@ -171,6 +173,7 @@ class _Ref:
     value: str | None = None
     initial: bool = True
     args_id: int | None = None  # the @arguments node, to count arguments
+    names_event: bool = False
 
 
 _CALL_SCOPES: dict[str, CallScope] = {
@@ -198,7 +201,7 @@ class QueryDrivenParser:
     language_id: ClassVar[str]
     language: ClassVar[str]
     extensions: ClassVar[tuple[str, ...]]
-    version: ClassVar[str] = "2"  # 2: argument counts, parameters
+    version: ClassVar[str] = "3"  # 2: argument counts, parameters; 3: names_event
 
     def __init__(self) -> None:
         self._spec = grammars.catalog().languages[self.language_id]
@@ -380,6 +383,7 @@ class QueryDrivenParser:
                             scope=scope or "any",
                             qualifier=qualifier,
                             args_id=args_id,
+                            names_event=bool(caps.get("names_event")),
                         )
                     )
                 elif parts[:2] == ["reference", "include"]:
@@ -432,7 +436,9 @@ class QueryDrivenParser:
 
 
 #: Captures that only feed argument counts and parameter types.
-_FACT_HELPERS = frozenset({"arguments", "argument", "parameters", "parameter.type"})
+_FACT_HELPERS = frozenset(
+    {"arguments", "argument", "parameters", "parameter.type", "names_event"}
+)
 
 
 def _parameter_type(type_node: Node, case_insensitive: bool) -> str:
@@ -598,9 +604,12 @@ def _calls(
             form=r.form,
             qualifier=r.qualifier,
             arg_count=len(counts[r.args_id]) if r.args_id in counts else None,
+            names_event=r.names_event,
         )
         key = (c.caller, c.callee_text, c.line, c.scope, c.qualifier, c.arg_count)
-        out.setdefault(key, c)
+        # one call can match a pattern with and without its optional marker
+        if key not in out or c.names_event:
+            out[key] = c
     return tuple(sorted(out.values(), key=lambda c: (c.line, c.callee_text)))
 
 

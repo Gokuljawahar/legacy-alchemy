@@ -204,7 +204,8 @@
    "caller": "W_ORDERS.OPEN",
    "callee_text": "OPEN",
    "line": 38,
-   "qualifier": "SUPER"
+   "qualifier": "SUPER",
+   "names_event": true
   },
   {
    "caller": "W_ORDERS.OPEN",
@@ -232,7 +233,8 @@
    "caller": "W_ORDERS.DW_ORDERS.CLICKED",
    "callee_text": "CLICKED",
    "line": 51,
-   "qualifier": "SUPER"
+   "qualifier": "SUPER",
+   "names_event": true
   },
   {
    "caller": "W_ORDERS.DW_ORDERS.CLICKED",

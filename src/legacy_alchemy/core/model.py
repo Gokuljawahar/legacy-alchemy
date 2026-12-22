@@ -270,6 +270,9 @@ class CallSite:
     form: TargetForm = "name"
     qualifier: str | None = None  # `super`, `w_sheet` in `call w_sheet::resize`
     arg_count: int | None = None  # arguments passed, when the parser counts them
+    # written as an event call: PowerScript `this.Event ue_x()` or
+    # `call super::ue_x`; other PowerScript calls reach functions only
+    names_event: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -281,6 +284,7 @@ class CallSite:
         _put(out, "form", self.form, "name")
         _put(out, "qualifier", self.qualifier, None)
         _put(out, "arg_count", self.arg_count, None)
+        _put(out, "names_event", self.names_event, False)
         return out
 
     @classmethod
@@ -293,6 +297,7 @@ class CallSite:
             form=d.get("form", "name"),
             qualifier=d.get("qualifier"),
             arg_count=d.get("arg_count"),
+            names_event=d.get("names_event", False),
         )
 
 

@@ -54,11 +54,16 @@
 
 ; ---------------------------------------------------------------- calls
 ; call super::open  /  call w_sheet::resize
-(call_statement (ancestor_name) @qualifier (event_name) @name) @reference.call
+; @names_event marks calls written as event calls; the others reach functions only
+(call_statement (call_keyword) @names_event (ancestor_name) @qualifier (event_name) @name) @reference.call
 
 ; obj.of_refresh()  /  this.Event ue_save()  /  gnv_app.inv_error.of_message(…)
 (method_invocation (method_object) @qualifier (method_name) @name
   (argument_list ((r_value_expression) @argument)*)? @arguments) @reference.call
+; the same call written with Event (this.Event ue_save(), this.Post Event …)
+(method_invocation (method_object) @qualifier (method_type) @names_event (method_name) @name
+  (argument_list ((r_value_expression) @argument)*)? @arguments
+  (#match? @names_event "(?i)^event$")) @reference.call
 
 ; of_refresh()  /  MessageBox(…)  /  SetPointer(…)
 (method_invocation . (method_name) @name

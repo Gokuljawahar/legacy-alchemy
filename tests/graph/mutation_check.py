@@ -236,6 +236,12 @@ MUTATIONS = [
         "if params is None or theirs is None or theirs == params:",
         "if True:",
     ),
+    Mutation(
+        "PB: a call without the Event keyword allowed to reach an event",
+        "powerbuilder.py",
+        "            kinds = _FUNCTIONS\n",
+        "            kinds = _MEMBERS\n",
+    ),
 ]
 
 

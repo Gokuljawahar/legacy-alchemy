@@ -17,10 +17,13 @@ CALLS, by how the call is written:
   object, the owner, or a control of the owner's object; then as unqualified.
   Any other receiver is a variable whose type the parser does not know:
   unresolved [receiver-type-unknown]
-- `of_x()`: a function or event named of_x on the owner, then its object, then
+- `of_x()`: a function named of_x on the owner, then its object, then
   their ancestors: exact [own-member] or [inherited-member]; heuristic
   [overridden-in-descendant] when an object that inherits from the one found
-  defines it again (dynamic dispatch may pick that one)
+  defines it again (dynamic dispatch may pick that one). Only a call written
+  as an event call (`this.Event ue_x()`, `call w_x::ue_x`; names_event) may
+  also reach an event: a plain `Close(this)` is the system function Close,
+  never the window's close event
 - `create n_x`: the object or control n_x: exact [create-object]
 - `TriggerEvent(x, "ue_x")` (form "literal"): an event named ue_x found as
   above, heuristic [event-by-name], since the receiver argument is not read
@@ -46,6 +49,7 @@ from legacy_alchemy.graph.resolver.strategy import (
 _OWNERS = frozenset({"object", "control"})
 _MEMBERS = frozenset({"function", "event"})
 _EVENTS = frozenset({"event"})
+_FUNCTIONS = frozenset({"function"})
 
 
 def _ids(nodes: list[Node]) -> tuple[str, ...]:
@@ -269,7 +273,14 @@ class PowerBuilderStrategy:
                 )
             starts = [receiver]
 
-        kinds = _EVENTS if call.form == "literal" else _MEMBERS
+        # PowerScript calls a function unless the call is written as an event
+        # call; Close(this) is the system function, not the close event
+        if call.form == "literal":
+            kinds = _EVENTS
+        elif call.names_event:
+            kinds = _MEMBERS
+        else:
+            kinds = _FUNCTIONS
         # TriggerEvent's own arguments say nothing about the event's parameters
         count = None if call.form == "literal" else call.arg_count
         hit = self._select(starts, text, kinds, count)
