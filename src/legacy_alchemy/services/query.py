@@ -34,6 +34,9 @@ from legacy_alchemy.store.models import EdgeRow, EntityRow, SourceFile
 
 STATE_DB = "state.db"
 _FILE_EDGE_KINDS = ("CALLS", "INCLUDES")
+# Running one of these runs the units inside it. Using any other container (a
+# class, a window) only may run a given member.
+_RUNS_ITS_PARTS = frozenset({"program", "section"})
 
 
 class NoIndex(LookupError):
@@ -91,9 +94,14 @@ class Link:
 class Impact:
     """Who is affected if *target* changes: callers and includers, transitively.
 
+    Changing a unit changes everything inside it, so callers of its members
+    count. A caller of a program is affected by a change to any of its
+    paragraphs.
+
     `certain` units reach the target through exact edges only. `likely` units
-    need at least one heuristic edge. `blind_spots` says what the graph cannot
-    see: unresolved calls anywhere in the project, and partially parsed files.
+    need a heuristic edge, or use a class or object without naming the member
+    that changed. `blind_spots` says what the graph cannot see: unresolved calls
+    and includes anywhere in the project, and partially parsed files.
     """
 
     target: UnitRef
@@ -187,8 +195,21 @@ class QueryService:
         ]
         return sorted(out, key=lambda c: (c.line, c.ref))
 
+    def _contained(self) -> Iterator[tuple[EntityRow, EntityRow]]:
+        """(container, unit directly inside it), leaving out whole modules."""
+        by_id = {e.id: e for e in self._units.values()}
+        for e in self._units.values():
+            parent = by_id.get(e.parent_id) if e.parent_id is not None else None
+            if parent is not None and parent.kind != "module":
+                yield parent, e
+
     def _call_graph(self, labels: Sequence[str]) -> nx.DiGraph:
+        """Calls and includes with these labels, plus container -> member steps:
+        a call names the program, but its own calls are in its paragraphs."""
         g: nx.DiGraph = nx.DiGraph()
+        for parent, member in self._contained():
+            if parent.kind in _RUNS_ITS_PARTS or "heuristic" in labels:
+                g.add_edge(parent.node_id, member.node_id)
         for e in self._edges:
             if (
                 e.kind in _FILE_EDGE_KINDS
@@ -201,7 +222,8 @@ class QueryService:
     def path(self, src: str, dst: str) -> list[UnitRef] | None:
         """Shortest chain of calls or includes from *src* to *dst*, or None.
 
-        Exact and heuristic edges are both used; check each step's resolution
+        A step can also go from a unit to one inside it (program to paragraph).
+        Exact and heuristic edges are both used; check each call's resolution
         with `callees()` before relying on the chain.
         """
         g = self._call_graph(("exact", "heuristic"))
@@ -220,20 +242,33 @@ class QueryService:
         exact = self._call_graph(("exact",))
         anything = self._call_graph(("exact", "heuristic"))
 
+        inside: nx.DiGraph = nx.DiGraph()
+        inside.add_node(node_id)
+        inside.add_edges_from((p.node_id, m.node_id) for p, m in self._contained())
+        changed = {node_id} | nx.descendants(inside, node_id)
+        around = nx.ancestors(inside, node_id)  # holds the target, not affected by it
+
         def upstream(g: nx.DiGraph) -> set[str]:
-            return set(nx.ancestors(g, node_id)) if node_id in g else set()
+            found: set[str] = set()
+            for n in changed:
+                if n in g:
+                    found |= nx.ancestors(g, n)
+            return found - changed - around
 
         certain = upstream(exact)
         likely = upstream(anything) - certain
-        unresolved = sum(
-            1 for e in self._edges if e.kind == "CALLS" and e.resolution == "unresolved"
-        )
         partial = sorted(
             p for p, f in self._files.items() if f.parse_status != "parsed"
         )
         blind: list[str] = []
-        if unresolved:
-            blind.append(f"{unresolved} calls in the project are unresolved")
+        for kind, noun in (("CALLS", "calls"), ("INCLUDES", "includes")):
+            unresolved = sum(
+                1
+                for e in self._edges
+                if e.kind == kind and e.resolution == "unresolved"
+            )
+            if unresolved:
+                blind.append(f"{unresolved} {noun} in the project are unresolved")
         if partial:
             blind.append(
                 f"{len(partial)} files are not fully parsed: " + ", ".join(partial[:5])

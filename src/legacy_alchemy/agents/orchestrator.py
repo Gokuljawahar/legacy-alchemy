@@ -2,7 +2,7 @@
 
 Pipeline stages:
   1. Scan      — discover source files, build FileNode list
-  2. Graph     — build dependency graph, persist to .legacy-alchemy/code.rl (relate)
+  2. Graph     — build dependency graph, persist to .legacy-alchemy/state.db
   3. Register  — register files in migration state
   4. Archaeologist — structural analysis, produces summaries
   5. Reconcile     — keep specs whose source is unchanged

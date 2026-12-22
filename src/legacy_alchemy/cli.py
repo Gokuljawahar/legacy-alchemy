@@ -160,7 +160,7 @@ def analyze(source: Path | None, force: bool) -> None:
     \b
     Stages:
       Scan / Parse   files, symbols, imports, calls
-      Graph          stored in .legacy-alchemy/code.rl
+      Graph          stored in .legacy-alchemy/state.db
       Archaeologist  file boundaries and architectural tiers
       Reconcile      keeps specs whose source is unchanged
 
