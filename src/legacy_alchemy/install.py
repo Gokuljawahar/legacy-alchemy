@@ -157,7 +157,9 @@ def run_install(workspace: str | None, force: bool) -> None:
             "env": {},
             "disabled": False,
         }
-        mcp_json_path.write_text(json.dumps(existing, indent=2) + "\n", encoding="utf-8")
+        mcp_json_path.write_text(
+            json.dumps(existing, indent=2) + "\n", encoding="utf-8"
+        )
         console.print(f"  [green]✔[/]  Wrote [bold]{mcp_json_path.relative_to(ws)}[/]")
 
     # ------------------------------------------------------------------

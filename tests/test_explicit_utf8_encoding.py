@@ -16,7 +16,9 @@ def test_all_text_io_specifies_explicit_utf8_encoding() -> None:
                 and isinstance(node.func, ast.Attribute)
                 and node.func.attr in ("read_text", "write_text")
             ):
-                enc_kw = next((kw for kw in node.keywords if kw.arg == "encoding"), None)
+                enc_kw = next(
+                    (kw for kw in node.keywords if kw.arg == "encoding"), None
+                )
                 is_utf8 = (
                     enc_kw is not None
                     and isinstance(enc_kw.value, ast.Constant)
