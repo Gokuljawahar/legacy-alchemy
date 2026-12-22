@@ -56,3 +56,11 @@ large-codebase run (task 13a) fails when a run exceeds them.
 The budgets are about twice the measurements, so that slower CI machines pass
 while a real regression (an accidentally quadratic step, a cache that stops
 working) does not.
+
+## PFC 2025 after the overload and event fixes (task 13a)
+
+Same machine and command, code at `616e767`, one run: full index 15.7 s, second
+index 12.8 s, peak memory 147 MB, 738 of 755 files fully parsed, 6,802 of 32,501
+calls connected. All three budgets are still met. Connected calls fell because
+wrong connections are now refused (`docs/LARGE_CODEBASES.md`, Current results).
+The other three projects are measured there as well.

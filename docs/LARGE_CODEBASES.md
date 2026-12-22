@@ -30,15 +30,92 @@ The two large projects test scale. The two smaller ones are closest to what comp
 
 "Connected" means exact or heuristic. It does not show that the connection is correct; nobody has checked that yet. Unconnected calls include calls to built-in functions, which can never be connected. The Bank-of-Z calls include its Python files. Copybooks are recognised but not parsed.
 
-Causes found so far, taken from the first error in each file:
+## Current results
 
-| Cause | Where |
-|---|---|
-| Compiler options before the program (`CBL SQL`, `PROCESS CICS,...`) | all 45 Bank-of-Z programs |
-| Numbers in columns 1 to 6 and text in columns 73 to 80, probably | CardDemo |
-| `EXEC DLI` (IMS) and `ENTRY` | CardDemo |
-| Not analysed yet; 111 of 579 files declare free format | GnuCOBOL contributions |
-| Calls marked `not-in-project` (16,071), which should separate built-in functions from missing code | PFC 2025 |
+2026-12-22, code at `616e767`, on the machine described in `docs/BENCHMARKS.md`, one project at a time, nothing else running. Run with `python scripts/large_codebases.py measure`; the numbers are in `benchmarks/large_codebases.json`.
+
+| Project | Full index | Second index | Peak memory | Main-language files fully parsed | Calls connected |
+|---|---|---|---|---|---|
+| PFC 2025 | 15.7 s | 12.8 s | 147 MB | 738 of 755 | 6,802 of 32,501 |
+| GnuCOBOL contributions | 29.1 s | 22.6 s | 209 MB | 27 of 586 | 1,375 of 5,442 |
+| CardDemo | 1.1 s | 0.6 s | 51 MB | 28 of 44 | 1,473 of 1,598 |
+| Bank-of-Z | 1.2 s | 0.5 s | 53 MB | 7 of 45 | 970 of 1,478 |
+
+PFC has fewer connected calls than in the first measurement because connections that were wrong are now left unresolved:
+
+- 474 calls to an overloaded function where several versions take that many arguments. They used to go to the first version; now they are `unresolved` (`ambiguous-overload`). Another 333 moved to the version whose parameter count matches.
+- 60 plain calls such as `Close(this)` and `Timer(...)`, which used to go to the window's `close` or `timer` event. PowerScript reaches an event only through `Event`, `call ancestor::event`, `TriggerEvent` or `PostEvent`. These calls are now `not-in-project`.
+
+PFC has 2 more calls than before (32,501): two calls on one line with different argument counts are no longer merged.
+
+Two GnuCOBOL runs took 45 s on a day the machine was slower. The commit before these fixes took 44 s the same day, so compare times only within one session.
+
+**Linux sees one more file.** The GnuCOBOL checkout has `tools/JC-SQL-Precompiler/MYSQL-PROCEDURES.CPY` and `tools/JC-SQL-Precompiler/mysql-procedures.cpy`. Windows keeps only one of them, so `git status` shows it as modified there. The baseline was made on Windows. The run fails only when a number falls, so the extra copybook on Linux cannot fail it.
+
+## Accuracy
+
+50 connected edges per project, drawn with a fixed seed (`python scripts/large_codebases.py sample --seed N`) and checked by hand against the source. The verdicts, with locations only, are in `benchmarks/accuracy/seed-13.json` and `seed-14.json`. The samples themselves contain source lines and stay in the local cache.
+
+| Sample | PFC 2025 | GnuCOBOL | CardDemo | Bank-of-Z |
+|---|---|---|---|---|
+| Seed 13, before the fixes below | 45 of 50 | 50 of 50 | 50 of 50 | 50 of 50 |
+| Seed 14, after the overload fix | 49 of 50 | | | |
+
+Every wrong edge was marked `exact`, and each one is now fixed:
+
+| Sample | Call | Was | Now |
+|---|---|---|---|
+| 13 #4, #8 | 4 and 5 arguments | first version (2 and 3 parameters) | `ambiguous-overload`: two versions take that many |
+| 13 #11, #35 | 5 and 4 arguments | first version (2 and 1 parameters) | the version with 5 and 4 parameters |
+| 13 #23 | a `date` argument | the `datetime` version | `ambiguous-overload`: argument types are not read |
+| 14 #16 | `Timer(...)` | the window's `timer` event | `not-in-project`: the system function Timer |
+
+## Recall
+
+10 programs, chosen to cover all four projects, both GnuCOBOL formats and both CICS and batch. Their calls were listed by hand from the source: COBOL `PERFORM` targets (each end of a `THRU` counts), `CALL`, `EXEC CICS LINK` and `XCTL`; PowerBuilder function and event calls, `call ancestor::event`, `create` and `Open`. `GO TO`, inline `PERFORM` loops and `destroy` are not calls.
+
+| Program | Format | Calls by hand | Recorded | Connected | Recorded, not connected | Not recorded | Recorded but not a call |
+|---|---|---|---|---|---|---|---|
+| GnuCOBOL `samples/socket/messagesend.cbl` | free | 8 | 1 | 0 | 1 | 7 | 0 |
+| GnuCOBOL `tools/cntlines/cntlines.cbl` | free | 3 | 1 | 0 | 1 | 2 | 8 |
+| GnuCOBOL `ipc/CBL_GC_SOCKET/sample/client.cob` | fixed | 14 | 14 | 6 | 8 | 0 | 0 |
+| CardDemo `app/cbl/CBACT02C.cbl` | batch | 10 | 10 | 9 | 1 | 0 | 0 |
+| CardDemo `app/cbl/COSGN00C.cbl` | CICS | 13 | 13 | 13 | 0 | 0 | 0 |
+| Bank-of-Z `src/base/ims/cobol/IBLOGOUT.cbl` | IMS batch | 8 | 8 | 4 | 4 | 0 | 0 |
+| Bank-of-Z `src/base/cics/cobol/CRDTAGY1.cbl` | CICS | 5 | 5 | 5 | 0 | 0 | 0 |
+| PFC `examples/appexamp.pbl/w_actions.srw` | window | 12 | 12 | 6 | 6 | 0 | 0 |
+| PFC `pfc libs/pfcapsrv.pbl/pfc_w_helpviewer.srw` | window | 9 | 9 | 3 | 6 | 0 | 0 |
+| PFC `demoapp/peat.pbl/peat.sra` | application | 10 | 10 | 3 | 7 | 0 | 0 |
+| **Total** | | **92** | **83** | **49** | **34** | **9** | **8** |
+
+All 9 calls that were not recorded are in the two free-format files. The 8 recorded entries that are not calls come from GnuCOBOL loop syntax (`perform forever`, `exit perform cycle`) and from a `*>` comment, all in `cntlines.cbl`.
+
+Why the 34 recorded calls are not connected:
+
+| Reason | Calls | Correct? |
+|---|---|---|
+| Outside the project: runtime routines (`CBL_GC_SOCKET`, `C$SLEEP`, `CBLTDLI`, `CEE3ABD`, `CBL_DELETE_FILE`) and PowerScript system functions and methods (`UpperBound`, `CloseWithReturn`, `IsNull`, `CommandParm`, `Navigate`, `Move`, `Resize`, `create` of the system classes `dynamicdescriptionarea` and `dynamicstagingarea`) | 25 | Yes, but the 14 COBOL ones are labelled `partial-module` instead of saying the program is outside the project |
+| Receiver declared with a known type (`n_cst_peat gnv_app`), not read | 3 | No |
+| `call u_cb::clicked`: the ancestor is named, the resolver looks for a control | 2 | No |
+| `call super::open` and `call super::resize`, where the ancestor chain stops at the two objects named `w_master` | 2 | Unresolved is right; the reason `not-in-ancestor` is not |
+| A free-format program (`messagesend.cbl`) | 1 | No |
+| `create n_tr`, with two objects of that name | 1 | Yes |
+
+## Causes and their status
+
+| Cause | Where | Status |
+|---|---|---|
+| Compiler options before the program (`CBL SQL`, `PROCESS CICS,...`) | all 45 Bank-of-Z programs, 73 lines | Fixed (13b): 0 → 7 of 45 fully parsed |
+| Free format: the grammar reads columns 1 to 7 as sequence and indicator area, so `identification division` becomes the paragraph `DIVISION` | 320 of 579 GnuCOBOL programs (108 declare it) | Issue drafted |
+| `partial-module` given to every unfound `CALL` once any file in the project has an error, including runtime routines all 894 unfound GnuCOBOL `CALL`s, many of them runtime routines (`SYSTEM` 90, `CBL_*`, `C$*`); also CardDemo and Bank-of-Z | Issue drafted |
+| GnuCOBOL loop syntax recorded as calls (`perform forever`, `exit perform cycle`) | GnuCOBOL | Issue drafted |
+| Commas between `STRING` phrases, `ENTRY ... USING`, `FUNCTION MOD (a b)` | 25, 10 and 6 of the 38 Bank-of-Z programs still with errors | Issue drafted |
+| Numbers in columns 1 to 6 and text in columns 73 to 80, probably | CardDemo | Issue drafted |
+| `EXEC DLI` (IMS) and `ENTRY` | CardDemo | Issue drafted |
+| Two objects with one name (`w_master` in `pfemain.pbl` and `examples/exmmain.pbl`) cut the ancestor chain; the target's library list (`.pbt`) says which one applies | 164 of 2,586 PFC objects and controls, holding 4,230 calls | Issue drafted |
+| Receivers declared with a project type are not read | about 3,200 of 7,029 `receiver-type-unknown` PFC calls (a rough count) | Issue drafted |
+| `call ancestor::event` with a named ancestor | 304 PFC calls | Issue drafted |
+| PowerScript system functions are labelled `not-in-project` like missing code | 16,132 PFC calls; the documented list needs a decision on scope and licence | Issue drafted |
 
 ## What the test does
 
@@ -48,7 +125,7 @@ Causes found so far, taken from the first error in each file:
 4. Compare with the previous numbers and fail if fewer files parse or fewer calls connect.
 5. **Accuracy:** for each project, take 50 connections at random with a fixed seed and check them by hand against the source. Then choose 10 programs, list their calls by hand, and count the ones we missed.
 
-It runs weekly and on request, not on every pull request.
+It runs weekly and on request (`.github/workflows/large-codebases.yml`), not on every pull request.
 
 ## Finished when
 
