@@ -19,7 +19,7 @@ from legacy_alchemy.agents.roles.base import Finding, partial_banner
 from legacy_alchemy.agents.roles.registry import REGISTRY
 from legacy_alchemy.agents.router import extract_topic, route
 from legacy_alchemy.services.query import QueryService
-from legacy_alchemy.state import MigrationState
+from legacy_alchemy.store.progress import MigrationState
 
 
 def ask(

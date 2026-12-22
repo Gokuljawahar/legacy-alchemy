@@ -29,7 +29,7 @@ from typing import Any
 
 from legacy_alchemy.scanner import source_lines
 from legacy_alchemy.services.query import QueryService
-from legacy_alchemy.state import MigrationState, ModuleStatus
+from legacy_alchemy.store.progress import MigrationState, ModuleStatus
 
 SPECS_DIR = "specs"
 MAX_SOURCE_LINES = 800  # larger files: the LLM reads the rest via la_read_source

@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from legacy_alchemy.services.query import QueryService
-from legacy_alchemy.state import MigrationState, ModuleStatus
+from legacy_alchemy.store.progress import MigrationState, ModuleStatus
 
 # Heuristic keyword → architectural tier mapping
 _TIER_HINTS: dict[str, str] = {

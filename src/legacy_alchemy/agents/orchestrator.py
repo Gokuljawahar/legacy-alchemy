@@ -19,7 +19,6 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable
-from datetime import UTC, datetime
 from pathlib import Path
 
 from rich.console import Console
@@ -37,9 +36,12 @@ from legacy_alchemy.agents import archaeologist, spec_writer
 from legacy_alchemy.core.model import Diagnostic
 from legacy_alchemy.services.indexing import index_project, parse_problem
 from legacy_alchemy.services.query import open_query
-from legacy_alchemy.state import DB_FILE, MigrationState, ModuleStatus, PipelineStatus
-from legacy_alchemy.state import _sync_fts as _sync_fts_import
 from legacy_alchemy.store import open_store
+from legacy_alchemy.store.progress import (
+    DB_FILE,
+    MigrationState,
+    PipelineStatus,
+)
 
 console = Console()
 
@@ -80,15 +82,7 @@ def run_pipeline(
 
     # When forcing a re-run, reset all module statuses to PENDING
     if force and state.pipeline_status != PipelineStatus.IDLE:
-        db = state._ensure_db()
-        db.execute(
-            "UPDATE modules SET status = ?, updated_at = ? WHERE 1",
-            [ModuleStatus.PENDING.value, datetime.now(UTC).isoformat()],
-        )
-        db.execute("DELETE FROM business_rules")
-        db.execute("DELETE FROM agent_memory")
-        db.conn.commit()
-        _sync_fts_import(db)
+        state.reset_for_rerun()
 
     # Modules a crashed run left half-done are processed again.
     state.reset_interrupted()

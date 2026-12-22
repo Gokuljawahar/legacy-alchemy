@@ -15,7 +15,7 @@ from click.testing import CliRunner
 from legacy_alchemy.cli import main
 from legacy_alchemy.parsers.project import parse_project
 from legacy_alchemy.services.indexing import parse_problem
-from legacy_alchemy.state import MigrationState
+from legacy_alchemy.store.progress import MigrationState
 from tests.conftest import MODELS_PY, SERVICE_PY
 
 BROKEN = "import os\n\ndef broken(:\n    pass\n"

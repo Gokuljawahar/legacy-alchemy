@@ -282,7 +282,7 @@ def test_lagging_v1_database_gets_its_missing_v2_objects(tmp_path: Path) -> None
 
 
 def test_legacy_api_works_on_a_migrated_database(tmp_path: Path) -> None:
-    from legacy_alchemy.state import MigrationState, ModuleStatus
+    from legacy_alchemy.store.progress import MigrationState, ModuleStatus
 
     db = copy_fixture("legacy_v2_used.db", tmp_path)
     open_store(db).close()
@@ -308,7 +308,7 @@ def test_legacy_api_works_on_a_migrated_database(tmp_path: Path) -> None:
 
 def test_opening_through_the_legacy_class_migrates_too(tmp_path: Path) -> None:
     """MigrationState delegates its schema to the store migrator: one authority."""
-    from legacy_alchemy.state import MigrationState
+    from legacy_alchemy.store.progress import MigrationState
 
     db = copy_fixture("legacy_v2_used.db", tmp_path)
     MigrationState().open(db.parent).close()

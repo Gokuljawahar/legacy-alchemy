@@ -187,7 +187,7 @@ def test_analyze_builds_the_index_and_cypher_builds_the_export(tmp_path: Path) -
 
 
 def test_analyze_leaves_modules_ready_for_llm(tmp_path: Path) -> None:
-    from legacy_alchemy.state import MigrationState, ModuleStatus
+    from legacy_alchemy.store.progress import MigrationState, ModuleStatus
 
     project_root, src_dir = _setup_project(tmp_path)
     _run(project_root, ["analyze", str(src_dir)])
@@ -252,7 +252,7 @@ None.
 
 def _open(project_root: Path):
     from legacy_alchemy.services.query import load_query
-    from legacy_alchemy.state import MigrationState
+    from legacy_alchemy.store.progress import MigrationState
 
     ld = project_root / ".legacy-alchemy"
     state = MigrationState()
@@ -309,7 +309,7 @@ def test_validate_rejects_missing_sections_and_bad_citations() -> None:
 
 def test_save_spec_marks_ready_and_feeds_dependents(tmp_path: Path) -> None:
     from legacy_alchemy.agents import spec_writer
-    from legacy_alchemy.state import ModuleStatus
+    from legacy_alchemy.store.progress import ModuleStatus
 
     project_root, _ = _analyzed(tmp_path)
     ld, state, graph = _open(project_root)
@@ -346,7 +346,7 @@ def test_invalid_spec_is_not_saved(tmp_path: Path) -> None:
 
 def test_reanalyze_keeps_unchanged_specs_and_requeues_changed(tmp_path: Path) -> None:
     from legacy_alchemy.agents import spec_writer
-    from legacy_alchemy.state import ModuleStatus
+    from legacy_alchemy.store.progress import ModuleStatus
 
     project_root, src_dir = _analyzed(tmp_path)
     ld, state, graph = _open(project_root)
@@ -442,7 +442,7 @@ def test_spec_export(tmp_path: Path) -> None:
 
 
 def test_reanalyze_drops_deleted_files(tmp_path: Path) -> None:
-    from legacy_alchemy.state import MigrationState
+    from legacy_alchemy.store.progress import MigrationState
 
     project_root, src_dir = _analyzed(tmp_path)
     (src_dir / "service.py").unlink()

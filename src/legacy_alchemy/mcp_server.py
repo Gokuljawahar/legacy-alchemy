@@ -38,7 +38,7 @@ from legacy_alchemy.agents import spec_writer
 from legacy_alchemy.init import LEGACY_DIR, is_initialized, run_init
 from legacy_alchemy.scanner import source_lines
 from legacy_alchemy.services.query import NoIndex, QueryService, load_query
-from legacy_alchemy.state import DB_FILE, MigrationState
+from legacy_alchemy.store.progress import DB_FILE, MigrationState
 
 mcp = MCPServer(
     name="legacy-alchemy",

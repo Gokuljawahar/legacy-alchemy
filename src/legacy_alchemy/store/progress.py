@@ -1,4 +1,9 @@
-"""Persistent migration state — SQLite backend via sqlite-utils.
+"""Per-module progress of the current pipeline (moved from `state.py`, task 12).
+
+It lives in `store/` because it is SQL. The LangGraph workflow and the specs
+tables (M2, tasks 15 and 17) replace it; until then its API is unchanged.
+
+Persistent migration state — SQLite backend via sqlite-utils.
 
 Schema (DB file: .legacy-alchemy/state.db)
 -------------------------------------------
@@ -294,6 +299,19 @@ class MigrationState:
         if gone:
             _sync_fts(db)
         return len(gone)
+
+    def reset_for_rerun(self) -> None:
+        """`analyze --force`: every module back to pending, rules and agent
+        memory forgotten."""
+        db = self._ensure_db()
+        db.execute(
+            "UPDATE modules SET status = ?, updated_at = ? WHERE 1",
+            [ModuleStatus.PENDING.value, _now()],
+        )
+        db.execute("DELETE FROM business_rules")
+        db.execute("DELETE FROM agent_memory")
+        db.conn.commit()
+        _sync_fts(db)
 
     def reset_interrupted(self) -> int:
         """Put modules a crashed run left 'analyzing' back to 'pending'.
