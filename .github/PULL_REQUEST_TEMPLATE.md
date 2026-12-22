@@ -1,15 +1,23 @@
-## What and why
+<!-- Title: "type: what changed", for example "fix: handle empty COBOL paragraphs". Drafts are welcome. -->
 
 Closes #
 
-## How it was tested
+## What changed and why
 
-<!-- Commands you ran and what they showed. -->
+<!-- In your own words. A few sentences are enough. -->
+
+## How I tested it
+
+<!-- The commands you ran and their real result, including failures. -->
+
+## AI tools used
+
+<!-- For example "Kiro for the code, Claude for tests", or "none". See AI_POLICY.md. -->
 
 ## Checklist
 
-- [ ] A test fails without this change
-- [ ] `pytest`, `ruff check src tests` and `mypy src` pass
-- [ ] Changed snapshots or expected files are explained above
-- [ ] Docs are updated if behaviour changed
-- [ ] I have the right to share all code and samples included
+- [ ] I have read the whole diff and can explain it
+- [ ] A test fails without this change (or this is documentation only)
+- [ ] `ruff check`, `ruff format --check`, `mypy src` and `pytest` show no new failures
+- [ ] Any changed snapshot or expected file is explained above
+- [ ] I have the right to share all code and samples in this pull request

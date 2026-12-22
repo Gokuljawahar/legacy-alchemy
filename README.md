@@ -42,11 +42,22 @@ legacy-alchemy ask "how is interest calculated?"
 
 To connect Kiro, run `legacy-alchemy install`, restart its MCP servers, and ask: *"Write the legacy-alchemy specs for this project."* Other agents can run the `legacy-alchemy-mcp` command as a stdio MCP server. Built-in setup for them is planned.
 
+## Contribute
+
+The goal is to help modernize legacy code everywhere, and that takes people who know these languages. AI-assisted contributions are welcome.
+
+1. Read the [contributing guide](CONTRIBUTING.md).
+2. Pick a [good first issue](https://github.com/Gokuljawahar/legacy-alchemy/labels/good%20first%20issue) or [help wanted](https://github.com/Gokuljawahar/legacy-alchemy/labels/help%20wanted) issue and comment on it.
+3. Start your coding agent in the repository. It will find the rules in [AGENTS.md](AGENTS.md).
+
+Questions go to [Discussions](https://github.com/Gokuljawahar/legacy-alchemy/discussions).
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
-- [Contributing](CONTRIBUTING.md)
+- [Coding standards](docs/CODING_STANDARDS.md) and [AI policy](AI_POLICY.md)
+- [Governance](GOVERNANCE.md) and [maintainer guide](docs/MAINTAINING.md)
 - [Security](SECURITY.md)
 
 ## License
