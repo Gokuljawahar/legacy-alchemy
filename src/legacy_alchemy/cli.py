@@ -36,6 +36,25 @@ def _require_init(cwd: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
+def use_replacement_for_unencodable_output() -> None:
+    """Print "?" instead of crashing when the console cannot encode a symbol.
+
+    A redirected stdout on Windows uses the ANSI code page, which has no ✔ or
+    ⚠. The encoding is kept, so whatever reads the pipe still decodes it.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        encoding = getattr(stream, "encoding", None)
+        reconfigure = getattr(stream, "reconfigure", None)
+        if not encoding or reconfigure is None:
+            continue
+        try:
+            "✔⚠—→".encode(encoding)
+        except UnicodeEncodeError:
+            reconfigure(errors="replace")
+        except LookupError:
+            continue
+
+
 @click.group()
 @click.version_option(version=__version__, prog_name="legacy-alchemy")
 def main() -> None:
@@ -48,6 +67,7 @@ def main() -> None:
       3. legacy-alchemy status          check progress
       4. legacy-alchemy spec list       browse generated specs
     """
+    use_replacement_for_unencodable_output()
 
 
 # ---------------------------------------------------------------------------

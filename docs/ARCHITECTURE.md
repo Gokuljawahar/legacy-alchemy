@@ -43,7 +43,7 @@ General code-graph tools stop at the graph. The difference here is the right-han
 | Agents | One pipeline and 17 keyword-based role lenses. No contracts, handoffs or work queue. | Section 8. |
 | Install | Kiro only. | Section 9. |
 | Grammar setup | Grammars are built on the user's machine. COBOL's parser must also be generated, which needs Node (`npx`) and took more than four minutes and about 5.4 GB of memory on a Windows laptop. | Ship prebuilt grammars (section 5). |
-| Windows | `init` crashed when the target was on another drive. Files were written in the system code page, so `install` crashed on `✔`-style characters. | Fixed (platform-v1 task 1). |
+| Windows | `init` crashed when the target was on another drive. Files were written in the system code page. A redirected console uses the ANSI code page, so printing `✔`-style characters raised `UnicodeEncodeError`. | Fixed (platform-v1 task 1 for files; console prints `?` for symbols it cannot encode). |
 | Dependencies | `mcp[cli]>=1.0` was declared, but the server imports `mcp.server.mcpserver`, which only exists from 2.0. | Fixed (platform-v1 task 2): `>=2.0,<3`, tested on 2.0 to 2.4. |
 
 ## 3. System view
