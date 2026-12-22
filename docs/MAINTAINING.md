@@ -54,7 +54,7 @@ They appear under Security → Advisories. Reply within a few days, fix the prob
 
 ## Releases
 
-Not published yet; see milestone M2 in the [roadmap](ROADMAP.md). When it is time:
+Not published yet; see milestone M4 in the [roadmap](ROADMAP.md). When it is time:
 
 1. Move "Unreleased" in `CHANGELOG.md` under the new version, and update both `pyproject.toml` and `src/legacy_alchemy/__init__.py`.
 2. Merge with all checks green, then create a GitHub release with a tag like `v0.2.0`.
@@ -62,7 +62,7 @@ Not published yet; see milestone M2 in the [roadmap](ROADMAP.md). When it is tim
 
 ## Finding contributors
 
-- Announce when a stranger can install it and get a useful answer in five minutes (M2). A first impression happens once.
+- Announce when a stranger can install it and get a useful answer in five minutes (M4). A first impression happens once.
 - Go where the knowledge is: COBOL, PowerBuilder and mainframe communities. Follow each community's rules about promotion.
 - Show a short recording of a real question being answered.
 - Reply quickly and credit people by name. That is what brings them back.

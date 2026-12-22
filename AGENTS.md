@@ -14,13 +14,13 @@ pytest                                   # before finishing
 
 ## Rules that are easy to break
 
-- **Never call an LLM, use an LLM SDK or make HTTP requests in `src/`.** The user's coding agent does the reasoning. A test enforces this.
+- **Never call an LLM, use an LLM SDK or make HTTP requests in `src/`.** Coding agents do the reasoning, started through a runner or by the user. A test enforces this.
 - **Parsers and resolvers are deterministic**: no file, network or model access.
 - **Do not guess.** An edge that might be wrong is `heuristic`. With several equally good targets it is `unresolved`.
 - **MCP tools must not print to stdout.** It corrupts the protocol.
 - SQL belongs in `src/legacy_alchemy/store/`. Never edit a migration that is already on `main`; add a new one.
 - Always pass `encoding="utf-8"` to `read_text` and `write_text`. Code must work on Windows, macOS and Linux.
-- Do not add a dependency unless the issue says it was agreed.
+- **Reuse before building.** Use the libraries in section 12 of `docs/ARCHITECTURE.md`. Do not write a queue, scheduler, retry helper, validator or SQL parser. Other new dependencies need agreement in an issue.
 
 ## Tests
 

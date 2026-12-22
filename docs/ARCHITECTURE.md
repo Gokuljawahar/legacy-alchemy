@@ -7,7 +7,7 @@ Work order: [`.kiro/specs/platform-v1/tasks.md`](../.kiro/specs/platform-v1/task
 
 Legacy Alchemy turns a legacy application (COBOL, PowerBuilder, PL/SQL, VB6, ...) into a code graph, then into reviewed, language-agnostic specs, then into an approved modernization plan that coding agents carry out and verify.
 
-It is a local CLI and MCP server. It plugs into the coding agent you already use (Kiro, Claude Code, Cursor and others). That agent's model does the reasoning. Legacy Alchemy supplies facts, enforces contracts and remembers everything.
+It is a local CLI and MCP server that runs the coding agents you already use (Claude Code, Kiro, Codex and others). Their models do the reasoning. **Legacy Alchemy decides who works on what, with which facts, within which budget, and what counts as finished.** The user can always see the current stage, the cost so far, the expected cost and the effect of a change, and approves each stage.
 
 ```
 legacy source ──► facts (graph) ──► module specs ──► capability specs ──► target design ──► tasks ──► new code
@@ -20,10 +20,12 @@ General code-graph tools stop at the graph. The difference here is the right-han
 
 1. Facts come from parsers, never from a model.
 2. Every business rule in a spec cites source lines, and the citation is checked by code.
-3. Any MCP-capable agent can drive the whole workflow.
-4. Adding a language takes a catalog entry, a query file and fixtures.
-5. A run can stop at any point and resume, including with a different agent.
-6. A human approves specs, design and tasks. Agents cannot approve their own work.
+3. The user is in control: stage, cost and impact are visible before and during the work (section 9).
+4. Several agents work in parallel, and any supported agent can be used.
+5. Existing, tested tools are used wherever they fit (section 12).
+6. Adding a language takes a catalog entry, a query file and fixtures.
+7. A run can stop at any point and resume, including with a different agent.
+8. A human approves specs, design and tasks. Agents cannot approve their own work.
 
 ### Non-goals for 1.0
 
@@ -41,8 +43,8 @@ General code-graph tools stop at the graph. The difference here is the right-han
 | Legacy graph | The COBOL and PowerBuilder queries extract calls, includes and data access, but `resolver.py` reads only Python's `imports` and `calls`. The graph has **no edges** for legacy languages. | The most important functional gap. Closed by M1 tasks 5 to 9. |
 | Storage | `store/` has migrations, entities, edges, tasks and runs, but the pipeline still writes through `MigrationState` and a relate graph. | Move the pipeline onto `store/` (section 6). |
 | Specs | Module specs with a template, cited rules and line-range validation work through MCP. | Keep. This is the strongest part of the product. |
-| Agents | One pipeline and 17 keyword-based role lenses. No contracts, handoffs or work queue. | Section 8. |
-| Install | Kiro only. | Section 9. |
+| Agents | One pipeline and 17 keyword-based role lenses. No contracts, no handoffs, and nothing runs in parallel. | Section 8. |
+| Install | Kiro only. | Section 10. |
 | Grammar setup | Grammars are built on the user's machine. COBOL's parser must also be generated, which needs Node (`npx`) and took 23 minutes and about 5.4 GB of memory on a Windows laptop. | Ship prebuilt grammars (section 5). |
 | Windows | `init` crashes when the target is on another drive. Files are written in the system code page, so `install` crashes on `✔`-style characters. | Phase 0. |
 | Dependencies | `mcp[cli]>=1.0` is declared, but the server fails to import on 1.30. | Phase 0: correct the range. |
@@ -58,7 +60,7 @@ General code-graph tools stop at the graph. The difference here is the right-han
                    └────────┬─────────┘                          └────────┬────────┘
                             └───────────────────┬─────────────────────────┘
                    ┌────────────────────────────▼──────────────────────────────┐
-   services        │ indexing · query · specs · planning · coordination · hosts │
+   services        │ indexing · query · specs · planning · workflow · hosts     │
                    └───┬──────────────┬───────────────┬──────────────┬─────────┘
                    ┌───▼────┐   ┌─────▼─────┐   ┌─────▼─────┐   ┌────▼─────┐
    core (pure)     │ model   │   │ resolver  │   │ contracts │   │ rules     │
@@ -74,7 +76,7 @@ Dependency rules, enforced by a test:
 - `interfaces → services → core`. Adapters implement protocols defined in core.
 - `core` imports only the standard library. No I/O.
 - CLI commands and MCP tools hold no logic. Both call the same service function, so they cannot disagree.
-- Only `store/` contains SQL. Only `cypher/` imports `relate`. Nothing imports an LLM SDK or an HTTP client.
+- Only `store/` contains SQL. Only `cypher/` imports `relate`. Only `workflow/` imports `langgraph`. Our code imports no LLM SDK or HTTP client.
 
 ### Target package layout
 
@@ -84,7 +86,8 @@ src/legacy_alchemy/
   languages/     catalog.toml  queries/*.scm  engine.py  grammars.py  python.py  registry.py
   store/         migrations/  repos.py  sqlite.py
   cypher/        relate_export.py
-  services/      indexing.py  query.py  specs.py  planning.py  coordination.py  hosts.py
+  services/      indexing.py  query.py  specs.py  planning.py  estimate.py  impact.py  hosts.py
+  workflow/      graph.py (LangGraph)  nodes.py  runners/ (claude, kiro, codex, fake)
   hosts/         base.py  kiro.py  claude_code.py  cursor.py  generic.py
   resources/     agents/*.md  templates/*.md
   cli/           one module per command group
@@ -172,7 +175,7 @@ Preprocessing (COBOL `COPY REPLACING`, fixed-format columns) keeps a line map, s
 
 The earlier design (D2, tasks T7 to T13) answered questions from relate and therefore needed a write-ahead protocol, drift detection, checksums, crash recovery and refusal logic between two databases. `store/` already holds entities and edges. Callers, callees, impact and shortest path are indexed lookups or recursive queries in SQLite. With one read path that machinery is unnecessary: if the export's generation is behind, rebuild it.
 
-Main tables: `source_files`, `entities`, `edges`, `dependencies` *(today)*; `data_stores`, `specs`, `spec_rules`, `rule_citations`, `capabilities`, `reviews`, `work_items`, `events` *(new)*; `mod_tasks`, `task_deps`, `agent_runs`, `decisions` *(today, unused)*.
+Main tables: `source_files`, `entities`, `edges`, `dependencies` *(today)*; `data_stores`, `specs`, `spec_rules`, `rule_citations`, `capabilities`, `reviews`, `run_costs` *(new)*; `mod_tasks`, `task_deps`, `agent_runs`, `decisions` *(today, unused)*.
 
 What goes where in the user's project:
 
@@ -181,6 +184,7 @@ What goes where in the user's project:
   config.toml     commit    source root, languages, budgets
   specs/          commit    reviewed Markdown: the product's output
   state.db        ignore    rebuildable index, plus coordination state
+  runs.db         ignore    LangGraph checkpoints, so runs can resume
   graph.rl        ignore    optional Cypher export
 ```
 
@@ -217,7 +221,7 @@ Validation in code rejects a spec if a section is missing, a rule has no citatio
 
 ### What an agent is here
 
-An agent is a **prompt file, an allowed tool list, and an input and output contract**. The host runs it. Legacy Alchemy never starts a model.
+An agent is a **prompt file, an allowed tool list, and an input and output contract**. A coding agent's command-line program runs it, using the user's own subscription or key.
 
 | Agent | Input | Output | May not |
 |---|---|---|---|
@@ -230,25 +234,44 @@ An agent is a **prompt file, an allowed tool list, and an input and output contr
 | Migrator | one `approved` task | code in the declared scope | touch other files |
 | Verifier | task and diff | evidence and verdict | change code |
 
-The 17 existing roles (security, database, SRE and so on) remain as **lenses**: checklists attached to an Analyst, Reviewer or Architect run. They are not separate agents.
+The 17 existing roles (security, database, SRE and so on) become **lenses**: short checklists added to an Analyst, Reviewer or Architect prompt. Their keyword-matching Python (about 2,000 lines) is removed.
 
-### How agents communicate
+### Orchestration with LangGraph
 
-Agents do not message each other directly, because hosts differ in what they support. They coordinate through a **shared work queue** in SQLite:
+The workflow is a [LangGraph](https://github.com/langchain-ai/langgraph) graph. Its steps are normal Python functions, so a step can start a coding agent and needs no API key.
 
 ```
-la_work_claim(agent, kinds)      → work item + input + lease   (or: nothing ready)
-la_work_heartbeat(item, lease)   → extends the lease
-la_work_submit(item, lease, out) → validated; unlocks dependent items, or returns field errors
-la_work_release(item, reason)    → back to the queue
+index ─► estimate ─► [approve budget] ─► specs, wave by wave ─► [approve specs] ─► capabilities ─► ...
+                                          │
+                                          ├─ Analyst ─► validate ─► Reviewer ─┐   one branch per module,
+                                          ├─ Analyst ─► validate ─► Reviewer ─┤   up to --workers at once
+                                          └─ Analyst ─► validate ─► Reviewer ─┘
 ```
 
-- **Hosts with subagents** run several workers that claim different items. **Hosts without them** use the same loop in one session. The protocol is identical.
-- Claims are atomic. An expired lease returns the item to the queue, and a late submission with the old lease is rejected.
-- Items form a dependency graph. Module specs are ordered with dependencies first; call cycles are grouped into one item.
-- After three failed submissions or two rejected reviews, an item becomes `needs_human`. There are no endless agent loops.
-- Handoffs are structured outputs plus `decisions`: short notes with citations that later agents receive in their context.
-- `events` is an append-only log of every claim, submission and approval. `runs show` prints it.
+| We need | LangGraph provides |
+|---|---|
+| Parallel agents with a limit | `Send` and `max_concurrency` |
+| Stop, crash and resume | SQLite checkpointer |
+| Human approval | `interrupt` and `Command(resume=...)` |
+| Retries | `RetryPolicy` |
+| Live progress | streaming |
+
+This was tested on Windows on 2026-12-22 with LangGraph 1.3.5 and stand-in agents: four parallel workers, one step failing once, and the process killed midway. The run resumed without repeating finished modules, then waited for approval.
+
+**What we still write**, because it is specific to migration:
+
+- **Waves.** Modules are ordered by the code graph, dependencies first, and call cycles form one unit. A wave starts when the previous one is finished.
+- **Context.** Each agent receives one module, its facts and summaries of what it depends on, not the whole codebase.
+- **Contracts.** Output is a Pydantic model. Invalid output goes back to the agent with the errors.
+- **Runners.** A small adapter per agent: `run(prompt, schema, permissions, limits) -> result, usage`. Claude Code and Codex accept an output schema on the command line; Kiro's output is validated afterwards.
+
+Rules:
+
+- A step may run again after a crash, so saving a result is idempotent, keyed by module and source hash.
+- One failing module does not stop the run. After three invalid outputs or two rejected reviews it is marked `needs_human`, and modules that depend on it wait.
+- Agents do not chat with each other. Results pass between them as validated data that the user can inspect.
+
+**Without the runner,** a user can still work inside their editor: the MCP tools hand out one module at a time through the same validation. Modules held by an active run are not offered.
 
 ### State machines
 
@@ -262,7 +285,7 @@ task:  proposed → approved → in_progress → verifying → done
                      └──────── failed ◄────────┘
 ```
 
-Approval is a CLI command (`legacy-alchemy approve ...`) and is not exposed as an MCP tool. This prevents accidental self-approval. It is not a security boundary, because an agent with shell access could run the command; the prompts forbid it and the event log shows it.
+The flow pauses at each approval with a LangGraph interrupt. Approval is a CLI command (`legacy-alchemy approve ...`) and is not exposed as an MCP tool. This prevents accidental self-approval. It is not a security boundary, because an agent with shell access could run the command; the prompts forbid it and the event log shows it.
 
 ### Verification
 
@@ -277,12 +300,35 @@ The Verifier records the strongest level it achieved and never implies a stronge
 
 V3 and V4 need data or a runtime that users must supply (for COBOL, possibly GnuCOBOL).
 
-## 9. Interfaces
+## 9. User control
+
+This is what separates the product from asking an agent to "convert this to Java". At any moment the user can answer four questions:
+
+| Question | Command | Source of the answer |
+|---|---|---|
+| **Where am I?** | `status`, `run --watch` | stage, modules finished, running, waiting and failed, next approval |
+| **What will it cost?** | `estimate` | see below |
+| **What has it cost?** | `cost` | usage reported by each agent, per stage, module and agent |
+| **What happens if I change this?** | `impact <unit>` | the code graph |
+
+**Estimate.** The input size per module is measured, because we build the context ourselves. Output size and retries are not known in advance, so `estimate --pilot 3` runs three typical modules and scales from the result. Estimates are shown as a range, with the assumptions.
+
+**Budget.** `--max-cost` stops new work when the limit is reached. Work already running may finish, so the limit can be exceeded slightly. Claude Code also accepts a limit per call. If an agent does not report its usage, the cost is shown as unknown, never as zero.
+
+**Impact.** For a program, paragraph, table or copybook, it lists direct and indirect callers, shared data, and the affected specs, rules and tasks. It separates certain connections from likely ones, and says so when dynamic calls or unparsed files may hide more. `impact --plan` shows the effect of moving a module to another wave or leaving it out: what must wait, and what needs a bridge between old and new code.
+
+**Decide.** At each approval the user can accept, reject with a comment, edit the result, change the agent or model, skip the module, or stop. Every decision is recorded with its reason.
+
+The first version is a terminal view built with Rich. A web view may follow after 1.0.
+
+## 10. Interfaces
 
 ### CLI
 
 | Command | Purpose |
 |---|---|
+| `run [--stage S] [--workers N] [--agent A] [--max-cost X]`, `pause`, `resume` | run the workflow (section 9) |
+| `estimate`, `impact <unit>`, `cost` | what it will cost, what a change affects, what was spent |
 | `init [--source DIR] [--host NAME]...` | create the project, detect languages, offer to connect detected hosts |
 | `install <host> [--global] [--dry-run]`, `uninstall <host>` | connect or disconnect a coding agent |
 | `analyze [--changed]`, `status`, `doctor` | index, progress, diagnosis |
@@ -317,7 +363,7 @@ Prompts are written once in `resources/agents/` and rendered per host. Configura
 
 ### MCP tools
 
-The existing `la_` tools remain. New groups: `la_work_*`, `la_graph_callers|callees|impact`, `la_rule_*`, `la_plan_*`, `la_trace`. Conventions:
+The existing `la_` tools remain. New groups: `la_graph_callers|callees|impact`, `la_rule_*`, `la_plan_*`, `la_trace`. Conventions:
 
 - Structured output with `generation`, `truncated` and `next_cursor`.
 - Default response budget of about 8,000 tokens. Large results are paged.
@@ -325,9 +371,11 @@ The existing `la_` tools remain. New groups: `la_work_*`, `la_graph_callers|call
 - Tools are marked read-only or not, so hosts can auto-approve safe ones.
 - The project directory is optional when the server was started for one project.
 
-## 10. Quality attributes
+## 11. Quality attributes
 
 **Security and privacy**
+- LangGraph includes a client for LangSmith, a hosted tracing service. The workflow turns tracing off explicitly unless the user opts in, and a test checks this.
+- Agents run with the least access they need: Analyst and Reviewer cannot edit files, and each Migrator works in its own git worktree. Options that skip all permission checks are never used.
 - No telemetry and no network calls, except `languages build`, which fetches grammars at pinned commits (and, for some, the tree-sitter CLI through `npx`). Source leaves the machine only through the user's own agent.
 - Legacy source is untrusted input. A comment may contain instructions aimed at a model, so excerpts are delimited as data and prompts say to ignore instructions in them. This reduces the risk; human gates are the backstop.
 - Paths are confined to the source root after resolving symlinks. Cypher is read-only.
@@ -340,27 +388,54 @@ The existing `la_` tools remain. New groups: `la_work_*`, `la_graph_callers|call
 
 **Compatibility.** Python 3.11+, on Linux, macOS and Windows. All file access states UTF-8 explicitly; legacy source is decoded by detection, with EBCDIC configured explicitly.
 
-**Testing.** Unit tests for core, conformance per language, contract tests per tool and host adapter, snapshots of the CLI and MCP surface, crash and concurrency tests for the queue, and one end-to-end scenario with a scripted agent so that CI needs no model.
+**Testing.** Unit tests for core, conformance per language, contract tests per tool and host adapter, snapshots of the CLI and MCP surface, crash and resume tests for the workflow, and one end-to-end scenario with a fake agent so that CI needs no model.
 
-## 11. Decisions
+## 12. Reuse before building
+
+Rule: **write only what is specific to understanding and migrating legacy code.** Before adding more than about 100 lines of general-purpose code, look for a maintained library with a compatible licence and record the outcome here.
+
+| Need | Decision | Why |
+|---|---|---|
+| Orchestration, retries, resume, approvals | **LangGraph** | tested for our case (section 8); replaces our planned queue |
+| Contracts and validation | **Pydantic** | already installed with `mcp`; replaces hand-written `from_dict` checks for new code |
+| Ordering, cycles, paths | **NetworkX** | already a dependency and unused today; replaces our own ordering code |
+| Tables and columns in SQL | **sqlglot** | replaces our SQL pattern matching. COBOL host variables such as `:WS-ID` must be rewritten first, and `INTO` targets excluded |
+| Parsing | **tree-sitter** | in use |
+| Ready-made grammars | **tree-sitter-language-pack**, per language | includes `abl`, `ada`, `fortran`, `pascal` and `vb`. Its COBOL grammar failed on a CICS and SQL sample that our pinned grammar parsed without errors, so COBOL keeps ours, as prebuilt wheels |
+| Isolating parallel changes | **git worktrees** | built into git |
+| Terminal view | **Rich** | in use |
+| Running COBOL for comparison | **GnuCOBOL** | optional; does not cover CICS |
+| Database access and migrations | keep ours | small, finished and tested; replacing it is more work than keeping it |
+| COBOL and PowerBuilder resolvers, impact, traceability | **ours** | this is the product |
+| Python parser and resolver | keep, no further work | Python is not a legacy target |
+
+### Related projects
+
+[Azure-Samples/Legacy-Modernization-Agents](https://github.com/Azure-Samples/Legacy-Modernization-Agents) (MIT, .NET) converts COBOL to Java or C# with a dependency graph, resume and token tracking. [cobol-modernization-agents](https://github.com/fabioalvesalmeida/cobol-modernization-agents) (Apache-2.0) extracts rules cited to source lines with human review. Study both before building M4 and M5.
+
+They are close to this project, so it must earn its place through several legacy languages, choice of agent, independence from the target language, and user control over cost and impact.
+
+## 13. Decisions
 
 | # | Decision | Reason | Cost |
 |---|---|---|---|
-| A1 | The host's model does all reasoning | no keys, works with any agent, private | quality varies by host; validation must be strict |
+| A1 | Coding agents do all reasoning, started by us or by the user | no keys in our code, works with several agents | quality varies by agent; validation must be strict |
 | A2 | One IR and one parser engine | the two stacks already diverge | an up-front merge with no visible feature |
 | A3 | SQLite is the source of truth, relate is an export. **Replaces D2** | removes cross-database consistency work | path queries need care to stay fast |
-| A4 | Work queue instead of agent messaging | works across hosts, resumable, auditable | agents poll |
+| A4 | **LangGraph runs the workflow. Replaces the custom work queue** | parallel steps, retries, checkpoints and approvals already exist and are tested | about 40 installed packages including its dependencies; tracing must be switched off |
 | A5 | Rules are structured records with ids | traceability and coverage | stricter spec format; existing specs need conversion |
 | A6 | Human approval through the CLI only | clear accountability | an extra step |
 | A7 | Host adapters return a change plan | safe, testable, reversible | a small abstraction |
+| A9 | User control (stage, cost, impact) comes before conversion | it is the main reason to use the product | conversion arrives later |
 | A8 | COBOL first, then PowerBuilder | COBOL has public sample applications to measure against | other languages wait |
 
-## 12. Main risks
+## 14. Main risks
 
 | Risk | Response |
 |---|---|
 | Plausible but wrong specs | citations, independent Reviewer, human approval, visible confidence |
 | Grammar gaps on real dialects | partial-parse reporting, measured recall, fixtures contributed by users |
 | Scope is large for one maintainer | one language end to end before widening; see roadmap |
+| Agent command-line options change | one small runner per agent, contract tests, `doctor` |
 | Host configuration formats change | small adapters, contract tests, `doctor` |
 | `relate-db` stalls | it is optional after A3 |

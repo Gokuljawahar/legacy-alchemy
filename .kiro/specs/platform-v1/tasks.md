@@ -32,46 +32,54 @@ One task per branch and pull request. **Done** means: tests written first where 
 - [ ] 12. Delete `parsing.py`, `resolver.py`, `graph/legacy.py` and `state.py`. Add the import-direction test. Correct catalog statuses for languages without queries.
 - [ ] 13. Benchmark on a public repository of at least 50,000 lines; record results and budgets in `docs/BENCHMARKS.md`
 
-## M2 Any agent
+## M2 Controlled multi-agent specs
 
-- [ ] 14. Host adapter interface, shared change writer, Kiro adapter, `--dry-run`, `uninstall`
+- [ ] 14. Reuse clean-up: NetworkX for ordering and cycles, sqlglot for embedded SQL (rewrite host variables, exclude `INTO` targets), prompts instead of the Python role agents. Show what is deleted before deleting it.
+- [ ] 15. Pydantic contracts for Analyst and Reviewer; migration for `specs`, `spec_rules`, `rule_citations`, `reviews`, `run_costs`
+  - _Requirements: 5.1, 6.4_
+- [ ] 16. Runner interface with a fake runner and a Claude Code runner: output schema, limits, usage, least access
+  - _Requirements: 6.8, 8.3_
+- [ ] 17. LangGraph workflow: waves, Analyst, validation, Reviewer, retries, `needs_human`. Test with the fake runner, including a killed process.
+  - _Requirements: 6.1 to 6.6_
+- [ ] 18. `estimate`, `cost` and `--max-cost`
+  - _Requirements: 8.2 to 8.4_
+- [ ] 19. `impact`
+  - _Requirements: 8.5_
+- [ ] 20. `status`, `run --watch`, approvals through interrupts, decision log
+  - _Requirements: 6.7, 8.1, 8.6_
+- [ ] 21. Kiro runner
+
+## M3 Proof
+
+- [ ] 22. Rule ids, staleness and `coverage`
+  - _Requirements: 5.1, 5.2_
+- [ ] 23. Comparison on a public COBOL sample, with the rules listed by hand beforehand. Same model for both sides, at least three runs each. Publish the method and all results in `docs/COMPARISON.md`.
+
+## M4 Any agent
+
+- [ ] 24. Prebuilt grammar wheels for COBOL and PowerBuilder; use `tree-sitter-language-pack` for other languages where it passes our fixtures
+- [ ] 25. Host adapters for Kiro and Claude Code, shared change writer, `--dry-run`, `uninstall`
   - _Requirements: 4.1 to 4.5_
-- [ ] 15. Claude Code and generic adapters
-- [ ] 16. Cursor, Codex and VS Code adapters. Confirm each format in the vendor's current documentation first and link it in the code.
-- [ ] 17. `init` flow: source root, language detection, host detection and selection
-- [ ] 18. `doctor`: interpreter, grammars, database, host configuration, MCP handshake
-- [ ] 19. MCP conventions: paging, budgets, read-only marks, structured errors, secret masking
+- [ ] 26. Codex runner; Cursor, Codex and VS Code adapters. Confirm each format in the vendor's current documentation first.
+- [ ] 27. `init` flow and `doctor`
+- [ ] 28. MCP conventions: paging, budgets, read-only marks, structured errors, secret masking
   - _Requirements: 3.3_
-- [ ] 19a. Prebuilt grammar wheels for COBOL and PowerBuilder, built in CI per platform, so users need neither Node nor a compile step
-- [ ] 20. Publish 0.2 to PyPI through trusted publishing, after the maintainer approves
+- [ ] 29. Publish 0.2 to PyPI through trusted publishing, after the maintainer approves
 
-## M3 Specs
+## M5 Capabilities and plan
 
-- [ ] 21. `core/contracts.py`, `core/states.py`, migration 0005 (`specs`, `spec_rules`, `rule_citations`, `work_items`, `events`, `reviews`)
-- [ ] 22. Work queue service and `la_work_*` tools, with multi-process claim, expiry and late-submission tests
-  - _Requirements: 6.1 to 6.3, 6.5_
-- [ ] 23. Rule ids and the structured spec format; convert existing specs
-  - _Requirements: 5.1_
-- [ ] 24. Staleness and `coverage`
-  - _Requirements: 5.2_
-- [ ] 25. Orchestrator, Analyst and Reviewer prompts, rendered per host
-  - _Requirements: 6.4_
-- [ ] 26. Scripted-agent end-to-end test for the M3 exit test
-
-## M4 Capabilities and plan
-
-- [ ] 27. Capability specs and the Domain agent
+- [ ] 30. Capability specs and the Domain agent
   - _Requirements: 5.4_
-- [ ] 28. Target design and the Architect agent
-- [ ] 29. Task plan and the Planner agent, ordered by the graph
-- [ ] 30. `review`, `approve`, `reject`, `trace`
-  - _Requirements: 5.3, 6.6_
-- [ ] 31. Export to Kiro specs and Markdown; `spec import`
+- [ ] 31. Target design and the Architect agent
+- [ ] 32. Task plan and the Planner agent; `impact --plan`
+- [ ] 33. `review`, `approve`, `reject`, `trace`
+  - _Requirements: 5.3_
+- [ ] 34. Export to Kiro specs and Markdown; `spec import`
 
-## M5 Migration
+## M6 Migration
 
-- [ ] 32. Migrator contract and scope check
+- [ ] 35. Migrator in a git worktree per task, with scope check
   - _Requirements: 7.1, 7.2_
-- [ ] 33. Verifier, evidence levels V1 to V3
+- [ ] 36. Verifier, evidence levels V1 to V3, GnuCOBOL where it applies
   - _Requirements: 7.3_
-- [ ] 34. Published case study: one COBOL program, end to end
+- [ ] 37. Published case study: one COBOL program to Java, end to end

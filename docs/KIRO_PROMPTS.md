@@ -12,7 +12,8 @@ Rules for this session:
 - Do only the tasks I name. Create a branch for them.
 - Write a failing test before the code where practical.
 - Never regenerate a snapshot or expected file just to make a test pass. Explain the difference first.
-- Do not add a dependency or an LLM SDK. Ask me.
+- Reuse before building: check section 12 of the architecture. The libraries listed there are approved.
+  Ask me before adding any other dependency. Do not write a general-purpose tool that already exists.
 - Finish with: pytest, ruff check src tests, mypy src. Show me the real output, including failures.
 - If the architecture is wrong or unclear, stop and tell me. Do not work around it.
 - Tick the task in tasks.md only when all of this is true. Do not push.
@@ -67,75 +68,66 @@ Do tasks 12 and 13. Before deleting each old module, show that nothing imports i
 In the benchmark, report measured numbers only, with the machine, commit and command.
 ```
 
-## 6. Hosts (tasks 14 to 18)
+## 6. Reuse clean-up and contracts (tasks 14 and 15)
 
 ```
-Do tasks 14, 15, 17 and 18. Then do task 16 one host at a time: open the vendor's current docs, quote
-the config path and format to me, then implement. Test against existing config files that contain other
-servers, comments or invalid JSON. No user data may be lost.
+Do tasks 14 and 15 as separate commits. For task 14, list every file and line count you want to delete
+and what replaces it, then wait for my approval. Compare output before and after on the fixtures.
+sqlglot reads :WS-ID as an expression and SELECT ... INTO :X as a table, so test both cases.
 ```
 
-## 7. MCP conventions and release preparation (tasks 19, 19a and 20)
+## 7. Runner and LangGraph workflow (tasks 16 and 17)
 
 ```
-Do tasks 19 and 19a, then prepare task 20 but do not publish. Build the wheel, install it in a clean
-environment, and run init, analyze and ask on a COBOL sample. Show me the transcript.
+Do tasks 16 and 17. Use LangGraph's Send, max_concurrency, RetryPolicy, SqliteSaver and interrupt.
+Do not write a queue, a lease or a scheduler. Build everything with the fake runner first.
+Test: never more than --workers at once; a process killed midway resumes without repeating finished
+modules; one bad module does not stop the others; LangSmith tracing is off.
+Read `claude --help` for the real options. Never use an option that skips all permission checks.
+Ask me before the first run with a real agent, because it uses my subscription.
 ```
 
-## 8. Work queue (tasks 21 and 22)
+## 8. User control (tasks 18 to 21)
 
 ```
-Do tasks 21 and 22. This is the core of multi-agent coordination, so test it with real processes:
-simultaneous claims, a worker killed while holding a lease, a late submission with an expired lease,
-and an invalid payload. Show me the state transition table before you write code.
+Do tasks 18, 19, 20 and 21 as separate commits. For each command, show me the exact terminal output
+you plan before writing code; I decide the layout.
+Cost: show a range and the assumptions. Unknown usage is "unknown", never 0.
+Impact: separate certain from likely, and say what cannot be seen.
 ```
 
-## 9. Specs and review agents (tasks 23 to 26)
+## 9. Proof (tasks 22 and 23)
 
 ```
-Do tasks 23 to 26 as separate commits. The Reviewer must receive the spec and source but not the
-Analyst's notes. The end-to-end test uses a scripted agent and must not need a model.
+Do task 22. For task 23, first show me the sample, its licence, the hand-written list of rules, and the
+measuring method. Wait for my approval and a spending limit before running anything.
+Report every run, including those where Legacy Alchemy is worse.
 ```
 
-## 10. Capabilities and target design (tasks 27 and 28)
+## 10. Installable product (tasks 24 to 29)
 
 ```
-Do tasks 27 and 28 as separate commits. First run M3 on a COBOL sample and show me the accepted module
-specs, so the capability format is based on real rules. Then:
-- A capability groups rule ids. It may not contain a rule that has no citation.
-- coverage lists every accepted rule that is neither assigned nor excluded with a reason.
-- L1 and L2 text must not name a target language or framework; L3 is where they first appear.
-- The Architect asks me for constraints (stack, hosting, data, team) instead of assuming them.
+Do tasks 24 to 28 as separate commits. For each vendor, open the current docs and quote the format to
+me before implementing. No existing user configuration may be lost.
+Then prepare task 29 but do not publish. Install the wheel in a clean environment, run the COBOL
+sample and show me the transcript.
 ```
 
-## 11. Plan, approvals and export (tasks 29 to 31)
+## 11. Capabilities, design and plan (tasks 30 to 34)
 
 ```
-Do tasks 29, 30 and 31 as separate commits.
-- Order tasks by the graph, and group call cycles into one task.
-- Each task has scope (allowed files), rule ids, dependencies and acceptance checks.
-- approve and reject exist only in the CLI. Add a test that no MCP tool can approve anything.
-- A plan cannot be approved while coverage has unassigned rules.
-- Export to .kiro/specs/<name>/ and show me one exported spec opened in Kiro. Importing an export into
-  an empty database must restore the same rules, ids and approvals.
+Do tasks 30 to 34 as separate commits. Base the capability format on the real rules from M3.
+L1 and L2 must not name a target language. The Architect asks me for constraints instead of assuming.
+No MCP tool may approve anything; add a test. A plan cannot be approved while a rule is unassigned.
+Importing an export into an empty database must restore the same rules, ids and approvals.
 ```
 
-## 12. Migrator and Verifier (tasks 32 and 33)
+## 12. Migration (tasks 35 to 37)
 
 ```
-Do tasks 32 and 33. Test that these are refused: a task that is not approved, a diff outside the
-task's scope, and marking a task done without a passing Verifier run.
-The Verifier records only the level it has evidence for (V1 to V3) and says why it went no higher.
-Never run destructive git commands. Work on a branch per task.
-```
-
-## 13. Case study (task 34)
-
-```
-Do task 34 with one public COBOL program whose licence allows it; show me the licence first.
-Run the whole workflow and stop at each human gate for my approval. Write docs/CASE_STUDY.md with the
-rules, the trace from legacy lines to new tests, the evidence level reached, and what went wrong.
-Report real results only, including failures.
+Do tasks 35 and 36. Test that these are refused: a task that is not approved, a diff outside its scope,
+and marking a task done without a passing Verifier run. Record only the evidence level reached.
+Then do task 37 with a public COBOL program; show me the licence first and stop at every approval.
 ```
 
 ## When a session goes wrong
