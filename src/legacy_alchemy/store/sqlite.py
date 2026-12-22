@@ -19,6 +19,7 @@ from types import TracebackType
 from legacy_alchemy.store.migrate import MigrationReport, migrate
 from legacy_alchemy.store.models import StoreError
 from legacy_alchemy.store.repos import (
+    SqliteDataStores,
     SqliteDecisions,
     SqliteEdges,
     SqliteEntities,
@@ -80,6 +81,7 @@ class SqliteStore:
         self.files = SqliteFiles(conn, clock)
         self.entities = SqliteEntities(conn, clock)
         self.edges = SqliteEdges(conn, clock)
+        self.data_stores = SqliteDataStores(conn, clock)
         self.tasks = SqliteTasks(conn, clock)
         self.runs = SqliteRuns(conn, clock)
         self.decisions = SqliteDecisions(conn, clock)

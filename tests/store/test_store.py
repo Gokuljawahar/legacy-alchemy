@@ -197,10 +197,12 @@ def test_entities_reject_bad_spans_kinds_and_foreign_files(store: Store) -> None
         store.entities.replace_for_file(
             pid, fid, [EntityInput("x", "module", "a", "a", 5, 2)]
         )
+    # Unit kinds are open since schema v4 (COBOL paragraphs, PowerBuilder
+    # events ...); only an empty kind is refused.
     with pytest.raises(StoreError):
         store.entities.replace_for_file(
-            pid, fid, [EntityInput("x", "lambda", "a", "a", 1, 1)]
-        )  # type: ignore[arg-type]
+            pid, fid, [EntityInput("x", "", "a", "a", 1, 1)]
+        )
     with pytest.raises(StoreError, match="does not belong"):
         store.entities.replace_for_file(other, fid, [])
 

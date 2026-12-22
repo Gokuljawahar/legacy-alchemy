@@ -1,0 +1,100 @@
+{
+ "path": "syntax_error.cbl",
+ "language": "cobol",
+ "lines": 14,
+ "sha256": "",
+ "entities": [
+  {
+   "kind": "module",
+   "name": "syntax_error",
+   "qualified_name": "syntax_error.cbl",
+   "span": {
+    "path": "syntax_error.cbl",
+    "start_line": 1,
+    "end_line": 14
+   },
+   "parent": null,
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "program",
+   "name": "BROKEN01",
+   "qualified_name": "BROKEN01",
+   "span": {
+    "path": "syntax_error.cbl",
+    "start_line": 1,
+    "end_line": 13
+   },
+   "parent": "syntax_error.cbl",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "paragraph",
+   "name": "1000-START",
+   "qualified_name": "BROKEN01.1000-START",
+   "span": {
+    "path": "syntax_error.cbl",
+    "start_line": 7,
+    "end_line": 10
+   },
+   "parent": "BROKEN01",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "paragraph",
+   "name": "2000-NEXT",
+   "qualified_name": "BROKEN01.2000-NEXT",
+   "span": {
+    "path": "syntax_error.cbl",
+    "start_line": 11,
+    "end_line": 13
+   },
+   "parent": "BROKEN01",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  }
+ ],
+ "imports": [],
+ "calls": [
+  {
+   "caller": "BROKEN01.1000-START",
+   "callee_text": "2000-NEXT",
+   "line": 10,
+   "scope": "local"
+  },
+  {
+   "caller": "BROKEN01.2000-NEXT",
+   "callee_text": "NEXTPGM",
+   "line": 12,
+   "scope": "program",
+   "form": "literal"
+  }
+ ],
+ "diagnostics": [
+  {
+   "path": "syntax_error.cbl",
+   "line": 9,
+   "message": "syntax error (line 9)"
+  }
+ ],
+ "bindings": [
+  {
+   "scope": "BROKEN01.1000-START",
+   "name": "TO",
+   "value": null,
+   "line": 8,
+   "initial": false
+  }
+ ]
+}

@@ -107,6 +107,116 @@ MUTATIONS = [
         """    if len(found.paths) > 1:
         found = type(found)(found.paths[:1], found.package_dir)""",
     ),
+    # -- COBOL (task 7) ------------------------------------------------------
+    Mutation(
+        "COBOL: ambiguous paragraph guessed instead of refused",
+        "cobol.py",
+        "        if len(found) == 1:\n"
+        '            return edge("CALLS", src, text, line, '
+        'found[0], "exact", "perform")',
+        '        if found:\n            return edge("CALLS", src, text, line, '
+        'found[0], "exact", "perform")',
+    ),
+    Mutation(
+        "COBOL: same-section rule for repeated paragraph names dropped",
+        "cobol.py",
+        "if section is not None and len(same) == 1:",
+        "if False:",
+    ),
+    Mutation(
+        "COBOL: PERFORM may reach another program in the same file",
+        "cobol.py",
+        "            and ancestor_of_kind(index, n, _PROGRAM) is program\n",
+        "",
+    ),
+    Mutation(
+        "COBOL: paragraph missing from a partial file reported as not found",
+        "cobol.py",
+        '"partial-module" if index.files[path].diagnostics else "paragraph-not-found"',
+        '"paragraph-not-found"',
+    ),
+    Mutation(
+        "COBOL: ambiguous PROGRAM-ID guessed instead of refused",
+        "cobol.py",
+        "        if len(found) == 1:\n"
+        '            return edge("CALLS", src, text, line, '
+        "found[0], found_label, found_reason)",
+        '        if found:\n            return edge("CALLS", src, text, line, '
+        "found[0], found_label, found_reason)",
+    ),
+    Mutation(
+        "variable target: reassigned variable treated as its VALUE",
+        "strategy.py",
+        "if len(bindings) == 1 and len(initial) == 1",
+        "if len(initial) == 1",
+    ),
+    Mutation(
+        "COBOL: CALL through a constant variable labelled exact",
+        "cobol.py",
+        'found.value, found.reason, "heuristic")',
+        'found.value, found.reason, "exact")',
+    ),
+    Mutation(
+        "variable target: assignment from a non-literal ignored",
+        "strategy.py",
+        "    if None in values:",
+        "    if False:",
+    ),
+    Mutation(
+        "data: store through a constant variable labelled exact",
+        "data.py",
+        '                            "heuristic",\n'
+        "                            found.reason,",
+        '                            "exact",\n'
+        "                            found.reason,",
+    ),
+    Mutation(
+        "COBOL: ambiguous copybook guessed instead of refused",
+        "cobol.py",
+        "                if len(found) == 1:\n                    edges.append(",
+        "                if found:\n                    edges.append(",
+    ),
+    # -- PowerBuilder (task 7) -----------------------------------------------
+    Mutation(
+        "PB: ambiguous object name guessed instead of refused",
+        "powerbuilder.py",
+        "        if len(found) == 1:\n            return edge(k, src, text, line, "
+        'found[0], "exact", reason)',
+        "        if found:\n            return edge(k, src, text, line, "
+        'found[0], "exact", reason)',
+    ),
+    Mutation(
+        "PB: super:: also searches the caller's own object",
+        "powerbuilder.py",
+        "ancestors = self._chain(owner)[1:]",
+        "ancestors = self._chain(owner)",
+    ),
+    Mutation(
+        "PB: event found by name only, labelled exact",
+        "powerbuilder.py",
+        '"CALLS", src, text, line, found, "heuristic", "event-by-name"',
+        '"CALLS", src, text, line, found, "exact", "event-by-name"',
+    ),
+    Mutation(
+        "PB: redefinition in a descendant ignored",
+        "powerbuilder.py",
+        "            if self._overridden(found, text, kinds):",
+        "            if False:",
+    ),
+    Mutation(
+        "PB: `parent` outside a control taken as the object",
+        "powerbuilder.py",
+        'return obj if owner is not None and owner.kind == "control" else None',
+        "return obj",
+    ),
+    Mutation(
+        "PB: receiver of unknown type guessed as the object",
+        "powerbuilder.py",
+        "            if len(controls) == 1:\n                return controls[0]\n"
+        "        return None",
+        "            if len(controls) == 1:\n                return controls[0]\n"
+        "        return obj",
+    ),
 ]
 
 
@@ -142,18 +252,18 @@ def main() -> int:
     problems = 0
     for number, m in enumerate(MUTATIONS, 1):
         path = RESOLVER / m.file
-        source = path.read_text()
+        source = path.read_text(encoding="utf-8")
         if source.count(m.old) != 1:
             print(
                 f"{number}. ERROR  pattern not found exactly once in {m.file}: {m.name}"
             )
             problems += 1
             continue
-        path.write_text(source.replace(m.old, m.new, 1))
+        path.write_text(source.replace(m.old, m.new, 1), encoding="utf-8", newline="\n")
         try:
             caught, failed = run_tests()
         finally:
-            path.write_text(source)
+            path.write_text(source, encoding="utf-8", newline="\n")
         status = "CAUGHT" if caught else "MISSED"
         by = f" by {failed[0]}" if failed else ""
         print(f"{number}. {status}  {m.name}{by}")

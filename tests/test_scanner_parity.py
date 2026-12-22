@@ -29,7 +29,7 @@ def test_scan_output_matches_golden() -> None:
     nodes = scan(HERE / "fixtures" / "scanner_parity")
     actual = [{k: v for k, v in n.to_dict().items() if k != "path"} for n in nodes]
     expected = json.loads(
-        (HERE / "fixtures" / "scanner_parity.golden.json").read_text()
+        (HERE / "fixtures" / "scanner_parity.golden.json").read_text(encoding="utf-8")
     )
     assert actual == expected
 
@@ -52,7 +52,7 @@ def test_ast_is_only_used_inside_the_parser_package() -> None:
         rel = path.relative_to(ROOT / "src")
         if "parsers" in rel.parts or rel.as_posix() in AST_ALLOWED:
             continue
-        tree = ast.parse(path.read_text())
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             names = []
             if isinstance(node, ast.Import):

@@ -15,7 +15,7 @@ from rich.tree import Tree
 
 from legacy_alchemy import __version__
 from legacy_alchemy.init import CONFIG_FILE, LEGACY_DIR, is_initialized, run_init
-from legacy_alchemy.install import run_install
+from legacy_alchemy.install import InstallError, run_install
 
 console = Console()
 
@@ -36,6 +36,25 @@ def _require_init(cwd: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
+def use_replacement_for_unencodable_output() -> None:
+    """Print "?" instead of crashing when the console cannot encode a symbol.
+
+    A redirected stdout on Windows uses the ANSI code page, which has no ✔ or
+    ⚠. The encoding is kept, so whatever reads the pipe still decodes it.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        encoding = getattr(stream, "encoding", None)
+        reconfigure = getattr(stream, "reconfigure", None)
+        if not encoding or reconfigure is None:
+            continue
+        try:
+            "✔⚠—→".encode(encoding)
+        except UnicodeEncodeError:
+            reconfigure(errors="replace")
+        except LookupError:
+            continue
+
+
 @click.group()
 @click.version_option(version=__version__, prog_name="legacy-alchemy")
 def main() -> None:
@@ -48,6 +67,7 @@ def main() -> None:
       3. legacy-alchemy status          check progress
       4. legacy-alchemy spec list       browse generated specs
     """
+    use_replacement_for_unencodable_output()
 
 
 # ---------------------------------------------------------------------------
@@ -516,7 +536,13 @@ def search(query: str, limit: int) -> None:
     is_flag=True,
     help="Overwrite existing MCP entry and steering file.",
 )
-def install(workspace: Path | None, force: bool) -> None:
+@click.option(
+    "--absolute-path",
+    is_flag=True,
+    help="Point the MCP entry at this environment's absolute server path "
+    "instead of the legacy-alchemy-mcp command on PATH.",
+)
+def install(workspace: Path | None, force: bool, absolute_path: bool) -> None:
     """Install Legacy Alchemy as a Kiro MCP server in WORKSPACE_DIR.
 
     \b
@@ -531,7 +557,14 @@ def install(workspace: Path | None, force: bool) -> None:
     After installing, open Kiro's command palette → "MCP: Restart Servers"
     then ask the agent:  "Analyse src/ with legacy-alchemy"
     """
-    run_install(str(workspace) if workspace else None, force=force)
+    try:
+        run_install(
+            str(workspace) if workspace else None,
+            force=force,
+            absolute_path=absolute_path,
+        )
+    except InstallError as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------

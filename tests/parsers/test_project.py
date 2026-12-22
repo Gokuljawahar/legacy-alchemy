@@ -15,7 +15,7 @@ def make_tree(root: Path, files: dict[str, str]) -> None:
     for rel, text in files.items():
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def test_parse_project_walks_sorted_and_honours_legacyignore(tmp_path: Path) -> None:
@@ -85,7 +85,12 @@ def test_parser_output_carries_no_dependency_classification(tmp_path: Path) -> N
 
 def test_parser_versions_are_recorded(tmp_path: Path) -> None:
     make_tree(tmp_path, {"m.py": ""})
-    assert parse_project(tmp_path).parser_versions == {"python": "1"}
+    # Every registered parser is recorded, used or not.
+    assert parse_project(tmp_path).parser_versions == {
+        "cobol": "1",
+        "powerbuilder": "1",
+        "python": "1",
+    }
 
 
 def test_project_round_trips_through_json(tmp_path: Path) -> None:
@@ -105,6 +110,19 @@ def test_language_for_prefers_parser_then_extension_table() -> None:
     assert language_for("x/y.JS") == "javascript"
     assert language_for("x/y.cbl") == "cobol"
     assert language_for("README.md") is None
+
+
+def test_language_for_falls_back_to_the_catalog() -> None:
+    """Copybooks have no parser but must be listed, so COPY can resolve."""
+    assert language_for("copy/CVACT01Y.cpy") == "copybook"
+    assert language_for("jcl/RUN.JCL") == "jcl"
+
+
+def test_copybooks_are_listed_as_unparsed_files(tmp_path: Path) -> None:
+    make_tree(tmp_path, {"CVACT01Y.cpy": "       01  ACCT-REC PIC X.\n"})
+    project = parse_project(tmp_path)
+    assert [f.path for f in project.files] == ["CVACT01Y.cpy"]
+    assert project.unparsed_languages == ("copybook",)
 
 
 def test_parse_bytes_returns_none_without_a_parser() -> None:

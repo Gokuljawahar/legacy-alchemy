@@ -1,0 +1,56 @@
+{
+ "path": "syntax_error.srw",
+ "language": "powerbuilder",
+ "lines": 17,
+ "sha256": "",
+ "entities": [
+  {
+   "kind": "module",
+   "name": "syntax_error",
+   "qualified_name": "syntax_error.srw",
+   "span": {
+    "path": "syntax_error.srw",
+    "start_line": 1,
+    "end_line": 17
+   },
+   "parent": null,
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "object",
+   "name": "W_BROKEN",
+   "qualified_name": "W_BROKEN",
+   "span": {
+    "path": "syntax_error.srw",
+    "start_line": 7,
+    "end_line": 8
+   },
+   "parent": "syntax_error.srw",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [
+    "WINDOW"
+   ],
+   "spelling": "w_broken"
+  }
+ ],
+ "imports": [],
+ "calls": [
+  {
+   "caller": "syntax_error.srw",
+   "callee_text": "RETURN",
+   "line": 12
+  }
+ ],
+ "diagnostics": [
+  {
+   "path": "syntax_error.srw",
+   "line": 10,
+   "message": "syntax error (lines 10-16)"
+  }
+ ]
+}

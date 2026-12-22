@@ -4,7 +4,14 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 
 ## Unreleased
 
+### Changed
+
+- The state database is upgraded on first open (schemas 4 and 5), so it can hold COBOL and PowerBuilder units, `COPY` includes, data access and cached parse results. The previous file is kept as `state.db.bak-v<old version>`.
+
 ### Fixed
 
 - `init` no longer crashes when the target is on another Windows drive (#13, thanks @SARTH-SINGH).
 - Text files are always read and written as UTF-8 (#12, thanks @SARTH-SINGH).
+- `install` stops instead of overwriting an `mcp.json` it cannot parse, and backs up files before changing them (#6).
+- The supported `mcp` version is now 2.x. The server never worked with 1.x (#7).
+- Output no longer crashes on consoles that cannot display a symbol.

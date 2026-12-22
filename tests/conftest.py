@@ -5,9 +5,17 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import rich.console
 from click.testing import CliRunner
 
-from legacy_alchemy.cli import main
+# On Windows, Rich calls a console "legacy" when stdout is not a VT terminal. It
+# then draws tables with different box characters and uses one column less.
+# pytest captures stdout, so every Windows run looked legacy and the committed
+# expected output (made on Linux) never matched. Pin the modern behaviour before
+# the product modules create their module-level consoles.
+rich.console.detect_legacy_windows = lambda: False
+
+from legacy_alchemy.cli import main  # noqa: E402
 
 SERVICE_PY = (
     "from models import User\n\n"
@@ -38,9 +46,9 @@ def initialised_project(
     """A project root with `legacy-alchemy init` run and source in ./src."""
     src = tmp_path / "src"
     src.mkdir()
-    (src / "service.py").write_text(SERVICE_PY)
-    (src / "models.py").write_text(MODELS_PY)
-    (src / "test_models.py").write_text(TEST_PY)
+    (src / "service.py").write_text(SERVICE_PY, encoding="utf-8", newline="\n")
+    (src / "models.py").write_text(MODELS_PY, encoding="utf-8", newline="\n")
+    (src / "test_models.py").write_text(TEST_PY, encoding="utf-8", newline="\n")
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(main, ["init", "--name", "demo"])
     assert result.exit_code == 0, result.output

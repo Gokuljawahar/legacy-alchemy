@@ -4,24 +4,20 @@
   "input_schema": {
    "properties": {
     "directory": {
-     "title": "Directory",
      "type": "string"
     },
     "force": {
      "default": false,
-     "title": "Force",
      "type": "boolean"
     },
     "source": {
      "default": "",
-     "title": "Source",
      "type": "string"
     }
    },
    "required": [
     "directory"
    ],
-   "title": "la_analyzeArguments",
    "type": "object"
   },
   "name": "la_analyze"
@@ -31,16 +27,13 @@
   "input_schema": {
    "properties": {
     "directory": {
-     "title": "Directory",
      "type": "string"
     },
     "params": {
      "default": "{}",
-     "title": "Params",
      "type": "string"
     },
     "statement": {
-     "title": "Statement",
      "type": "string"
     }
    },
@@ -48,7 +41,6 @@
     "directory",
     "statement"
    ],
-   "title": "la_graph_cypherArguments",
    "type": "object"
   },
   "name": "la_graph_cypher"
@@ -58,11 +50,9 @@
   "input_schema": {
    "properties": {
     "directory": {
-     "title": "Directory",
      "type": "string"
     },
     "keyword": {
-     "title": "Keyword",
      "type": "string"
     }
    },
@@ -70,7 +60,6 @@
     "directory",
     "keyword"
    ],
-   "title": "la_graph_find_featureArguments",
    "type": "object"
   },
   "name": "la_graph_find_feature"
@@ -80,15 +69,12 @@
   "input_schema": {
    "properties": {
     "directory": {
-     "title": "Directory",
      "type": "string"
     },
     "from_path": {
-     "title": "From Path",
      "type": "string"
     },
     "to_path": {
-     "title": "To Path",
      "type": "string"
     }
    },
@@ -97,7 +83,6 @@
     "from_path",
     "to_path"
    ],
-   "title": "la_graph_import_chainArguments",
    "type": "object"
   },
   "name": "la_graph_import_chain"
@@ -108,15 +93,12 @@
    "properties": {
     "direction": {
      "default": "both",
-     "title": "Direction",
      "type": "string"
     },
     "directory": {
-     "title": "Directory",
      "type": "string"
     },
     "relative_path": {
-     "title": "Relative Path",
      "type": "string"
     }
    },
@@ -124,7 +106,6 @@
     "directory",
     "relative_path"
    ],
-   "title": "la_graph_queryArguments",
    "type": "object"
   },
   "name": "la_graph_query"
@@ -134,14 +115,12 @@
   "input_schema": {
    "properties": {
     "directory": {
-     "title": "Directory",
      "type": "string"
     }
    },
    "required": [
     "directory"
    ],
-   "title": "la_graph_statsArguments",
    "type": "object"
   },
   "name": "la_graph_stats"
@@ -151,16 +130,13 @@
   "input_schema": {
    "properties": {
     "directory": {
-     "title": "Directory",
      "type": "string"
     },
     "include_calls": {
      "default": true,
-     "title": "Include Calls",
      "type": "boolean"
     },
     "relative_path": {
-     "title": "Relative Path",
      "type": "string"
     }
    },
@@ -168,7 +144,6 @@
     "directory",
     "relative_path"
    ],
-   "title": "la_graph_symbolsArguments",
    "type": "object"
   },
   "name": "la_graph_symbols"
@@ -179,28 +154,23 @@
    "properties": {
     "description": {
      "default": "",
-     "title": "Description",
      "type": "string"
     },
     "directory": {
-     "title": "Directory",
      "type": "string"
     },
     "force": {
      "default": false,
-     "title": "Force",
      "type": "boolean"
     },
     "name": {
      "default": "",
-     "title": "Name",
      "type": "string"
     }
    },
    "required": [
     "directory"
    ],
-   "title": "la_initArguments",
    "type": "object"
   },
   "name": "la_init"
@@ -210,11 +180,9 @@
   "input_schema": {
    "properties": {
     "directory": {
-     "title": "Directory",
      "type": "string"
     },
     "key": {
-     "title": "Key",
      "type": "string"
     }
    },
@@ -222,7 +190,6 @@
     "directory",
     "key"
    ],
-   "title": "la_memory_getArguments",
    "type": "object"
   },
   "name": "la_memory_get"
@@ -233,19 +200,15 @@
    "properties": {
     "agent": {
      "default": "",
-     "title": "Agent",
      "type": "string"
     },
     "directory": {
-     "title": "Directory",
      "type": "string"
     },
     "key": {
-     "title": "Key",
      "type": "string"
     },
     "value": {
-     "title": "Value",
      "type": "string"
     }
    },
@@ -254,7 +217,6 @@
     "key",
     "value"
    ],
-   "title": "la_memory_setArguments",
    "type": "object"
   },
   "name": "la_memory_set"
@@ -264,26 +226,21 @@
   "input_schema": {
    "properties": {
     "directory": {
-     "title": "Directory",
      "type": "string"
     },
     "end_line": {
      "default": 0,
-     "title": "End Line",
      "type": "integer"
     },
     "relative_path": {
-     "title": "Relative Path",
      "type": "string"
     },
     "start_line": {
      "default": 0,
-     "title": "Start Line",
      "type": "integer"
     },
     "symbol": {
      "default": "",
-     "title": "Symbol",
      "type": "string"
     }
    },
@@ -291,7 +248,6 @@
     "directory",
     "relative_path"
    ],
-   "title": "la_read_sourceArguments",
    "type": "object"
   },
   "name": "la_read_source"
@@ -301,16 +257,13 @@
   "input_schema": {
    "properties": {
     "directory": {
-     "title": "Directory",
      "type": "string"
     },
     "limit": {
      "default": 20,
-     "title": "Limit",
      "type": "integer"
     },
     "query": {
-     "title": "Query",
      "type": "string"
     }
    },
@@ -318,7 +271,6 @@
     "directory",
     "query"
    ],
-   "title": "la_searchArguments",
    "type": "object"
   },
   "name": "la_search"
@@ -328,11 +280,9 @@
   "input_schema": {
    "properties": {
     "directory": {
-     "title": "Directory",
      "type": "string"
     },
     "relative_path": {
-     "title": "Relative Path",
      "type": "string"
     }
    },
@@ -340,7 +290,6 @@
     "directory",
     "relative_path"
    ],
-   "title": "la_spec_contextArguments",
    "type": "object"
   },
   "name": "la_spec_context"
@@ -350,14 +299,12 @@
   "input_schema": {
    "properties": {
     "directory": {
-     "title": "Directory",
      "type": "string"
     }
    },
    "required": [
     "directory"
    ],
-   "title": "la_spec_listArguments",
    "type": "object"
   },
   "name": "la_spec_list"
@@ -367,19 +314,16 @@
   "input_schema": {
    "properties": {
     "directory": {
-     "title": "Directory",
      "type": "string"
     },
     "limit": {
      "default": 10,
-     "title": "Limit",
      "type": "integer"
     }
    },
    "required": [
     "directory"
    ],
-   "title": "la_spec_nextArguments",
    "type": "object"
   },
   "name": "la_spec_next"
@@ -389,11 +333,9 @@
   "input_schema": {
    "properties": {
     "directory": {
-     "title": "Directory",
      "type": "string"
     },
     "spec_name": {
-     "title": "Spec Name",
      "type": "string"
     }
    },
@@ -401,7 +343,6 @@
     "directory",
     "spec_name"
    ],
-   "title": "la_spec_readArguments",
    "type": "object"
   },
   "name": "la_spec_read"
@@ -411,15 +352,12 @@
   "input_schema": {
    "properties": {
     "content": {
-     "title": "Content",
      "type": "string"
     },
     "directory": {
-     "title": "Directory",
      "type": "string"
     },
     "relative_path": {
-     "title": "Relative Path",
      "type": "string"
     }
    },
@@ -428,7 +366,6 @@
     "relative_path",
     "content"
    ],
-   "title": "la_spec_writeArguments",
    "type": "object"
   },
   "name": "la_spec_write"
@@ -438,14 +375,12 @@
   "input_schema": {
    "properties": {
     "directory": {
-     "title": "Directory",
      "type": "string"
     }
    },
    "required": [
     "directory"
    ],
-   "title": "la_statusArguments",
    "type": "object"
   },
   "name": "la_status"

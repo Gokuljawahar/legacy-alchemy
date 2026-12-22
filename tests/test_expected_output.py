@@ -38,8 +38,17 @@ _ISO = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:\+00:00|Z)?"
 _HUMAN = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})?(?: UTC)?")
 
 
+_UNDER_ROOT = re.compile(r"<ROOT>((?:\\\\|\\)[^\s\"']*)")
+
+
 def normalise(text: str, root: Path) -> str:
+    # Absolute paths are printed in the native form. On Windows that means
+    # backslashes, and doubled backslashes inside JSON strings.
+    text = text.replace(json.dumps(str(root))[1:-1], "<ROOT>")
     text = text.replace(str(root), "<ROOT>")
+    text = _UNDER_ROOT.sub(
+        lambda m: "<ROOT>" + m.group(1).replace("\\\\", "/").replace("\\", "/"), text
+    )
     text = _ISO.sub("<TS>", text)
     text = _HUMAN.sub("<TS>", text)
     return "\n".join(line.rstrip() for line in text.rstrip().splitlines()) + "\n"
@@ -120,10 +129,10 @@ def test_output_matches_committed_expected(
     path = EXPECTED / f"{name}.txt"
     if os.environ.get("UPDATE_SNAPSHOTS"):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(actual)
+        path.write_text(actual, encoding="utf-8", newline="\n")
         return
     assert path.exists(), f"missing {path.name}; run with UPDATE_SNAPSHOTS=1"
-    expected = path.read_text()
+    expected = path.read_text(encoding="utf-8")
     if expected != actual:
         diff = "\n".join(
             difflib.unified_diff(

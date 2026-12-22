@@ -1,0 +1,369 @@
+{
+ "path": "basic.cbl",
+ "language": "cobol",
+ "lines": 61,
+ "sha256": "",
+ "entities": [
+  {
+   "kind": "module",
+   "name": "basic",
+   "qualified_name": "basic.cbl",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 1,
+    "end_line": 61
+   },
+   "parent": null,
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "program",
+   "name": "CBACT01C",
+   "qualified_name": "CBACT01C",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 1,
+    "end_line": 60
+   },
+   "parent": "basic.cbl",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "file",
+   "name": "ACCT-FILE",
+   "qualified_name": "CBACT01C.ACCT-FILE",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 6,
+    "end_line": 7
+   },
+   "parent": "CBACT01C",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "section",
+   "name": "0000-MAIN",
+   "qualified_name": "CBACT01C.0000-MAIN",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 21,
+    "end_line": 48
+   },
+   "parent": "CBACT01C",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "paragraph",
+   "name": "0000-START",
+   "qualified_name": "CBACT01C.0000-MAIN.0000-START",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 22,
+    "end_line": 27
+   },
+   "parent": "CBACT01C.0000-MAIN",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "paragraph",
+   "name": "1000-OPEN-FILES",
+   "qualified_name": "CBACT01C.0000-MAIN.1000-OPEN-FILES",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 28,
+    "end_line": 31
+   },
+   "parent": "CBACT01C.0000-MAIN",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "paragraph",
+   "name": "2000-READ-ACCOUNT",
+   "qualified_name": "CBACT01C.0000-MAIN.2000-READ-ACCOUNT",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 32,
+    "end_line": 46
+   },
+   "parent": "CBACT01C.0000-MAIN",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "paragraph",
+   "name": "2000-EXIT",
+   "qualified_name": "CBACT01C.0000-MAIN.2000-EXIT",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 47,
+    "end_line": 48
+   },
+   "parent": "CBACT01C.0000-MAIN",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "section",
+   "name": "3000-CICS",
+   "qualified_name": "CBACT01C.3000-CICS",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 49,
+    "end_line": 60
+   },
+   "parent": "CBACT01C",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "paragraph",
+   "name": "3000-READ",
+   "qualified_name": "CBACT01C.3000-CICS.3000-READ",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 50,
+    "end_line": 60
+   },
+   "parent": "CBACT01C.3000-CICS",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  }
+ ],
+ "imports": [],
+ "calls": [
+  {
+   "caller": "CBACT01C.0000-MAIN.0000-START",
+   "callee_text": "1000-OPEN-FILES",
+   "line": 23,
+   "scope": "local"
+  },
+  {
+   "caller": "CBACT01C.0000-MAIN.0000-START",
+   "callee_text": "2000-EXIT",
+   "line": 24,
+   "scope": "local"
+  },
+  {
+   "caller": "CBACT01C.0000-MAIN.0000-START",
+   "callee_text": "2000-READ-ACCOUNT",
+   "line": 24,
+   "scope": "local"
+  },
+  {
+   "caller": "CBACT01C.0000-MAIN.0000-START",
+   "callee_text": "CBACT03C",
+   "line": 25,
+   "scope": "program",
+   "form": "literal"
+  },
+  {
+   "caller": "CBACT01C.0000-MAIN.0000-START",
+   "callee_text": "WS-PGM",
+   "line": 26,
+   "scope": "program",
+   "form": "variable"
+  },
+  {
+   "caller": "CBACT01C.0000-MAIN.1000-OPEN-FILES",
+   "callee_text": "WS-NEXT",
+   "line": 31,
+   "scope": "program",
+   "form": "variable"
+  },
+  {
+   "caller": "CBACT01C.3000-CICS.3000-READ",
+   "callee_text": "COSGN00C",
+   "line": 58,
+   "scope": "program",
+   "form": "literal"
+  },
+  {
+   "caller": "CBACT01C.3000-CICS.3000-READ",
+   "callee_text": "COMEN01C",
+   "line": 59,
+   "scope": "program",
+   "form": "literal"
+  }
+ ],
+ "diagnostics": [],
+ "includes": [
+  {
+   "scope": "CBACT01C",
+   "target": "CVACT01Y",
+   "line": 18
+  },
+  {
+   "scope": "CBACT01C",
+   "target": "SQLCA",
+   "line": 19
+  }
+ ],
+ "data_accesses": [
+  {
+   "scope": "CBACT01C.0000-MAIN.2000-READ-ACCOUNT",
+   "store": {
+    "kind": "table",
+    "name": "ACCOUNT",
+    "qualifier": "PROD"
+   },
+   "op": "read",
+   "line": 35
+  },
+  {
+   "scope": "CBACT01C.0000-MAIN.2000-READ-ACCOUNT",
+   "store": {
+    "kind": "table",
+    "name": "CUSTOMER"
+   },
+   "op": "read",
+   "line": 36
+  },
+  {
+   "scope": "CBACT01C.0000-MAIN.2000-READ-ACCOUNT",
+   "store": {
+    "kind": "table",
+    "name": "ACCT_LOG"
+   },
+   "op": "write",
+   "line": 39
+  },
+  {
+   "scope": "CBACT01C.0000-MAIN.2000-READ-ACCOUNT",
+   "store": {
+    "kind": "table",
+    "name": "ACCOUNT"
+   },
+   "op": "update",
+   "line": 42
+  },
+  {
+   "scope": "CBACT01C.0000-MAIN.2000-READ-ACCOUNT",
+   "store": {
+    "kind": "table",
+    "name": "ACCT_TMP"
+   },
+   "op": "delete",
+   "line": 45
+  },
+  {
+   "scope": "CBACT01C.3000-CICS.3000-READ",
+   "store": {
+    "kind": "file",
+    "name": "ACCTDAT"
+   },
+   "op": "read",
+   "line": 51,
+   "form": "literal"
+  },
+  {
+   "scope": "CBACT01C.3000-CICS.3000-READ",
+   "store": {
+    "kind": "file",
+    "name": "WS-FILE"
+   },
+   "op": "read",
+   "line": 53,
+   "form": "variable"
+  },
+  {
+   "scope": "CBACT01C.3000-CICS.3000-READ",
+   "store": {
+    "kind": "queue",
+    "name": "ACCTQ"
+   },
+   "op": "write",
+   "line": 55,
+   "form": "literal"
+  },
+  {
+   "scope": "CBACT01C.3000-CICS.3000-READ",
+   "store": {
+    "kind": "screen",
+    "name": "COACTVW"
+   },
+   "op": "write",
+   "line": 57,
+   "form": "literal"
+  },
+  {
+   "scope": "CBACT01C.3000-CICS.3000-READ",
+   "store": {
+    "kind": "transaction",
+    "name": "CA00"
+   },
+   "op": "access",
+   "line": 60,
+   "form": "literal"
+  }
+ ],
+ "bindings": [
+  {
+   "scope": "CBACT01C",
+   "name": "WS-PGM",
+   "value": "CBACT02C",
+   "line": 13,
+   "initial": true
+  },
+  {
+   "scope": "CBACT01C",
+   "name": "WS-FILE",
+   "value": "ACCTDAT",
+   "line": 14,
+   "initial": true
+  },
+  {
+   "scope": "CBACT01C",
+   "name": "WS-NEXT",
+   "value": "COMEN01C",
+   "line": 15,
+   "initial": true
+  },
+  {
+   "scope": "CBACT01C.0000-MAIN.0000-START",
+   "name": "ACCT-RECORD",
+   "value": null,
+   "line": 25,
+   "initial": false
+  },
+  {
+   "scope": "CBACT01C.0000-MAIN.0000-START",
+   "name": "ACCT-RECORD",
+   "value": null,
+   "line": 26,
+   "initial": false
+  },
+  {
+   "scope": "CBACT01C.0000-MAIN.1000-OPEN-FILES",
+   "name": "WS-NEXT",
+   "value": "COADM01C",
+   "line": 30,
+   "initial": false
+  }
+ ]
+}

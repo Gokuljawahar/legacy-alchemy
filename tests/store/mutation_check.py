@@ -165,18 +165,18 @@ def main() -> int:
     problems = 0
     for number, m in enumerate(MUTATIONS, 1):
         path = SRC / m.file
-        source = path.read_text()
+        source = path.read_text(encoding="utf-8")
         if source.count(m.old) != 1:
             print(
                 f"{number}. ERROR  pattern not found exactly once in {m.file}: {m.name}"
             )
             problems += 1
             continue
-        path.write_text(source.replace(m.old, m.new, 1))
+        path.write_text(source.replace(m.old, m.new, 1), encoding="utf-8", newline="\n")
         try:
             caught, failed = run_tests()
         finally:
-            path.write_text(source)
+            path.write_text(source, encoding="utf-8", newline="\n")
         by = f" by {failed[0]}" if failed else ""
         print(f"{number}. {'CAUGHT' if caught else 'MISSED'}  {m.name}{by}")
         problems += 0 if caught else 1
