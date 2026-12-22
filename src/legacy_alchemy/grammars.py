@@ -71,9 +71,12 @@ class LanguageSpec:
     grammar: str | None  # None => indexed but not parsed (e.g. copybooks)
     query: str | None = None  # file name in languages/queries/
     case_insensitive: bool = True
-    status: str = "experimental"  # validated | experimental
+    status: str = "experimental"  # validated | beta | experimental
     notes: str = ""
     content_pattern: str = ""  # disambiguates shared extensions
+    # regex: leading lines that match are blanked before parsing (COBOL CBL
+    # and PROCESS compiler options); the first line that does not match ends it
+    blank_leading_lines: str = ""
 
 
 @dataclass(frozen=True)

@@ -68,7 +68,7 @@ class CobolStrategy:
             p for p, f in index.files.items() if f.language == "cobol" and f.entities
         ]
         self._index = index
-        self._partial_project = any(index.files[p].diagnostics for p in files)
+        self._partial_project = any(index.files[p].status == "partial" for p in files)
         self._programs: dict[str, list[Node]] = {}
         for node in index.nodes:
             if node.kind == "program" and node.path in files:
@@ -176,7 +176,9 @@ class CobolStrategy:
                 _ids(found),
             )
         reason = (
-            "partial-module" if index.files[path].diagnostics else "paragraph-not-found"
+            "partial-module"
+            if index.files[path].status == "partial"
+            else "paragraph-not-found"
         )
         return edge("CALLS", src, text, line, None, "unresolved", reason)
 

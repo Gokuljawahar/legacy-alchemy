@@ -1,0 +1,464 @@
+{
+ "seed": 14,
+ "checked_by": "maintainer, all 50 rows",
+ "note": "PFC only; drawn after the overload fix (29f1845), before the event fix",
+ "projects": {
+  "pfc-2025": {
+   "correct": 49,
+   "wrong": 1,
+   "rows": [
+    {
+     "n": 1,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "inherited-member",
+     "source": "examples/appexmfe.pbl/n_exampleappmanager.sru:145",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_appmanager.sru::PFC_N_CST_APPMANAGER.OF_SPLASH",
+     "verdict": "correct"
+    },
+    {
+     "n": 2,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_w_filtersimple.srw:778",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_w_filtersimple.srw::PFC_W_FILTERSIMPLE.PFC_CANCEL",
+     "verdict": "correct"
+    },
+    {
+     "n": 3,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "super-call",
+     "source": "pfc libs/pfcmain.pbl/pfc_u_calculator.sru:2461",
+     "target": "pfc libs/pfemain.pbl/u_base.sru::U_BASE.CREATE",
+     "verdict": "correct"
+    },
+    {
+     "n": 4,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "pfc libs/pfcmain.pbl/pfc_m_dw.srm:225",
+     "target": "pfc libs/pfcmain.pbl/pfc_m_dw.srm::PFC_M_DW.M_COLUMNS",
+     "verdict": "correct"
+    },
+    {
+     "n": 5,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcmain.pbl/pfc_u_lvs.sru:2391",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_lvs.sru::PFC_U_LVS.OF_ISUPDATEABLE",
+     "verdict": "correct"
+    },
+    {
+     "n": 6,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "inherited-member",
+     "source": "examples/appexamp.pbl/w_progbarsampler.srw:1126",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_progressbar.sru::PFC_U_PROGRESSBAR.OF_SETMAXIMUM",
+     "verdict": "correct"
+    },
+    {
+     "n": 7,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "examples/appexamp.pbl/w_findreplacedw.srw:120",
+     "target": "pfc libs/pfemain.pbl/u_cb.sru::U_CB",
+     "verdict": "correct"
+    },
+    {
+     "n": 8,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcmain.pbl/pfc_u_tv.sru:1420",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_tv.sru::PFC_U_TV.OF_GETDATAROW",
+     "verdict": "correct"
+    },
+    {
+     "n": 9,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "examples/appexamp.pbl/w_trregserv.srw:364",
+     "target": "pfc libs/pfemain.pbl/u_cb.sru::U_CB",
+     "verdict": "correct"
+    },
+    {
+     "n": 10,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "security scanner/pfcsecsc.pbl/pfcscanner_n_cst_string.sru:640",
+     "target": "security scanner/pfcsecsc.pbl/pfcscanner_n_cst_string.sru::PFCSCANNER_N_CST_STRING.OF_ISSPACE",
+     "verdict": "correct"
+    },
+    {
+     "n": 11,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "security scanner/pfcsecsc.pbl/pfcscanner_n_cst_securityscanner.sru:343",
+     "target": "security scanner/pfcsecsc.pbl/pfcscanner_n_cst_securityscanner.sru::PFCSCANNER_N_CST_SECURITYSCANNER.OF_SCANCONTROLS",
+     "verdict": "correct"
+    },
+    {
+     "n": 12,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "openid demo/openiddemo.pbl/w_openiddemo.srw:1367",
+     "target": "openid demo/openiddemo.pbl/w_openiddemo.srw::W_OPENIDDEMO.MLE_SIGNIN",
+     "verdict": "correct"
+    },
+    {
+     "n": 13,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcmain.pbl/pfc_n_ds.sru:2414",
+     "target": "pfc libs/pfcmain.pbl/pfc_n_ds.sru::PFC_N_DS.PFC_POSTUPDATE",
+     "verdict": "correct"
+    },
+    {
+     "n": 14,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_grid.sru:196",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_grid.sru::PFC_N_CST_DWSRV_GRID.OF_SETORIGINALCOPY",
+     "verdict": "correct"
+    },
+    {
+     "n": 15,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcmain.pbl/pfc_w_master.srw:909",
+     "target": "pfc libs/pfcmain.pbl/pfc_w_master.srw::PFC_W_MASTER.PFC_UPDATE",
+     "verdict": "correct"
+    },
+    {
+     "n": 16,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcwnsrv.pbl/pfc_w_statusbar.srw:1458",
+     "target": "pfc libs/pfcwnsrv.pbl/pfc_w_statusbar.srw::PFC_W_STATUSBAR.TIMER",
+     "verdict": "wrong",
+     "note": "Timer(...) without the Event keyword is the system function Timer, not the window's timer event; fixed in 44caa2c, now unresolved not-in-project"
+    },
+    {
+     "n": 17,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "pfc libs/pfcmain.pbl/pfc_m_tvs.srm:202",
+     "target": "pfc libs/pfcmain.pbl/pfc_m_tvs.srm::PFC_M_TVS.M_RENAME",
+     "verdict": "correct"
+    },
+    {
+     "n": 18,
+     "kind": "CALLS",
+     "resolution": "heuristic",
+     "reason": "event-by-name",
+     "source": "pfc libs/pfeapsrv.pbl/n_cst_inifile.sru:11",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_inifile.sru::PFC_N_CST_INIFILE.CONSTRUCTOR",
+     "verdict": "correct"
+    },
+    {
+     "n": 19,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "pfc libs/pfeutil.pbl/u_tabpg_dwproperty_srvlinkage2.sru:7",
+     "target": "pfc libs/pfcutil.pbl/pfc_u_tabpg_dwproperty_srvlinkage2.sru::PFC_U_TABPG_DWPROPERTY_SRVLINKAGE2",
+     "verdict": "correct"
+    },
+    {
+     "n": 20,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_lvsrv_datasource.sru:966",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_lvsrv_datasource.sru::PFC_N_CST_LVSRV_DATASOURCE.OF_REGISTER#8",
+     "verdict": "correct"
+    },
+    {
+     "n": 21,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_numerical.sru:3648",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_numerical.sru::PFC_N_CST_NUMERICAL.OF_GETHIWORD",
+     "verdict": "correct"
+    },
+    {
+     "n": 22,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcmain.pbl/pfc_u_calendar.sru:4032",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_calendar.sru::PFC_U_CALENDAR.OF_SETFOCUSONREQUESTOR",
+     "verdict": "correct"
+    },
+    {
+     "n": 23,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_oauth2.sru:1954",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_oauth2.sru::PFC_N_CST_OAUTH2.OF_JSONSTRING",
+     "verdict": "correct"
+    },
+    {
+     "n": 24,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "demoapp/peat.pbl/m_peat_master.srm:1251",
+     "target": "demoapp/peat.pbl/m_peat_master.srm::M_PEAT_MASTER.M_ACTUAL",
+     "verdict": "correct"
+    },
+    {
+     "n": 25,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "inherited-member",
+     "source": "examples/appexamp.pbl/w_progbarsampler.srw:612",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_progressbar.sru::PFC_U_PROGRESSBAR.OF_SETMINIMUM",
+     "verdict": "correct"
+    },
+    {
+     "n": 26,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_appmanager.sru:2359",
+     "target": "pfc libs/pfeapsrv.pbl/n_cst_error.sru::N_CST_ERROR",
+     "verdict": "correct"
+    },
+    {
+     "n": 27,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "pfc libs/pfcutil.pbl/pfc_u_tabpg_dwproperty_status.sru:146",
+     "target": "pfc libs/pfcutil.pbl/pfc_u_tabpg_dwproperty_status.sru::PFC_U_TABPG_DWPROPERTY_STATUS.ST_COLUMNSTATUS",
+     "verdict": "correct"
+    },
+    {
+     "n": 28,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "examples/appexamp.pbl/u_pbarposition.sru:118",
+     "target": "examples/appexamp.pbl/u_pbarposition.sru::U_PBARPOSITION.SLE_4",
+     "verdict": "correct"
+    },
+    {
+     "n": 29,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "examples/appexamp.pbl/w_securityorder.srw:68",
+     "target": "examples/appexamp.pbl/w_securityorder.srw::W_SECURITYORDER.CB_DELETE",
+     "verdict": "correct"
+    },
+    {
+     "n": 30,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "super-call",
+     "source": "pfc libs/pfcmain.pbl/pfc_u_calendar.sru:3649",
+     "target": "pfc libs/pfemain.pbl/u_base.sru::U_BASE.CREATE",
+     "verdict": "correct"
+    },
+    {
+     "n": 31,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_w_openid_logon.srw:1632",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_w_openid_logon.srw::PFC_W_OPENID_LOGON.PFC_SIGNIN",
+     "verdict": "correct"
+    },
+    {
+     "n": 32,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "super-call",
+     "source": "security administrator/pfcsecad.pbl/w_pfcsecurity_edituser.srw:34",
+     "target": "pfc libs/pfemain.pbl/w_response.srw::W_RESPONSE.CREATE",
+     "verdict": "correct"
+    },
+    {
+     "n": 33,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "smtp demo/smtpdemo.pbl/w_smtpdemo.srw:786",
+     "target": "smtp demo/smtpdemo.pbl/w_smtpdemo.srw::W_SMTPDEMO.SLE_SUBJECT",
+     "verdict": "correct"
+    },
+    {
+     "n": 34,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "examples/appexamp.pbl/w_actions.srw:87",
+     "target": "pfc libs/pfemain.pbl/u_cb.sru::U_CB",
+     "verdict": "correct"
+    },
+    {
+     "n": 35,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "inherited-member",
+     "source": "examples/appexamp.pbl/w_treeview6.srw:124",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_tvs.sru::PFC_U_TVS.OF_MESSAGEBOX",
+     "verdict": "correct"
+    },
+    {
+     "n": 36,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "super-call",
+     "source": "examples/appexmfe.pbl/w_utilproperties.srw:168",
+     "target": "pfc libs/pfcmain.pbl/pfc_w_response.srw::PFC_W_RESPONSE.PFC_CANCEL",
+     "verdict": "correct"
+    },
+    {
+     "n": 37,
+     "kind": "CALLS",
+     "resolution": "heuristic",
+     "reason": "event-by-name",
+     "source": "pfc libs/pfedwsrv.pbl/n_cst_dwsrv_linkage.sru:16",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_linkage.sru::PFC_N_CST_DWSRV_LINKAGE.DESTRUCTOR",
+     "verdict": "correct"
+    },
+    {
+     "n": 38,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_security.sru:2079",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_security.sru::PFC_N_CST_SECURITY.OF_SETSTATE",
+     "verdict": "correct"
+    },
+    {
+     "n": 39,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "super-call",
+     "source": "examples/appexamp.pbl/w_treeviewlistview6.srw:96",
+     "target": "pfc libs/pfemain.pbl/w_main.srw::W_MAIN.DESTROY",
+     "verdict": "correct"
+    },
+    {
+     "n": 40,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_w_sortdragdrop.srw:804",
+     "target": "pfc libs/pfemain.pbl/u_st.sru::U_ST",
+     "verdict": "correct"
+    },
+    {
+     "n": 41,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "pfc libs/pfemain.pbl/u_progressbar.sru:7",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_progressbar.sru::PFC_U_PROGRESSBAR",
+     "verdict": "correct"
+    },
+    {
+     "n": 42,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_tvsrv_levelsource.sru:5430",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_tvsrv_levelsource.sru::PFC_N_CST_TVSRV_LEVELSOURCE.OF_UPDATE#3",
+     "verdict": "correct"
+    },
+    {
+     "n": 43,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "super-call",
+     "source": "pfc libs/pfcmain.pbl/pfc_u_calculator.sru:2400",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_base.sru::PFC_U_BASE.CONSTRUCTOR",
+     "verdict": "correct"
+    },
+    {
+     "n": 44,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "examples/appexamp.pbl/w_linkautoupdate.srw:298",
+     "target": "pfc libs/pfemain.pbl/u_p.sru::U_P",
+     "verdict": "correct"
+    },
+    {
+     "n": 45,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv.sru:512",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv.sru::PFC_N_CST_DWSRV.OF_MODIFY#2",
+     "verdict": "correct"
+    },
+    {
+     "n": 46,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_w_filtersimple.srw:732",
+     "target": "pfc libs/pfemain.pbl/u_cb.sru::U_CB",
+     "verdict": "correct"
+    },
+    {
+     "n": 47,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcmain.pbl/pfc_u_dw.sru:4536",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_dw.sru::PFC_U_DW.PFC_POSTUPDATE",
+     "verdict": "correct"
+    },
+    {
+     "n": 48,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "pfc libs/pfcutil.pbl/pfc_w_sqlspy.srw:707",
+     "target": "pfc libs/pfemain.pbl/u_gb.sru::U_GB",
+     "verdict": "correct"
+    },
+    {
+     "n": 49,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_w_zoom.srw:83",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_w_zoom.srw::PFC_W_ZOOM.DW_PREVIEW",
+     "verdict": "correct"
+    },
+    {
+     "n": 50,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "examples/appexamp.pbl/w_utilityserv.srw:273",
+     "target": "examples/appexamp.pbl/w_utilityserv.srw::W_UTILITYSERV.TABPG_PLATFORM",
+     "verdict": "correct"
+    }
+   ]
+  }
+ }
+}

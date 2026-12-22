@@ -17,10 +17,13 @@ CALLS, by how the call is written:
   object, the owner, or a control of the owner's object; then as unqualified.
   Any other receiver is a variable whose type the parser does not know:
   unresolved [receiver-type-unknown]
-- `of_x()`: a function or event named of_x on the owner, then its object, then
+- `of_x()`: a function named of_x on the owner, then its object, then
   their ancestors: exact [own-member] or [inherited-member]; heuristic
   [overridden-in-descendant] when an object that inherits from the one found
-  defines it again (dynamic dispatch may pick that one)
+  defines it again (dynamic dispatch may pick that one). Only a call written
+  as an event call (`this.Event ue_x()`, `call w_x::ue_x`; names_event) may
+  also reach an event: a plain `Close(this)` is the system function Close,
+  never the window's close event
 - `create n_x`: the object or control n_x: exact [create-object]
 - `TriggerEvent(x, "ue_x")` (form "literal"): an event named ue_x found as
   above, heuristic [event-by-name], since the receiver argument is not read
@@ -30,6 +33,7 @@ CALLS, by how the call is written:
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import ClassVar
 
 from legacy_alchemy.core.model import CallSite
@@ -45,10 +49,21 @@ from legacy_alchemy.graph.resolver.strategy import (
 _OWNERS = frozenset({"object", "control"})
 _MEMBERS = frozenset({"function", "event"})
 _EVENTS = frozenset({"event"})
+_FUNCTIONS = frozenset({"function"})
 
 
 def _ids(nodes: list[Node]) -> tuple[str, ...]:
     return tuple(sorted(n.node_id for n in nodes))
+
+
+@dataclass(frozen=True)
+class _Choice:
+    """A member chosen for a call; `node` None means unresolved for `reason`."""
+
+    node: Node | None
+    inherited: bool
+    reason: str = ""
+    candidates: tuple[str, ...] = ()
 
 
 class PowerBuilderStrategy:
@@ -128,26 +143,84 @@ class PowerBuilderStrategy:
     def _descends_from(self, obj: Node, ancestor: Node) -> bool:
         return ancestor in self._chain(obj)[1:]
 
-    def _lookup(
-        self, owners: list[Node], name: str, kinds: frozenset[str]
-    ) -> tuple[Node, bool] | None:
-        """First member named *name*: (node, found on an ancestor)."""
+    def _select(
+        self,
+        owners: list[Node],
+        name: str,
+        kinds: frozenset[str],
+        arg_count: int | None,
+    ) -> _Choice | None:
+        """The version of *name* a call with *arg_count* arguments reaches.
+
+        For each place to look (the control, then its object), every version
+        along the ancestor chain is collected, nearest first. A version whose
+        parameter types equal a nearer one is overridden by it (no parameter
+        list counts as one signature). Versions whose
+        parameter count differs from the call are dropped. One left is the
+        target; several are ambiguous. Argument types are never guessed.
+        None: no member of that name anywhere.
+
+        Events cannot be overloaded: the nearest event of that name is the
+        target, whatever its parameters. Two in one object (which PowerBuilder
+        does not allow) are ambiguous-event.
+        """
+        if kinds == _EVENTS:
+            for start in owners:
+                for depth, cls in enumerate(self._chain(start)):
+                    found = self._members(cls, name, _EVENTS)
+                    if len(found) == 1:
+                        return _Choice(found[0], depth > 0)
+                    if found:
+                        return _Choice(None, False, "ambiguous-event", _ids(found))
+            return None
+        seen: list[Node] = []
         for start in owners:
+            versions: list[tuple[Node, int]] = []
+            # signature -> depth of its nearest version; no parameter list (an
+            # event declared again at each level) counts as one signature
+            nearest: dict[tuple[str, ...] | None, int] = {}
             for depth, cls in enumerate(self._chain(start)):
-                hits = self._members(cls, name, kinds)
-                if hits:
-                    return hits[0], depth > 0
+                for n in self._members(cls, name, kinds):
+                    key = n.entity.parameters
+                    if key in nearest and nearest[key] < depth:
+                        continue  # overridden by a nearer version
+                    nearest.setdefault(key, depth)
+                    versions.append((n, depth))
+            if not versions:
+                continue
+            seen += [n for n, _ in versions if n not in seen]
+            fit = [
+                (n, d)
+                for n, d in versions
+                if arg_count is None
+                or n.entity.parameters is None
+                or len(n.entity.parameters) == arg_count
+            ]
+            if len(fit) == 1:
+                return _Choice(fit[0][0], fit[0][1] > 0)
+            if fit:
+                return _Choice(
+                    None, False, "ambiguous-overload", _ids([n for n, _ in fit])
+                )
+        if seen:
+            return _Choice(None, False, "no-matching-overload", _ids(seen))
         return None
 
     def _overridden(self, found: Node, name: str, kinds: frozenset[str]) -> bool:
+        """A descendant of *found*'s object redefines it: same name and, where
+        both are known, the same parameter types (another count is an
+        overload, not an override)."""
         definer = self._index.parent(found)
         if definer is None:
             return False
+        params = found.entity.parameters
         for objs in self._objects.values():
             for obj in objs:
                 if obj is not definer and self._descends_from(obj, definer):
-                    if self._members(obj, name, kinds):
-                        return True
+                    for other in self._members(obj, name, kinds):
+                        theirs = other.entity.parameters
+                        if params is None or theirs is None or theirs == params:
+                            return True
         return False
 
     # -- calls ----------------------------------------------------------------
@@ -166,9 +239,11 @@ class PowerBuilderStrategy:
 
         if call.qualifier == "SUPER":
             if owner is None:
-                return edge(
-                    "CALLS", src, text, line, None, "unresolved", "not-in-project"
+                # an `on m_x.create` block whose m_x the file does not declare
+                reason = (
+                    "owner-not-declared" if src.kind == "event" else "not-in-project"
                 )
+                return edge("CALLS", src, text, line, None, "unresolved", reason)
             ancestors = self._chain(owner)[1:]
             if not ancestors:
                 return edge(
@@ -180,12 +255,24 @@ class PowerBuilderStrategy:
                     "unresolved",
                     "ancestor-not-in-project",
                 )
-            hit = self._lookup(ancestors[:1], text, _MEMBERS)
+            # `call super::x` calls an event
+            hit = self._select(ancestors[:1], text, _EVENTS, call.arg_count)
             if hit is None:
                 return edge(
                     "CALLS", src, text, line, None, "unresolved", "not-in-ancestor"
                 )
-            return edge("CALLS", src, text, line, hit[0], "exact", "super-call")
+            if hit.node is None:
+                return edge(
+                    "CALLS",
+                    src,
+                    text,
+                    line,
+                    None,
+                    "unresolved",
+                    hit.reason,
+                    hit.candidates,
+                )
+            return edge("CALLS", src, text, line, hit.node, "exact", "super-call")
 
         starts: list[Node] = [n for n in (owner, obj) if n is not None]
         if call.qualifier is not None:
@@ -202,10 +289,21 @@ class PowerBuilderStrategy:
                 )
             starts = [receiver]
 
-        kinds = _EVENTS if call.form == "literal" else _MEMBERS
-        hit = self._lookup(starts, text, kinds)
-        if hit is not None:
-            found, inherited = hit
+        # PowerScript calls a function unless the call is written as an event
+        # call; Close(this) is the system function, not the close event
+        if call.form == "literal" or call.names_event:
+            kinds = _EVENTS
+        else:
+            kinds = _FUNCTIONS
+        # TriggerEvent's own arguments say nothing about the event's parameters
+        count = None if call.form == "literal" else call.arg_count
+        hit = self._select(starts, text, kinds, count)
+        if hit is not None and hit.node is None:
+            return edge(
+                "CALLS", src, text, line, None, "unresolved", hit.reason, hit.candidates
+            )
+        if hit is not None and hit.node is not None:
+            found, inherited = hit.node, hit.inherited
             if call.form == "literal":
                 return edge(
                     "CALLS", src, text, line, found, "heuristic", "event-by-name"

@@ -1,0 +1,56 @@
+name: Large codebases
+
+# Index four open-source legacy projects at pinned commits and fail when a
+# number falls below benchmarks/large_codebases.json or a budget is exceeded.
+# See docs/LARGE_CODEBASES.md. The projects are downloaded into the runner's
+# cache folder; nothing from them is committed or uploaded.
+
+on:
+  schedule:
+    - cron: "17 4 * * 1" # Mondays 04:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+
+      # Building the COBOL grammar takes 20+ minutes; reuse it until the
+      # catalog (which pins grammar commits) changes.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.legacy-alchemy/grammars
+          key: grammars-${{ runner.os }}-${{ hashFiles('src/legacy_alchemy/languages/catalog.toml') }}
+      - run: legacy-alchemy grammars build cobol powerbuilder
+
+      # The script pins each project's commit; download again when it changes.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/legacy-alchemy/corpus
+            !~/.cache/legacy-alchemy/corpus/results
+          key: corpus-${{ hashFiles('scripts/large_codebases.py') }}
+
+      - run: python scripts/large_codebases.py measure
+
+      # Numbers only: the results JSON, not the databases or any source.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: large-codebases
+          path: ~/.cache/legacy-alchemy/corpus/results/*.json
+          if-no-files-found: ignore

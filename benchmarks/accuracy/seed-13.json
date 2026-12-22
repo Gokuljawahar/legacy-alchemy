@@ -1,0 +1,1838 @@
+{
+ "seed": 13,
+ "checked_by": "maintainer, all 200 rows",
+ "projects": {
+  "pfc-2025": {
+   "correct": 45,
+   "wrong": 5,
+   "rows": [
+    {
+     "n": 1,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_report.sru:6082",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_report.sru::PFC_N_CST_DWSRV_REPORT.OF_SETFONT",
+     "verdict": "correct",
+     "note": "correct by luck: the resolver takes the first version, and only one version takes this number of arguments"
+    },
+    {
+     "n": 2,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcmain.pbl/pfc_n_tr.sru:126",
+     "target": "pfc libs/pfcmain.pbl/pfc_n_tr.sru::PFC_N_TR.OF_ISCONNECTED",
+     "verdict": "correct"
+    },
+    {
+     "n": 3,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_oauth2.sru:2106",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_oauth2.sru::PFC_N_CST_OAUTH2.OF_URLENCODE",
+     "verdict": "correct"
+    },
+    {
+     "n": 4,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dssrv.sru:808",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dssrv.sru::PFC_N_CST_DSSRV.OF_GETITEMANY",
+     "verdict": "wrong",
+     "note": "4 arguments; the chosen of_GetItemany (long, integer) takes 2"
+    },
+    {
+     "n": 5,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_filesrvunicode.sru:469",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_filesrvunicode.sru::PFC_N_CST_FILESRVUNICODE.OF_CONVERTFILEDATETIMETOPB",
+     "verdict": "correct"
+    },
+    {
+     "n": 6,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_w_pagesetup.srw:92",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_w_pagesetup.srw::PFC_W_PAGESETUP.DDLB_SOURCE",
+     "verdict": "correct"
+    },
+    {
+     "n": 7,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_pbunitconversion.sru:577",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_pbunitconversion.sru::PFC_N_CST_PBUNITCONVERSION.OF_INCHESTOPBUNITSX",
+     "verdict": "correct"
+    },
+    {
+     "n": 8,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_apppreference.sru:1697",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_apppreference.sru::PFC_N_CST_APPPREFERENCE.OF_SAVE",
+     "verdict": "wrong",
+     "note": "5 arguments; the chosen of_save (boolean, string, string) takes 3"
+    },
+    {
+     "n": 9,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "inherited-member",
+     "source": "examples/appexamp.pbl/w_progbarsampler.srw:611",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_progressbar.sru::PFC_U_PROGRESSBAR.OF_SETMAXIMUM",
+     "verdict": "correct"
+    },
+    {
+     "n": 10,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "pfc libs/pfcwnsrv.pbl/pfc_w_toolbars.srw:660",
+     "target": "pfc libs/pfemain.pbl/u_rb.sru::U_RB",
+     "verdict": "correct"
+    },
+    {
+     "n": 11,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_tvsrv_levelsource.sru:5437",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_tvsrv_levelsource.sru::PFC_N_CST_TVSRV_LEVELSOURCE.OF_UPDATE",
+     "verdict": "wrong",
+     "note": "5 arguments; the chosen of_update (boolean, boolean) takes 2"
+    },
+    {
+     "n": 12,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcmain.pbl/pfc_u_calculator.sru:2377",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_calculator.sru::PFC_U_CALCULATOR.OF_SETVALUE",
+     "verdict": "correct"
+    },
+    {
+     "n": 13,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "examples/appexamp.pbl/u_tablink.sru:23",
+     "target": "examples/appexamp.pbl/u_tablink.sru::U_TABLINK.TABPAGE_2",
+     "verdict": "correct"
+    },
+    {
+     "n": 14,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "smtp demo/smtpdemo.pbl/w_smtpdemo.srw:779",
+     "target": "smtp demo/smtpdemo.pbl/w_smtpdemo.srw::W_SMTPDEMO.RB_CLIENTCREDENTIALS",
+     "verdict": "correct"
+    },
+    {
+     "n": 15,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "inherited-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_appmanager.sru:145",
+     "target": "pfc libs/pfcmain.pbl/pfc_n_base.sru::PFC_N_BASE.OF_MESSAGEBOX",
+     "verdict": "correct",
+     "note": "correct by luck: the resolver takes the first version, and only one version takes this number of arguments"
+    },
+    {
+     "n": 16,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "demoapp/peat.pbl/w_r_actuals.srw:44",
+     "target": "demoapp/peat.pbl/w_r_actuals.srw::W_R_ACTUALS.TAB_ACTUALS",
+     "verdict": "correct"
+    },
+    {
+     "n": 17,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_w_sortsingle.srw:546",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_w_sortsingle.srw::PFC_W_SORTSINGLE.PFC_DEFAULT",
+     "verdict": "correct"
+    },
+    {
+     "n": 18,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_filesrv.sru:1665",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_filesrv.sru::PFC_N_CST_FILESRV.OF_DSTODIRATTRIB",
+     "verdict": "correct"
+    },
+    {
+     "n": 19,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "examples/appexamp.pbl/w_securityserv.srw:335",
+     "target": "examples/appexamp.pbl/w_securityserv.srw::W_SECURITYSERV.CBX_APPCLERKS",
+     "verdict": "correct"
+    },
+    {
+     "n": 20,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_rowselection.sru:286",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_rowselection.sru::PFC_N_CST_DWSRV_ROWSELECTION.OF_BUTTONUP",
+     "verdict": "correct"
+    },
+    {
+     "n": 21,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "tests/pfctests.pbl/n_cst_textsize_tests.sru:77",
+     "target": "tests/pfctests.pbl/n_cst_textsize_tests.sru::N_CST_TEXTSIZE_TESTS.OF_MEASURE",
+     "verdict": "correct"
+    },
+    {
+     "n": 22,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "tests/pfctests.pbl/n_cst_datetime_tests.sru:72",
+     "target": "tests/pfctests.pbl/n_cst_datetime_tests.sru::N_CST_DATETIME_TESTS.OF_ROUNDTRIP",
+     "verdict": "correct"
+    },
+    {
+     "n": 23,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_datetime.sru:370",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_datetime.sru::PFC_N_CST_DATETIME.OF_ISVALID",
+     "verdict": "wrong",
+     "note": "passes a date (ad_start); the edge goes to the datetime version at line 479, the date version is at line 1268"
+    },
+    {
+     "n": 24,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_report.sru:4673",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_report.sru::PFC_N_CST_DWSRV_REPORT.OF_ADDTEXT",
+     "verdict": "correct",
+     "note": "correct by luck: the resolver takes the first version, and only one version takes this number of arguments"
+    },
+    {
+     "n": 25,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "super-call",
+     "source": "pfc libs/pfcutil.pbl/pfc_u_tabpg_dwproperty_srvprintpreview.sru:216",
+     "target": "pfc libs/pfeutil.pbl/u_tabpg_dwproperty_base.sru::U_TABPG_DWPROPERTY_BASE.CREATE",
+     "verdict": "correct"
+    },
+    {
+     "n": 26,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dssrv_report.sru:541",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dssrv_report.sru::PFC_N_CST_DSSRV_REPORT.OF_GETPICTURESIZE",
+     "verdict": "correct"
+    },
+    {
+     "n": 27,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "examples/appexamp.pbl/w_reportserv.srw:191",
+     "target": "pfc libs/pfemain.pbl/u_cb.sru::U_CB",
+     "verdict": "correct"
+    },
+    {
+     "n": 28,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "security administrator/pfcsecad.pbl/w_pfcsecurity_usermgmt.srw:490",
+     "target": "pfc libs/pfemain.pbl/u_dw.sru::U_DW",
+     "verdict": "correct"
+    },
+    {
+     "n": 29,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "security scanner/pfcsecsc.pbl/w_pfcsecurity_targetselection.srw:185",
+     "target": "security scanner/pfcsecsc.pbl/w_pfcsecurity_targetselection.srw::W_PFCSECURITY_TARGETSELECTION.WF_OPENPROJECT",
+     "verdict": "correct"
+    },
+    {
+     "n": 30,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "pfc libs/pfcutil.pbl/pfc_w_sqlspy.srw:255",
+     "target": "pfc libs/pfcutil.pbl/pfc_w_sqlspy.srw::PFC_W_SQLSPY.MLE_HISTORY",
+     "verdict": "correct"
+    },
+    {
+     "n": 31,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "inherited-member",
+     "source": "security scanner/pfcsecsc.pbl/w_pfcsecurity_targetselection.srw:116",
+     "target": "security scanner/pfcsecsc.pbl/base_librarylist.sru::BASE_LIBRARYLIST.F_CLEARALL",
+     "verdict": "correct"
+    },
+    {
+     "n": 32,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcmain.pbl/pfc_u_lvs.sru:2398",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_lvs.sru::PFC_U_LVS.OF_GETOBJECTS",
+     "verdict": "correct"
+    },
+    {
+     "n": 33,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "openid demo/openiddemo.pbl/w_openiddemo.srw:248",
+     "target": "openid demo/openiddemo.pbl/w_openiddemo.srw::W_OPENIDDEMO.OF_READSECTION",
+     "verdict": "correct"
+    },
+    {
+     "n": 34,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "super-call",
+     "source": "pfc libs/pfcutil.pbl/pfc_u_tabpg_dwproperty_services.sru:856",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_dw.sru::PFC_U_DW.ITEMCHANGED",
+     "verdict": "correct"
+    },
+    {
+     "n": 35,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "inherited-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_sort.sru:964",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv.sru::PFC_N_CST_DWSRV.OF_GETOBJECTS",
+     "verdict": "wrong",
+     "note": "4 arguments; the chosen of_getobjects (ref string[]) takes 1"
+    },
+    {
+     "n": 36,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "tests/pfctests.pbl/n_cst_smtpclient_tests.sru:75",
+     "target": "tests/pfctests.pbl/n_cst_smtpclient_tests.sru::N_CST_SMTPCLIENT_TESTS.OF_USEFAKE",
+     "verdict": "correct"
+    },
+    {
+     "n": 37,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_color.sru:863",
+     "target": "pfc libs/pfcapsrv.pbl/f_setplatform.srf::F_SETPLATFORM",
+     "verdict": "correct"
+    },
+    {
+     "n": 38,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "tests/pfctests.pbl/n_cst_environment_tests.sru:45",
+     "target": "tests/pfctests.pbl/n_cst_environment_tests.sru::N_CST_ENVIRONMENT_TESTS.OF_PROPERTY",
+     "verdict": "correct"
+    },
+    {
+     "n": 39,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "tests/pfctests.pbl/n_cst_oauth2_tests.sru:410",
+     "target": "pfc libs/pfeapsrv.pbl/n_cst_oauth2.sru::N_CST_OAUTH2",
+     "verdict": "correct"
+    },
+    {
+     "n": 40,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "pfc libs/pfeapsrv.pbl/n_cst_tvsrv_print.sru:7",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_tvsrv_print.sru::PFC_N_CST_TVSRV_PRINT",
+     "verdict": "correct"
+    },
+    {
+     "n": 41,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_numerical.sru:3571",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_numerical.sru::PFC_N_CST_NUMERICAL.OF_GETHIWORD",
+     "verdict": "correct"
+    },
+    {
+     "n": 42,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "super-call",
+     "source": "pfc libs/pfcmain.pbl/pfc_u_calculator.sru:2400",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_base.sru::PFC_U_BASE.CONSTRUCTOR",
+     "verdict": "correct"
+    },
+    {
+     "n": 43,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_security.sru:502",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_security.sru::PFC_N_CST_SECURITY.OF_SETDATAWINDOWCOLUMNS",
+     "verdict": "correct"
+    },
+    {
+     "n": 44,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_numerical.sru:4783",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_numerical.sru::PFC_N_CST_NUMERICAL.OF_GETLOWORD",
+     "verdict": "correct"
+    },
+    {
+     "n": 45,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "pfc libs/pfcutil.pbl/pfc_u_tabpg_dwproperty_srvlinkage.sru:31",
+     "target": "pfc libs/pfeutil.pbl/u_tabpg_dwproperty_base.sru::U_TABPG_DWPROPERTY_BASE",
+     "verdict": "correct"
+    },
+    {
+     "n": 46,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "pfc libs/pfcutil.pbl/pfc_u_tabpg_dwproperty_srvquerymode.sru:248",
+     "target": "pfc libs/pfcutil.pbl/pfc_u_tabpg_dwproperty_srvquerymode.sru::PFC_U_TABPG_DWPROPERTY_SRVQUERYMODE.ST_COLUMNS",
+     "verdict": "correct"
+    },
+    {
+     "n": 47,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_querymode.sru:575",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_querymode.sru::PFC_N_CST_DWSRV_QUERYMODE.OF_SETENABLED",
+     "verdict": "correct"
+    },
+    {
+     "n": 48,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcwnsrv.pbl/pfc_m_master.srm:2251",
+     "target": "pfc libs/pfcwnsrv.pbl/pfc_m_master.srm::PFC_M_MASTER.OF_SENDMESSAGE",
+     "verdict": "correct"
+    },
+    {
+     "n": 49,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "demoapp/peat.pbl/w_r_deviation.srw:104",
+     "target": "pfc libs/pfemain.pbl/u_cb.sru::U_CB",
+     "verdict": "correct"
+    },
+    {
+     "n": 50,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_rowselection.sru:1470",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_rowselection.sru::PFC_N_CST_DWSRV_ROWSELECTION.OF_GETINFO",
+     "verdict": "correct"
+    }
+   ]
+  },
+  "gnucobol-contrib": {
+   "correct": 50,
+   "wrong": 0,
+   "rows": [
+    {
+     "n": 1,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/worldcities/worldcities8.cbl:1308",
+     "target": "samples/worldcities/worldcities8.cbl::WORLDCITIES8.BEGIN-COUNTRY",
+     "verdict": "correct"
+    },
+    {
+     "n": 2,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "tools/GCSORT/tests/src/genbigfileV.cbl:287",
+     "target": "tools/GCSORT/tests/src/genbigfileV.cbl::GENBIGFILE.SUB-COUNTER",
+     "verdict": "correct"
+    },
+    {
+     "n": 3,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/DBsample/PostgreSQL/example7/PGMOD7.cbl:931",
+     "target": "samples/DBsample/PostgreSQL/example7/PGMOD7.cbl::PGMOD7.COPY-LIST-IN-LINKAGE",
+     "verdict": "correct"
+    },
+    {
+     "n": 4,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/asscessSpreadsheetAsXML/processexcelxmlMS.cbl:43",
+     "target": "samples/asscessSpreadsheetAsXML/processexcelxmlMS.cbl::PROCESSEXCELXMLMS.0200-READ-FILE",
+     "verdict": "correct"
+    },
+    {
+     "n": 5,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/DBsample/PostgreSQL/example5/PGMOD5.cbl:266",
+     "target": "samples/DBsample/PostgreSQL/example5/PGMOD5.cbl::PGMOD5.COPY-SQL-MSG-IN-LINKAGE",
+     "verdict": "correct"
+    },
+    {
+     "n": 6,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/altkey/altkey.cob:219",
+     "target": "samples/altkey/altkey.cob::ALTKEY.SM-EXIT",
+     "verdict": "correct"
+    },
+    {
+     "n": 7,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/DBsample/PostgreSQL/example7/PGMOD7.cbl:912",
+     "target": "samples/DBsample/PostgreSQL/example7/PGMOD7.cbl::PGMOD7.SQL-OPEN-CURSOR-BOOK-LL",
+     "verdict": "correct"
+    },
+    {
+     "n": 8,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/DBsample/PostgreSQL/example3/PGTEST3.cob:336",
+     "target": "samples/DBsample/PostgreSQL/example3/PGTEST3.cob::PGTEST3.FNC-DISCONNECT",
+     "verdict": "correct"
+    },
+    {
+     "n": 9,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/DBsample/DB2/example6/DB2MOD6.sqb:543",
+     "target": "samples/DBsample/DB2/example6/DB2MOD6.sqb::DB2MOD6.COPY-SQL-MSG-IN-LINKAGE",
+     "verdict": "correct"
+    },
+    {
+     "n": 10,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/soutsqf10b.cbl:30",
+     "target": "tools/GCSORT/tests/copy/ssrtsqf01.cpy::tools.GCSORT.tests.copy.ssrtsqf01",
+     "verdict": "correct"
+    },
+    {
+     "n": 11,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/HTML-CGI-GnuCOBOL/cust01.cbl:75",
+     "target": "samples/HTML-CGI-GnuCOBOL/cust01.cbl::CUST01.INQUIRE-PARA",
+     "verdict": "correct"
+    },
+    {
+     "n": 12,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "tools/GCSORT/tests/src/genfile.cbl:134",
+     "target": "tools/GCSORT/tests/src/genfile.cbl::GENFILE.ADD-COUNTER",
+     "verdict": "correct"
+    },
+    {
+     "n": 13,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/DBsample/DB2/example2/DB2TEST2.cob:388",
+     "target": "samples/DBsample/DB2/example2/DB2TEST2.cob::DB2TEST2.FNC-SELECT-BOOK",
+     "verdict": "correct"
+    },
+    {
+     "n": 14,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/sincsqf05Eb.cbl:49",
+     "target": "tools/GCSORT/tests/copy/sinsqf01.cpy::tools.GCSORT.tests.copy.sinsqf01",
+     "verdict": "correct"
+    },
+    {
+     "n": 15,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/DBsample/PostgreSQL/example3/PGMOD3.cbl:106",
+     "target": "samples/DBsample/PostgreSQL/example3/PGMOD3.cbl::PGMOD3.INSERT-BOOK",
+     "verdict": "correct"
+    },
+    {
+     "n": 16,
+     "kind": "ACCESSES",
+     "resolution": "exact",
+     "reason": "named-store",
+     "source": "samples/DBsample/PostgreSQL/example7/PGMOD7.cbl:1179",
+     "target": "table BOOK (update)",
+     "verdict": "correct"
+    },
+    {
+     "n": 17,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "tools/GCSORT/tests/src/extsmtst5.cbl:207",
+     "target": "tools/GCSORT/tests/src/extsmtst5.cbl::EXTSMTST5.CHECK-SIZES",
+     "verdict": "correct"
+    },
+    {
+     "n": 18,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/DBsample/PostgreSQL/example5/PGMOD5.cbl:169",
+     "target": "samples/DBsample/PostgreSQL/example5/PGMOD5.cbl::PGMOD5.COPY-SQL-MSG-IN-LINKAGE",
+     "verdict": "correct"
+    },
+    {
+     "n": 19,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/DBsample/DB2/example6/DB2TEST6.cob:517",
+     "target": "samples/DBsample/DB2/example6/DB2TEST6.cob::DB2TEST6.FNC-CONNECT-SCREEN",
+     "verdict": "correct"
+    },
+    {
+     "n": 20,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/worldcities/worldcities8.cbl:499",
+     "target": "samples/worldcities/worldcities8.cbl::WORLDCITIES8.GET-EXTERNAL-VARIABLE",
+     "verdict": "correct"
+    },
+    {
+     "n": 21,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/sincsqf08Eb.cbl:35",
+     "target": "tools/GCSORT/tests/copy/ssrtsqf01.cpy::tools.GCSORT.tests.copy.ssrtsqf01",
+     "verdict": "correct"
+    },
+    {
+     "n": 22,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/sincsqf06Eb.cbl:73",
+     "target": "tools/GCSORT/tests/copy/wktotsum01.cpy::tools.GCSORT.tests.copy.wktotsum01",
+     "verdict": "correct"
+    },
+    {
+     "n": 23,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/DBsample/PostgreSQL/example4/PGTEST4.cob:387",
+     "target": "samples/DBsample/PostgreSQL/example4/PGTEST4.cob::PGTEST4.FNC-CONNECT-SCREEN",
+     "verdict": "correct"
+    },
+    {
+     "n": 24,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/worldcities/worldcities7.cbl:703",
+     "target": "samples/worldcities/worldcities7.cbl::WORLDCITIES7.BEGIN-COUNTRY",
+     "verdict": "correct"
+    },
+    {
+     "n": 25,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/frsqt01.cbl:53",
+     "target": "tools/GCSORT/tests/copy/wkenvfield.cpy::tools.GCSORT.tests.copy.wkenvfield",
+     "verdict": "correct"
+    },
+    {
+     "n": 26,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/c_libraries/CBL_ZLIB.cob:80",
+     "target": "samples/c_libraries/CBL_ZLIB.cob::CBL_ZLIB.OUTPUT-USAGE",
+     "verdict": "correct"
+    },
+    {
+     "n": 27,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/somisqf12b.cbl:49",
+     "target": "tools/GCSORT/tests/copy/sinsqf01.cpy::tools.GCSORT.tests.copy.sinsqf01",
+     "verdict": "correct"
+    },
+    {
+     "n": 28,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/sincsqf05Eb.cbl:85",
+     "target": "tools/GCSORT/tests/copy/wkenvfield.cpy::tools.GCSORT.tests.copy.wkenvfield",
+     "verdict": "correct"
+    },
+    {
+     "n": 29,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/iosqfl01.cbl:73",
+     "target": "tools/GCSORT/tests/copy/prenvfield2.cpy::tools.GCSORT.tests.copy.prenvfield2",
+     "verdict": "correct"
+    },
+    {
+     "n": 30,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/sincsqf05Eb.cbl:70",
+     "target": "tools/GCSORT/tests/copy/wktotsum01.cpy::tools.GCSORT.tests.copy.wktotsum01",
+     "verdict": "correct"
+    },
+    {
+     "n": 31,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "tools/GCSORT/tests/src/join0002.cbl:152",
+     "target": "tools/GCSORT/tests/src/join0002.cbl::JOIN0002.JOIN-DATA",
+     "verdict": "correct"
+    },
+    {
+     "n": 32,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/DBsample/PostgreSQL/example1/PGMOD1.cbl:118",
+     "target": "samples/DBsample/PostgreSQL/example1/PGMOD1.cbl::PGMOD1.SQL-DISCONNECT",
+     "verdict": "correct"
+    },
+    {
+     "n": 33,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "tools/htm2cob/examples/projects/p001_wortfee/htm2cob/PGMOD1.cbl:124",
+     "target": "tools/htm2cob/examples/projects/p001_wortfee/htm2cob/PGMOD1.cbl::PGMOD1.SELECT-LEVEL-COUNT",
+     "verdict": "correct"
+    },
+    {
+     "n": 34,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/worldcities/worldcities8.cbl:510",
+     "target": "samples/worldcities/worldcities8.cbl::WORLDCITIES8.GET-EXTERNAL-VARIABLE",
+     "verdict": "correct"
+    },
+    {
+     "n": 35,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/sincsqf08Eb.cbl:39",
+     "target": "tools/GCSORT/tests/copy/finsqf01.cpy::tools.GCSORT.tests.copy.finsqf01",
+     "verdict": "correct"
+    },
+    {
+     "n": 36,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/DBsample/PostgreSQL/example4/PGMOD4.cbl:163",
+     "target": "samples/DBsample/PostgreSQL/example4/PGMOD4.cbl::PGMOD4.SQL-SELECT-BOOK",
+     "verdict": "correct"
+    },
+    {
+     "n": 37,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/sincsqf06b.cbl:210",
+     "target": "tools/GCSORT/tests/copy/praddsrttot.cpy::tools.GCSORT.tests.copy.praddsrttot",
+     "verdict": "correct"
+    },
+    {
+     "n": 38,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/sincsqf07Eb.cbl:50",
+     "target": "tools/GCSORT/tests/copy/wktotsum01.cpy::tools.GCSORT.tests.copy.wktotsum01",
+     "verdict": "correct"
+    },
+    {
+     "n": 39,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/susesqf01b.cbl:28",
+     "target": "tools/GCSORT/tests/copy/soutsqf01.cpy::tools.GCSORT.tests.copy.soutsqf01",
+     "verdict": "correct"
+    },
+    {
+     "n": 40,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "program-call",
+     "source": "samples/DBsample/PostgreSQL/example6/PGTEST6.cob:775",
+     "target": "samples/DBsample/PostgreSQL/example6/PGMOD6.cbl::PGMOD6",
+     "verdict": "correct"
+    },
+    {
+     "n": 41,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "tools/GCSORT/tests/src/genfile.cbl:124",
+     "target": "tools/GCSORT/tests/src/genfile.cbl::GENFILE.ADD-COUNTER",
+     "verdict": "correct"
+    },
+    {
+     "n": 42,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/DBsample/PostgreSQL/example7/PGMOD7.cbl:578",
+     "target": "samples/DBsample/PostgreSQL/example7/PGMOD7.cbl::PGMOD7.SQL-OPEN-CURSOR-BOOK-PP",
+     "verdict": "correct"
+    },
+    {
+     "n": 43,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/DBsample/PostgreSQL/example7/PGMOD7.cbl:174",
+     "target": "samples/DBsample/PostgreSQL/example7/PGMOD7.cbl::PGMOD7.COPY-SQL-MSG-IN-LINKAGE",
+     "verdict": "correct"
+    },
+    {
+     "n": 44,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/soutfsqf04b.cbl:102",
+     "target": "tools/GCSORT/tests/copy/prenvfield1.cpy::tools.GCSORT.tests.copy.prenvfield1",
+     "verdict": "correct"
+    },
+    {
+     "n": 45,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/frsqt01.cbl:152",
+     "target": "tools/GCSORT/tests/copy/prenvfield2.cpy::tools.GCSORT.tests.copy.prenvfield2",
+     "verdict": "correct"
+    },
+    {
+     "n": 46,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/worldcities/worldcities6.cbl:772",
+     "target": "samples/worldcities/worldcities6.cbl::WORLDCITIES6.SQL-ERROR",
+     "verdict": "correct"
+    },
+    {
+     "n": 47,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/moutsqf10a.cbl:203",
+     "target": "tools/GCSORT/tests/copy/prenvfield2.cpy::tools.GCSORT.tests.copy.prenvfield2",
+     "verdict": "correct"
+    },
+    {
+     "n": 48,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "tools/GCSORT/tests/src/sincsqf19b.cbl:26",
+     "target": "tools/GCSORT/tests/copy/sinsqf01.cpy::tools.GCSORT.tests.copy.sinsqf01",
+     "verdict": "correct"
+    },
+    {
+     "n": 49,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "samples/worldcities/worldcities8.cbl:639",
+     "target": "samples/worldcities/worldcities8.cbl::WORLDCITIES8.DISPLAY-MESSAGE-LINES",
+     "verdict": "correct"
+    },
+    {
+     "n": 50,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "tools/GCSORT/tests/src/genbigfile.cbl:61",
+     "target": "tools/GCSORT/tests/src/genbigfile.cbl::GENBIGFILE.CHECK-ENV-VAR",
+     "verdict": "correct"
+    }
+   ]
+  },
+  "carddemo": {
+   "correct": 50,
+   "wrong": 0,
+   "rows": [
+    {
+     "n": 1,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/app-vsam-mq/cbl/COACCT01.cbl:285",
+     "target": "app/app-vsam-mq/cbl/COACCT01.cbl::COACCT01.9000-ERROR",
+     "verdict": "correct"
+    },
+    {
+     "n": 2,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/cbl/CBACT01C.cbl:195",
+     "target": "app/cbl/CBACT01C.cbl::CBACT01C.9999-ABEND-PROGRAM",
+     "verdict": "correct"
+    },
+    {
+     "n": 3,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/cbl/COTRN00C.cbl:273",
+     "target": "app/cbl/COTRN00C.cbl::COTRN00C.SEND-TRNLST-SCREEN",
+     "verdict": "correct"
+    },
+    {
+     "n": 4,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "app/cbl/COTRN02C.cbl:71",
+     "target": "app/cpy/COCOM01Y.cpy::app.cpy.COCOM01Y",
+     "verdict": "correct"
+    },
+    {
+     "n": 5,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/cbl/COTRN00C.cbl:246",
+     "target": "app/cbl/COTRN00C.cbl::COTRN00C.PROCESS-PAGE-BACKWARD",
+     "verdict": "correct"
+    },
+    {
+     "n": 6,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "app/app-authorization-ims-db2-mq/cbl/DBUNLDGS.CBL:155",
+     "target": "app/app-authorization-ims-db2-mq/cpy/PASFLPCB.CPY::app.app-authorization-ims-db2-mq.cpy.PASFLPCB",
+     "verdict": "correct"
+    },
+    {
+     "n": 7,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "app/cbl/COACTUPC.cbl:3262",
+     "target": "app/cpy/CSSETATY.cpy::app.cpy.CSSETATY",
+     "verdict": "correct"
+    },
+    {
+     "n": 8,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "app/cbl/COCRDUPC.cbl:337",
+     "target": "app/cpy/CSDAT01Y.cpy::app.cpy.CSDAT01Y",
+     "verdict": "correct"
+    },
+    {
+     "n": 9,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/app-transaction-type-db2/cbl/COTRTLIC.cbl:771",
+     "target": "app/app-transaction-type-db2/cbl/COTRTLIC.cbl::COTRTLIC.8000-READ-FORWARD",
+     "verdict": "correct"
+    },
+    {
+     "n": 10,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/cbl/CORPT00C.cbl:286",
+     "target": "app/cbl/CORPT00C.cbl::CORPT00C.SEND-TRNRPT-SCREEN",
+     "verdict": "correct"
+    },
+    {
+     "n": 11,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/app-transaction-type-db2/cbl/COTRTUPC.cbl:630",
+     "target": "app/app-transaction-type-db2/cbl/COTRTUPC.cbl::COTRTUPC.1200-EDIT-MAP-INPUTS",
+     "verdict": "correct"
+    },
+    {
+     "n": 12,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/cbl/COSGN00C.cbl:139",
+     "target": "app/cbl/COSGN00C.cbl::COSGN00C.READ-USER-SEC-FILE",
+     "verdict": "correct"
+    },
+    {
+     "n": 13,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/app-authorization-ims-db2-mq/cbl/DBUNLDGS.CBL:282",
+     "target": "app/app-authorization-ims-db2-mq/cbl/DBUNLDGS.CBL::DBUNLDGS.3200-INSERT-CHILD-SEG-GSAM",
+     "verdict": "correct"
+    },
+    {
+     "n": 14,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "app/cbl/COACTVWC.cbl:251",
+     "target": "app/cpy/CVACT03Y.cpy::app.cpy.CVACT03Y",
+     "verdict": "correct"
+    },
+    {
+     "n": 15,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/app-transaction-type-db2/cbl/COTRTUPC.cbl:532",
+     "target": "app/app-transaction-type-db2/cbl/COTRTUPC.cbl::COTRTUPC.3000-SEND-MAP-EXIT",
+     "verdict": "correct"
+    },
+    {
+     "n": 16,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/cbl/COCRDUPC.cbl:1453",
+     "target": "app/cbl/COCRDUPC.cbl::COCRDUPC.9300-CHECK-CHANGE-IN-REC",
+     "verdict": "correct"
+    },
+    {
+     "n": 17,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/cbl/COUSR00C.cbl:357",
+     "target": "app/cbl/COUSR00C.cbl::COUSR00C.POPULATE-USER-DATA",
+     "verdict": "correct"
+    },
+    {
+     "n": 18,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/app-transaction-type-db2/cbl/COTRTLIC.cbl:865",
+     "target": "app/app-transaction-type-db2/cbl/COTRTLIC.cbl::COTRTLIC.8000-READ-FORWARD",
+     "verdict": "correct"
+    },
+    {
+     "n": 19,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/app-authorization-ims-db2-mq/cbl/COPAUS1C.cbl:186",
+     "target": "app/app-authorization-ims-db2-mq/cbl/COPAUS1C.cbl::COPAUS1C.RETURN-TO-PREV-SCREEN",
+     "verdict": "correct"
+    },
+    {
+     "n": 20,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/app-authorization-ims-db2-mq/cbl/CBPAUP0C.cbl:144",
+     "target": "app/app-authorization-ims-db2-mq/cbl/CBPAUP0C.cbl::CBPAUP0C.3000-EXIT",
+     "verdict": "correct"
+    },
+    {
+     "n": 21,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/cbl/COACTUPC.cbl:3642",
+     "target": "app/cbl/COACTUPC.cbl::COACTUPC.9500-STORE-FETCHED-DATA",
+     "verdict": "correct"
+    },
+    {
+     "n": 22,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "app/cbl/COACTUPC.cbl:3220",
+     "target": "app/cpy/CSSETATY.cpy::app.cpy.CSSETATY",
+     "verdict": "correct"
+    },
+    {
+     "n": 23,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/app-transaction-type-db2/cbl/COTRTLIC.cbl:1795",
+     "target": "app/app-transaction-type-db2/cbl/COTRTLIC.cbl::COTRTLIC.9550-CLOSE-BACK-CURSOR",
+     "verdict": "correct"
+    },
+    {
+     "n": 24,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/cbl/COUSR00C.cbl:524",
+     "target": "app/cbl/COUSR00C.cbl::COUSR00C.POPULATE-HEADER-INFO",
+     "verdict": "correct"
+    },
+    {
+     "n": 25,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/cbl/CBACT01C.cbl:313",
+     "target": "app/cbl/CBACT01C.cbl::CBACT01C.9999-ABEND-PROGRAM",
+     "verdict": "correct"
+    },
+    {
+     "n": 26,
+     "kind": "ACCESSES",
+     "resolution": "heuristic",
+     "reason": "constant-variable",
+     "source": "app/cbl/COBIL00C.cbl:513",
+     "target": "file TRANSACT (write)",
+     "verdict": "correct"
+    },
+    {
+     "n": 27,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/cbl/CBTRN02C.cbl:440",
+     "target": "app/cbl/CBTRN02C.cbl::CBTRN02C.2700-UPDATE-TCATBAL",
+     "verdict": "correct"
+    },
+    {
+     "n": 28,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/app-authorization-ims-db2-mq/cbl/COPAUS0C.cbl:690",
+     "target": "app/app-authorization-ims-db2-mq/cbl/COPAUS0C.cbl::COPAUS0C.POPULATE-HEADER-INFO",
+     "verdict": "correct"
+    },
+    {
+     "n": 29,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "app/cbl/CBTRN03C.cbl:93",
+     "target": "app/cpy/CVTRA05Y.cpy::app.cpy.CVTRA05Y",
+     "verdict": "correct"
+    },
+    {
+     "n": 30,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/cbl/COTRN00C.cbl:251",
+     "target": "app/cbl/COTRN00C.cbl::COTRN00C.SEND-TRNLST-SCREEN",
+     "verdict": "correct"
+    },
+    {
+     "n": 31,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/cbl/COCRDSLC.cbl:413",
+     "target": "app/cbl/COCRDSLC.cbl::COCRDSLC.1100-SCREEN-INIT",
+     "verdict": "correct"
+    },
+    {
+     "n": 32,
+     "kind": "ACCESSES",
+     "resolution": "exact",
+     "reason": "named-store",
+     "source": "app/app-transaction-type-db2/cbl/COTRTUPC.cbl:1480",
+     "target": "table CARDDEMO.TRANSACTION_TYPE (read)",
+     "verdict": "correct"
+    },
+    {
+     "n": 33,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/app-vsam-mq/cbl/CODATE01.cbl:335",
+     "target": "app/app-vsam-mq/cbl/CODATE01.cbl::CODATE01.8000-TERMINATION",
+     "verdict": "correct"
+    },
+    {
+     "n": 34,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "app/cbl/CBTRN02C.cbl:112",
+     "target": "app/cpy/CVACT03Y.cpy::app.cpy.CVACT03Y",
+     "verdict": "correct"
+    },
+    {
+     "n": 35,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/app-authorization-ims-db2-mq/cbl/DBUNLDGS.CBL:282",
+     "target": "app/app-authorization-ims-db2-mq/cbl/DBUNLDGS.CBL::DBUNLDGS.3200-EXIT",
+     "verdict": "correct"
+    },
+    {
+     "n": 36,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/app-authorization-ims-db2-mq/cbl/COPAUA0C.cbl:443",
+     "target": "app/app-authorization-ims-db2-mq/cbl/COPAUA0C.cbl::COPAUA0C.1200-SCHEDULE-PSB",
+     "verdict": "correct"
+    },
+    {
+     "n": 37,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "app/cbl/COADM01C.cbl:53",
+     "target": "app/cpy-bms/COADM01.CPY::app.cpy-bms.COADM01",
+     "verdict": "correct"
+    },
+    {
+     "n": 38,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "app/app-authorization-ims-db2-mq/cbl/COPAUS0C.cbl:147",
+     "target": "app/cpy/CVACT02Y.cpy::app.cpy.CVACT02Y",
+     "verdict": "correct"
+    },
+    {
+     "n": 39,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "app/app-transaction-type-db2/cbl/COTRTLIC.cbl:485",
+     "target": "app/cpy/CSUSR01Y.cpy::app.cpy.CSUSR01Y",
+     "verdict": "correct"
+    },
+    {
+     "n": 40,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "app/cbl/COCRDUPC.cbl:334",
+     "target": "app/cpy-bms/COCRDUP.CPY::app.cpy-bms.COCRDUP",
+     "verdict": "correct"
+    },
+    {
+     "n": 41,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "app/app-authorization-ims-db2-mq/cbl/PAUDBUNL.CBL:132",
+     "target": "app/app-authorization-ims-db2-mq/cpy/IMSFUNCS.cpy::app.app-authorization-ims-db2-mq.cpy.IMSFUNCS",
+     "verdict": "correct"
+    },
+    {
+     "n": 42,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/app-vsam-mq/cbl/COACCT01.cbl:456",
+     "target": "app/app-vsam-mq/cbl/COACCT01.cbl::COACCT01.4100-PUT-REPLY",
+     "verdict": "correct"
+    },
+    {
+     "n": 43,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "app/cbl/CBIMPORT.cbl:104",
+     "target": "app/cpy/CVACT02Y.cpy::app.cpy.CVACT02Y",
+     "verdict": "correct"
+    },
+    {
+     "n": 44,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/cbl/CBTRN03C.cbl:187",
+     "target": "app/cbl/CBTRN03C.cbl::CBTRN03C.1500-A-LOOKUP-XREF",
+     "verdict": "correct"
+    },
+    {
+     "n": 45,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/cbl/CBTRN02C.cbl:498",
+     "target": "app/cbl/CBTRN02C.cbl::CBTRN02C.2700-B-UPDATE-TCATBAL-REC",
+     "verdict": "correct"
+    },
+    {
+     "n": 46,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/app-authorization-ims-db2-mq/cbl/COPAUS1C.cbl:433",
+     "target": "app/app-authorization-ims-db2-mq/cbl/COPAUS1C.cbl::COPAUS1C.SCHEDULE-PSB",
+     "verdict": "correct"
+    },
+    {
+     "n": 47,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "app/app-authorization-ims-db2-mq/cbl/COPAUS0C.cbl:144",
+     "target": "app/cpy/CVACT01Y.cpy::app.cpy.CVACT01Y",
+     "verdict": "correct"
+    },
+    {
+     "n": 48,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "app/cbl/COBIL00C.cbl:80",
+     "target": "app/cpy/CVACT01Y.cpy::app.cpy.CVACT01Y",
+     "verdict": "correct"
+    },
+    {
+     "n": 49,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/app-vsam-mq/cbl/COACCT01.cbl:208",
+     "target": "app/app-vsam-mq/cbl/COACCT01.cbl::COACCT01.9000-ERROR",
+     "verdict": "correct"
+    },
+    {
+     "n": 50,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "app/cbl/CBEXPORT.cbl:489",
+     "target": "app/cbl/CBEXPORT.cbl::CBEXPORT.9999-ABEND-PROGRAM",
+     "verdict": "correct"
+    }
+   ]
+  },
+  "bank-of-z": {
+   "correct": 50,
+   "wrong": 0,
+   "rows": [
+    {
+     "n": 1,
+     "kind": "CALLS",
+     "resolution": "heuristic",
+     "reason": "constant-variable",
+     "source": "src/base/cics/cobol/BNK1CRA.cbl:318",
+     "target": "src/base/cics/cobol/ABNDPROC.cbl::ABNDPROC",
+     "verdict": "correct"
+    },
+    {
+     "n": 2,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/BNK1DCS.cbl:2181",
+     "target": "src/base/cics/cobol/BNK1DCS.cbl::BNK1DCS.ABEND-THIS-TASK",
+     "verdict": "correct"
+    },
+    {
+     "n": 3,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/batch/cobol/BNKSTMTC.cbl:585",
+     "target": "src/base/batch/cobol/BNKSTMTC.cbl::BNKSTMTC.6200-CLOSE-FILES",
+     "verdict": "correct"
+    },
+    {
+     "n": 4,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/BNK1CCA.cbl:829",
+     "target": "src/base/cics/cobol/BNK1CCA.cbl::BNK1CCA.POPULATE-TIME-DATE",
+     "verdict": "correct"
+    },
+    {
+     "n": 5,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/batch/cobol/BNKSTMTC.cbl:1448",
+     "target": "src/base/batch/cobol/BNKSTMTC.cbl::BNKSTMTC.8410-EXIT",
+     "verdict": "correct"
+    },
+    {
+     "n": 6,
+     "kind": "CALLS",
+     "resolution": "heuristic",
+     "reason": "constant-variable",
+     "source": "src/base/cics/cobol/BNK1CCA.cbl:413",
+     "target": "src/base/cics/cobol/ABNDPROC.cbl::ABNDPROC",
+     "verdict": "correct"
+    },
+    {
+     "n": 7,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/batch/cobol/BNKSTMTC.cbl:615",
+     "target": "src/base/batch/cobol/BNKSTMTC.cbl::BNKSTMTC.6200-CLOSE-FILES",
+     "verdict": "correct"
+    },
+    {
+     "n": 8,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/batch/cobol/BNKSTMTC.cbl:1302",
+     "target": "src/base/batch/cobol/BNKSTMTC.cbl::BNKSTMTC.4010-EXIT",
+     "verdict": "correct"
+    },
+    {
+     "n": 9,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "scope",
+     "source": ".setup/lib/db2_provisioning.py:146",
+     "target": ".setup/lib/db2_provisioning.py::.setup.lib.db2_provisioning.validate_bank_config",
+     "verdict": "correct"
+    },
+    {
+     "n": 10,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "self-method",
+     "source": "tests/test_db2_provisioning.py:150",
+     "target": "tests/test_db2_provisioning.py::tests.test_db2_provisioning.ProvisioningTests.render",
+     "verdict": "correct"
+    },
+    {
+     "n": 11,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/BNK1CAC.cbl:1108",
+     "target": "src/base/cics/cobol/BNK1CAC.cbl::BNK1CAC.ABEND-THIS-TASK",
+     "verdict": "correct"
+    },
+    {
+     "n": 12,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/BNK1DCS.cbl:932",
+     "target": "src/base/cics/cobol/BNK1DCS.cbl::BNK1DCS.ABEND-THIS-TASK",
+     "verdict": "correct"
+    },
+    {
+     "n": 13,
+     "kind": "ACCESSES",
+     "resolution": "exact",
+     "reason": "named-store",
+     "source": "src/base/cics/cobol/BNK1TFN.cbl:248",
+     "target": "transaction OTFN (access)",
+     "verdict": "correct"
+    },
+    {
+     "n": 14,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/DBCRFUN.cbl:432",
+     "target": "src/base/cics/cobol/DBCRFUN.cbl::DBCRFUN.CHECK-FOR-STORM-DRAIN-DB2",
+     "verdict": "correct"
+    },
+    {
+     "n": 15,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/batch/cobol/BNKSTMTC.cbl:1208",
+     "target": "src/base/batch/cobol/BNKSTMTC.cbl::BNKSTMTC.8430-WRITE-BLANK-LINE",
+     "verdict": "correct"
+    },
+    {
+     "n": 16,
+     "kind": "ACCESSES",
+     "resolution": "exact",
+     "reason": "named-store",
+     "source": "src/base/cics/cobol/BNK1CCA.cbl:250",
+     "target": "transaction OCCA (access)",
+     "verdict": "correct"
+    },
+    {
+     "n": 17,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/BNK1DAC.cbl:581",
+     "target": "src/base/cics/cobol/BNK1DAC.cbl::BNK1DAC.POPULATE-TIME-DATE",
+     "verdict": "correct"
+    },
+    {
+     "n": 18,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/batch/cobol/BNKSTMTC.cbl:1435",
+     "target": "src/base/batch/cobol/BNKSTMTC.cbl::BNKSTMTC.8410-EXIT",
+     "verdict": "correct"
+    },
+    {
+     "n": 19,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/batch/cobol/BNK2STMT.cbl:297",
+     "target": "src/base/batch/cobol/BNK2STMT.cbl::BNK2STMT.FOA-EXIT",
+     "verdict": "correct"
+    },
+    {
+     "n": 20,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/BNK1CRA.cbl:344",
+     "target": "src/base/cics/cobol/BNK1CRA.cbl::BNK1CRA.EDIT-DATA",
+     "verdict": "correct"
+    },
+    {
+     "n": 21,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/INQACC.cbl:219",
+     "target": "src/base/cics/cobol/INQACC.cbl::INQACC.READ-ACCOUNT-LAST",
+     "verdict": "correct"
+    },
+    {
+     "n": 22,
+     "kind": "CALLS",
+     "resolution": "heuristic",
+     "reason": "constant-variable",
+     "source": "src/base/cics/cobol/DELACC.cbl:603",
+     "target": "src/base/cics/cobol/ABNDPROC.cbl::ABNDPROC",
+     "verdict": "correct"
+    },
+    {
+     "n": 23,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/batch/cobol/BNKSTMTC.cbl:1338",
+     "target": "src/base/batch/cobol/BNKSTMTC.cbl::BNKSTMTC.8410-WRITE-STD-LINE",
+     "verdict": "correct"
+    },
+    {
+     "n": 24,
+     "kind": "CALLS",
+     "resolution": "heuristic",
+     "reason": "constant-variable",
+     "source": "src/base/cics/cobol/BNK1CCS.cbl:1203",
+     "target": "src/base/cics/cobol/ABNDPROC.cbl::ABNDPROC",
+     "verdict": "correct"
+    },
+    {
+     "n": 25,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/BNK1UAC.cbl:1103",
+     "target": "src/base/cics/cobol/BNK1UAC.cbl::BNK1UAC.POPULATE-TIME-DATE",
+     "verdict": "correct"
+    },
+    {
+     "n": 26,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/BNK1CCS.cbl:1062",
+     "target": "src/base/cics/cobol/BNK1CCS.cbl::BNK1CCS.RESTORE-TERM-DEF",
+     "verdict": "correct"
+    },
+    {
+     "n": 27,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/INQTRANL.cbl:401",
+     "target": "src/base/cics/cobol/INQTRANL.cbl::INQTRANL.FETCH-TRANSACTION-DATA",
+     "verdict": "correct"
+    },
+    {
+     "n": 28,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "src/base/cics/cobol/CRDTAGY2.cbl:45",
+     "target": "src/base/cics/copy/CUSTOMER.cpy::src.base.cics.copy.CUSTOMER",
+     "verdict": "correct"
+    },
+    {
+     "n": 29,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "src/base/cics/cobol/CRECUST.cbl:55",
+     "target": "src/base/cics/copy/SORTCODE.cpy::src.base.cics.copy.SORTCODE",
+     "verdict": "correct"
+    },
+    {
+     "n": 30,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/DBCRFUN.cbl:783",
+     "target": "src/base/cics/cobol/DBCRFUN.cbl::DBCRFUN.POPULATE-TIME-DATE",
+     "verdict": "correct"
+    },
+    {
+     "n": 31,
+     "kind": "CALLS",
+     "resolution": "heuristic",
+     "reason": "constant-variable",
+     "source": "src/base/cics/cobol/BNKMENU.cbl:952",
+     "target": "src/base/cics/cobol/ABNDPROC.cbl::ABNDPROC",
+     "verdict": "correct"
+    },
+    {
+     "n": 32,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/DBCRFUN.cbl:229",
+     "target": "src/base/cics/cobol/DBCRFUN.cbl::DBCRFUN.GET-ME-OUT-OF-HERE",
+     "verdict": "correct"
+    },
+    {
+     "n": 33,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/BNK1DCS.cbl:1926",
+     "target": "src/base/cics/cobol/BNK1DCS.cbl::BNK1DCS.ABEND-THIS-TASK",
+     "verdict": "correct"
+    },
+    {
+     "n": 34,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/batch/cobol/BNKSTMTC.cbl:1200",
+     "target": "src/base/batch/cobol/BNKSTMTC.cbl::BNKSTMTC.8410-EXIT",
+     "verdict": "correct"
+    },
+    {
+     "n": 35,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/BNK1UAC.cbl:255",
+     "target": "src/base/cics/cobol/BNK1UAC.cbl::BNK1UAC.PROCESS-MAP",
+     "verdict": "correct"
+    },
+    {
+     "n": 36,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "src/base/cics/cobol/UPDACC.cbl:155",
+     "target": "src/base/cics/copy/UPDACC.cpy::src.base.cics.copy.UPDACC",
+     "verdict": "correct"
+    },
+    {
+     "n": 37,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/BNK1CRA.cbl:339",
+     "target": "src/base/cics/cobol/BNK1CRA.cbl::BNK1CRA.RECEIVE-MAP",
+     "verdict": "correct"
+    },
+    {
+     "n": 38,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/INQACC.cbl:488",
+     "target": "src/base/cics/cobol/INQACC.cbl::INQACC.POPULATE-TIME-DATE",
+     "verdict": "correct"
+    },
+    {
+     "n": 39,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "src/base/cics/cobol/CRDTAGY5.cbl:41",
+     "target": "src/base/cics/copy/SORTCODE.cpy::src.base.cics.copy.SORTCODE",
+     "verdict": "correct"
+    },
+    {
+     "n": 40,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/batch/cobol/BNKSTMTC.cbl:1327",
+     "target": "src/base/batch/cobol/BNKSTMTC.cbl::BNKSTMTC.8300-EXIT",
+     "verdict": "correct"
+    },
+    {
+     "n": 41,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/DELCUS.cbl:709",
+     "target": "src/base/cics/cobol/DELCUS.cbl::DELCUS.WRITE-PROCTRAN-CUST",
+     "verdict": "correct"
+    },
+    {
+     "n": 42,
+     "kind": "CALLS",
+     "resolution": "heuristic",
+     "reason": "constant-variable",
+     "source": "src/base/cics/cobol/DELCUS.cbl:303",
+     "target": "src/base/cics/cobol/INQCUST.cbl::INQCUST",
+     "verdict": "correct"
+    },
+    {
+     "n": 43,
+     "kind": "INCLUDES",
+     "resolution": "exact",
+     "reason": "copybook",
+     "source": "src/base/batch/cobol/BNKSTMTC.cbl:80",
+     "target": "src/base/cics/copy/PROCDB2.cpy::src.base.cics.copy.PROCDB2",
+     "verdict": "correct"
+    },
+    {
+     "n": 44,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/batch/cobol/BNKSTMTC.cbl:583",
+     "target": "src/base/batch/cobol/BNKSTMTC.cbl::BNKSTMTC.1000-OPEN-SYSIN",
+     "verdict": "correct"
+    },
+    {
+     "n": 45,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/BNK1DCS.cbl:1076",
+     "target": "src/base/cics/cobol/BNK1DCS.cbl::BNK1DCS.RESTORE-TERM-DEF",
+     "verdict": "correct"
+    },
+    {
+     "n": 46,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/BANKDATA.cbl:499",
+     "target": "src/base/cics/cobol/BANKDATA.cbl::BANKDATA.TIMESTAMP",
+     "verdict": "correct"
+    },
+    {
+     "n": 47,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/batch/cobol/BNKSTMTC.cbl:607",
+     "target": "src/base/batch/cobol/BNKSTMTC.cbl::BNKSTMTC.1300-NORMALISE-CUSTID",
+     "verdict": "correct"
+    },
+    {
+     "n": 48,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/ims/cobol/LOADTSTA.cbl:142",
+     "target": "src/base/ims/cobol/LOADTSTA.cbl::LOADTSTA.PROCESS-INPUT",
+     "verdict": "correct"
+    },
+    {
+     "n": 49,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/BNK1UAC.cbl:1180",
+     "target": "src/base/cics/cobol/BNK1UAC.cbl::BNK1UAC.POPULATE-TIME-DATE",
+     "verdict": "correct"
+    },
+    {
+     "n": 50,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "perform",
+     "source": "src/base/cics/cobol/BNK1CCS.cbl:1376",
+     "target": "src/base/cics/cobol/BNK1CCS.cbl::BNK1CCS.RESTORE-TERM-DEF",
+     "verdict": "correct"
+    }
+   ]
+  }
+ }
+}

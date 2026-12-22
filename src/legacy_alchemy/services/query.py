@@ -365,7 +365,14 @@ class QueryService:
             "external_imports": sorted(
                 {d.target for d in deps if d.kind != "internal"}
             ),
-            "parse_error": next((str(d.get("message", "")) for d in f.diagnostics), ""),
+            "parse_error": next(
+                (
+                    str(d.get("message", ""))
+                    for d in f.diagnostics
+                    if d.get("severity", "error") == "error"
+                ),
+                "",
+            ),
             "parse_status": f.parse_status,
         }
 

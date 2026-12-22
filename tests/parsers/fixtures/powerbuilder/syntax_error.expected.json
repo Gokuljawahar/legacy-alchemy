@@ -43,7 +43,8 @@
   {
    "caller": "syntax_error.srw",
    "callee_text": "RETURN",
-   "line": 12
+   "line": 12,
+   "arg_count": 1
   }
  ],
  "diagnostics": [

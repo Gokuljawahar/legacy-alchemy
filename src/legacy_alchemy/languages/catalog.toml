@@ -6,6 +6,9 @@
 #                grammar and a query file in languages/queries/.
 #                status = "validated"    has a query file and fixtures, and its
 #                                        facts were checked on real open-source code
+#                status = "beta"         has a query file and fixtures for units,
+#                                        calls and data access; accuracy on real
+#                                        code not yet hand-checked
 #                status = "experimental" anything less; a language without a query
 #                                        file is listed and hashed but not parsed
 # [unsupported.*] major legacy languages with no usable open-source grammar
@@ -125,8 +128,11 @@ family     = "mainframe"
 extensions = [".cbl", ".cob", ".cobol", ".pco", ".sqb"]
 grammar    = "cobol"
 query      = "cobol.scm"
-status     = "validated"
+status     = "beta"
 notes      = "0.5% lines in error on AWS CardDemo + IBM zopeneditor-sample (49 programs)."
+# CBL / PROCESS compiler options before the program (IBM Enterprise COBOL):
+# optional sequence area, then the keyword; column 7 must be blank
+blank_leading_lines = '(?i)^(?:.{6} +| *)(?:CBL|PROCESS)(?=[\s,(]|$)'
 
 [languages.copybook]
 label      = "COBOL copybook"
@@ -212,7 +218,7 @@ family     = "client_server"
 extensions = [".sru", ".srw", ".srm", ".srs", ".sra", ".srf", ".srp", ".srj", ".srx", ".srq"]
 grammar    = "powerscript"
 query      = "powerbuilder.scm"
-status     = "validated"
+status     = "beta"
 notes      = "0.0% lines in error on PFC 2017 + pbjson (300 objects, 240k lines)."
 
 [languages.datawindow]

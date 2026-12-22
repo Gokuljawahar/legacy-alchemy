@@ -90,7 +90,7 @@ def test_project_picks_up_powerbuilder_files(tmp_path: Path) -> None:
     assert langs == {"w_orders.srw": "powerbuilder", "d_orders.srd": "datawindow"}
 
 
-def testsql_tables() -> None:
+def test_sql_tables() -> None:
     assert sql_tables(' x INTO :v FROM "orders" o, dbo.items i', "read") == [
         ("orders", "read", 0),
         ("dbo.items", "read", 0),

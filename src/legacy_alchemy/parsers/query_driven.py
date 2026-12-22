@@ -24,6 +24,18 @@ Capture names (shared with the older `parsing.py` until task 12 removes it):
   @variable                         on the @name node: the target is a data
                                     item whose value names it (CALL WS-PGM)
   @constant.name + @constant.value  an initial value (COBOL VALUE 'X')
+  @arguments [+ @argument]          on a call: its argument list, and each
+                                    argument; gives CallSite.arg_count
+  @names_event                      on a call: it is written as an event call
+                                    (PowerScript `Event` keyword, `CALL`)
+  @owner                            on a definition: the header unit it belongs
+                                    to, by name, instead of the one around it
+                                    (PowerBuilder `on m_new.create`); when the
+                                    file declares no such unit, the unit gets no
+                                    owner and a warning
+  @parameters [+ @parameter.type]   on a definition: its parameter list, and
+                                    each parameter's type; gives
+                                    Unit.parameters (to tell overloads apart)
   @binding.target [+ @binding.value] a statement that may change a data item;
                                     value only when it is a literal (MOVE 'X')
   @module.name                      ignored: the program or object unit
@@ -142,6 +154,7 @@ def sql_tables(sql: str, statement_op: str) -> list[tuple[str, str, int]]:
 
 @dataclass
 class _Def:
+    params_id: int | None
     start: int
     end: int
     kind: str
@@ -149,6 +162,8 @@ class _Def:
     spelling: str
     start_line: int
     end_line: int
+    owner: str | None = None  # @owner: the unit it belongs to, by name
+    header: bool = False  # from a @definition.<kind>.header
 
 
 @dataclass
@@ -164,6 +179,8 @@ class _Ref:
     op: DataOp = "access"
     value: str | None = None
     initial: bool = True
+    args_id: int | None = None  # the @arguments node, to count arguments
+    names_event: bool = False
 
 
 _CALL_SCOPES: dict[str, CallScope] = {
@@ -191,12 +208,14 @@ class QueryDrivenParser:
     language_id: ClassVar[str]
     language: ClassVar[str]
     extensions: ClassVar[tuple[str, ...]]
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "5"  # 3: names_event; 4: CBL lines; 5: on X owners
 
     def __init__(self) -> None:
         self._spec = grammars.catalog().languages[self.language_id]
         self._parser: Any = None
         self._query: Query | None = None
+        pattern = self._spec.blank_leading_lines
+        self._leading = re.compile(pattern) if pattern else None
         self.load_error = ""
         self._load()
 
@@ -255,7 +274,8 @@ class QueryDrivenParser:
                 diagnostics=(Diagnostic(relative_path, None, self.load_error),),
             )
         try:
-            return self._extract(base, module, source.encode("utf-8"))
+            text = _blank_leading(source, self._leading)
+            return self._extract(base, module, text.encode("utf-8"))
         except Exception as exc:  # malformed input must not raise
             return replace(
                 base,
@@ -273,15 +293,33 @@ class QueryDrivenParser:
         defs: list[_Def] = []
         headers: list[tuple[Node, str, str, str, int]] = []
         refs: list[_Ref] = []
+        arguments: dict[int, set[int]] = {}  # @arguments node -> argument nodes
+        parameters: dict[int, dict[int, str]] = {}  # @parameters -> byte: type
 
         for pattern, caps in QueryCursor(self._query).matches(tree.root_node):
             names = caps.get("name", [])
             name_node = names[0] if names else None
             qual_nodes = caps.get("qualifier", [])
             qualifier = normalise(_text(qual_nodes[0]), ci) if qual_nodes else None
+            owner_nodes = caps.get("owner", [])
+            owner = normalise(_text(owner_nodes[0]), ci) if owner_nodes else None
             is_variable = bool(caps.get("variable"))
+            arg_list = caps.get("arguments", [])
+            args_id = arg_list[0].id if arg_list else None
+            if args_id is not None:
+                arguments.setdefault(args_id, set()).update(
+                    n.id for n in caps.get("argument", [])
+                )
+            param_list = caps.get("parameters", [])
+            params_id = param_list[0].id if param_list else None
+            if params_id is not None:
+                found = parameters.setdefault(params_id, {})
+                for n in caps.get("parameter.type", []):
+                    found[n.start_byte] = _parameter_type(n, ci)
             for cap, nodes in caps.items():
-                if cap in ("name", "qualifier", "variable", "module.name"):
+                if cap in _FACT_HELPERS:
+                    continue
+                if cap in ("name", "qualifier", "owner", "variable", "module.name"):
                     continue
                 if cap.startswith("_") or cap == "constant.value":
                     continue
@@ -335,6 +373,7 @@ class QueryDrivenParser:
                     else:
                         defs.append(
                             _Def(
+                                params_id,
                                 node.start_byte,
                                 node.end_byte,
                                 parts[1],
@@ -342,6 +381,7 @@ class QueryDrivenParser:
                                 _spelling(raw),
                                 node.start_point[0] + 1,
                                 node.end_point[0] + 1,
+                                owner=owner,
                             )
                         )
                 elif parts[:2] == ["reference", "call"]:
@@ -355,6 +395,8 @@ class QueryDrivenParser:
                             form=form,
                             scope=scope or "any",
                             qualifier=qualifier,
+                            args_id=args_id,
+                            names_event=bool(caps.get("names_event")),
                         )
                     )
                 elif parts[:2] == ["reference", "include"]:
@@ -394,16 +436,61 @@ class QueryDrivenParser:
                     )
 
         defs.extend(_header_extents(headers))
-        units, spans = _nest(defs, module, path)
+        units, spans, warnings = _nest(defs, module, path, parameters)
         return replace(
             base,
             entities=_with_bases(units, spans, refs, module),
-            calls=_calls(refs, spans, module),
+            calls=_calls(refs, spans, module, arguments),
             includes=_includes(refs, spans, module),
             data_accesses=_data_accesses(refs, spans, module),
             bindings=_bindings(refs, spans, module),
-            diagnostics=_syntax_diagnostics(tree.root_node, path),
+            diagnostics=_syntax_diagnostics(tree.root_node, path) + tuple(warnings),
         )
+
+
+def _blank_leading(source: str, pattern: re.Pattern[str] | None) -> str:
+    """Blank the leading lines that match *pattern* (catalog
+    `blank_leading_lines`). Each line becomes spaces of the same UTF-8 length,
+    so line numbers and byte offsets stay those of the original file."""
+    if pattern is None:
+        return source
+    lines = source.splitlines(keepends=True)
+    for i, line in enumerate(lines):
+        body = line.rstrip("\r\n")
+        if not pattern.match(body):
+            break
+        lines[i] = " " * len(body.encode("utf-8")) + line[len(body) :]
+    return "".join(lines)
+
+
+#: Captures that only feed argument counts and parameter types.
+_FACT_HELPERS = frozenset(
+    {"arguments", "argument", "parameters", "parameter.type", "names_event"}
+)
+
+
+def _parameter_type(type_node: Node, case_insensitive: bool) -> str:
+    """A parameter's declared type, normalised; `[]` when it is an array.
+
+    The array mark comes from the parameter that holds the type, so `long al[]`
+    and `long al` are different signatures, as they are to the compiler.
+    """
+    text = " ".join(_text(type_node).split())
+    if case_insensitive:
+        text = text.lower()
+    holder = type_node.parent
+    if holder is not None and "[" in _text(holder)[len(_text(type_node)) :]:
+        text += "[]"
+    return text
+
+
+def _params_of(
+    d: _Def, parameters: dict[int, dict[int, str]]
+) -> tuple[str, ...] | None:
+    if d.params_id is None or d.params_id not in parameters:
+        return None
+    found = parameters[d.params_id]
+    return tuple(found[b] for b in sorted(found))
 
 
 # ---------------------------------------------------------------------------
@@ -441,6 +528,7 @@ def _header_extents(
                     break
             out.append(
                 _Def(
+                    None,
                     node.start_byte,
                     last.end_byte,
                     kind,
@@ -448,6 +536,7 @@ def _header_extents(
                     spelling,
                     node.start_point[0] + 1,
                     last.end_point[0] + 1,
+                    header=True,
                 )
             )
     return out
@@ -456,42 +545,83 @@ def _header_extents(
 _SpanIndex = list[tuple[int, int, str]]  # (start_byte, end_byte, qualified_name)
 
 
-def _nest(defs: list[_Def], module: Unit, path: str) -> tuple[list[Unit], _SpanIndex]:
+def _nest(
+    defs: list[_Def],
+    module: Unit,
+    path: str,
+    parameters: dict[int, dict[int, str]] | None = None,
+) -> tuple[list[Unit], _SpanIndex, list[Diagnostic]]:
     """Units in source order, each nested in the innermost unit containing it.
+
+    A unit with an @owner is nested in the header unit of that name instead.
+    When the file declares none (or several, none of them around it), it gets
+    no owner, a qualified name `<owner>.<name>` at module level, and a
+    warning: the owner is not guessed.
 
     A name defined twice in one parent gets `#2`, `#3` (ARCHITECTURE.md 4)."""
     seen: set[tuple[int, int, str]] = set()
     defs.sort(key=lambda d: (d.start, -d.end))
     stack: list[tuple[int, str]] = []
-    units: list[Unit] = [module]
+    placed: list[tuple[int, int, Unit]] = []
     spans: _SpanIndex = []
     taken: set[str] = {module.qualified_name}
-    for d in defs:
-        if (d.start, d.end, d.name) in seen:
-            continue
-        seen.add((d.start, d.end, d.name))
-        while stack and stack[-1][0] <= d.start:
-            stack.pop()
-        parent = stack[-1][1] if stack else None
-        qname = f"{parent}.{d.name}" if parent else d.name
+    headers: dict[str, list[tuple[int, int, str]]] = {}
+    owned: list[_Def] = []
+    warnings: list[Diagnostic] = []
+
+    def add(d: _Def, parent: str | None, qname: str) -> str:
         unique, n = qname, 1
         while unique in taken:
             n += 1
             unique = f"{qname}#{n}"
         taken.add(unique)
-        units.append(
-            Unit(
-                kind=d.kind,
-                name=d.name,
-                qualified_name=unique,
-                span=Span(path, d.start_line, d.end_line),
-                parent=parent or module.qualified_name,
-                spelling=d.spelling if d.spelling != d.name else None,
+        unit = Unit(
+            kind=d.kind,
+            name=d.name,
+            qualified_name=unique,
+            span=Span(path, d.start_line, d.end_line),
+            parent=parent or module.qualified_name,
+            spelling=d.spelling if d.spelling != d.name else None,
+            parameters=_params_of(d, parameters or {}),
+        )
+        placed.append((d.start, -d.end, unit))
+        spans.append((d.start, d.end, unique))
+        return unique
+
+    for d in defs:
+        if (d.start, d.end, d.name) in seen:
+            continue
+        seen.add((d.start, d.end, d.name))
+        if d.owner:
+            owned.append(d)
+            continue
+        while stack and stack[-1][0] <= d.start:
+            stack.pop()
+        parent = stack[-1][1] if stack else None
+        unique = add(d, parent, f"{parent}.{d.name}" if parent else d.name)
+        stack.append((d.end, unique))
+        if d.header:
+            headers.setdefault(d.name, []).append((d.start, d.end, unique))
+
+    for d in owned:
+        found = headers.get(d.owner or "", [])
+        if len(found) > 1:  # several of that name: only the one around it
+            found = [h for h in found if h[0] <= d.start < h[1]]
+        if len(found) == 1:
+            add(d, found[0][2], f"{found[0][2]}.{d.name}")
+            continue
+        add(d, None, f"{d.owner}.{d.name}")
+        warnings.append(
+            Diagnostic(
+                path,
+                d.start_line,
+                f"{d.owner}.{d.name}: {d.owner} is not declared in this file "
+                f"(an inherited item?), so its owner is not known",
+                "warning",
             )
         )
-        stack.append((d.end, unique))
-        spans.append((d.start, d.end, unique))
-    return units, spans
+    placed.sort(key=lambda p: (p[0], p[1]))
+    return [module, *(u for _s, _e, u in placed)], spans, warnings
 
 
 def _enclosing(byte: int, spans: _SpanIndex, module: Unit) -> str:
@@ -519,7 +649,13 @@ def _with_bases(
     )
 
 
-def _calls(refs: list[_Ref], spans: _SpanIndex, module: Unit) -> tuple[CallSite, ...]:
+def _calls(
+    refs: list[_Ref],
+    spans: _SpanIndex,
+    module: Unit,
+    arguments: dict[int, set[int]] | None = None,
+) -> tuple[CallSite, ...]:
+    counts = arguments or {}
     out: dict[tuple[Any, ...], CallSite] = {}
     for r in refs:
         if r.kind != "call":
@@ -531,8 +667,13 @@ def _calls(refs: list[_Ref], spans: _SpanIndex, module: Unit) -> tuple[CallSite,
             scope=r.scope,
             form=r.form,
             qualifier=r.qualifier,
+            arg_count=len(counts[r.args_id]) if r.args_id in counts else None,
+            names_event=r.names_event,
         )
-        out.setdefault((c.caller, c.callee_text, c.line, c.scope, c.qualifier), c)
+        key = (c.caller, c.callee_text, c.line, c.scope, c.qualifier, c.arg_count)
+        # one call can match a pattern with and without its optional marker
+        if key not in out or c.names_event:
+            out[key] = c
     return tuple(sorted(out.values(), key=lambda c: (c.line, c.callee_text)))
 
 
