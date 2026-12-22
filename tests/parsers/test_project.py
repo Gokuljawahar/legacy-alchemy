@@ -85,7 +85,12 @@ def test_parser_output_carries_no_dependency_classification(tmp_path: Path) -> N
 
 def test_parser_versions_are_recorded(tmp_path: Path) -> None:
     make_tree(tmp_path, {"m.py": ""})
-    assert parse_project(tmp_path).parser_versions == {"python": "1"}
+    # Every registered parser is recorded, used or not.
+    assert parse_project(tmp_path).parser_versions == {
+        "cobol": "1",
+        "powerbuilder": "1",
+        "python": "1",
+    }
 
 
 def test_project_round_trips_through_json(tmp_path: Path) -> None:

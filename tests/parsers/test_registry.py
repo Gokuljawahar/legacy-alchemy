@@ -73,7 +73,9 @@ def test_default_registry_has_python() -> None:
     parser = get_parser_for("pkg/mod.py")
     assert parser is not None and parser.language == "python"
     assert get_parser("python") is parser
-    assert [p.language for p in all_parsers()] == ["python"]
+    # Python has its own parser; every catalog language with a query file gets
+    # a QueryDrivenParser (task 6).
+    assert [p.language for p in all_parsers()] == ["cobol", "powerbuilder", "python"]
 
 
 def test_suffix_lookup_is_case_insensitive_and_exact() -> None:

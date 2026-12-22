@@ -146,6 +146,8 @@ scan ──► parse (parallel, per file) ──► resolve (whole project) ─�
 
 `core/model.py` becomes the only model. A single `QueryDrivenParser` serves every tree-sitter language. The Python `ast` parser stays, since it is more precise. Then `parsing.py`, `resolver.py` and `graph/legacy.py` are deleted.
 
+As built (tasks 5 and 6): the engine is `parsers/query_driven.py`, and `parsers/languages/catalog_languages.py` registers one parser per catalog language that has a query file. They move to `languages/` with task 12. Each file gets a `module` unit whose qualified name is its path. A capture `@variable` on the name node marks a target written as a data name (`CALL WS-PGM`). The grammar and query load when the parser is created, so `parse_file` reads only its arguments. Differences from `parsing.py`, each with its reason, are in `docs/analysis/parser-comparison.md`.
+
 ### Adding a language
 
 1. Catalog entry: extensions, grammar repository pinned to a commit, licence, case sensitivity.

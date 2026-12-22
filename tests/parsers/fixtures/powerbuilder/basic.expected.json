@@ -1,0 +1,313 @@
+{
+ "path": "basic.srw",
+ "language": "powerbuilder",
+ "lines": 61,
+ "sha256": "",
+ "entities": [
+  {
+   "kind": "module",
+   "name": "basic",
+   "qualified_name": "basic.srw",
+   "span": {
+    "path": "basic.srw",
+    "start_line": 1,
+    "end_line": 61
+   },
+   "parent": null,
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "object",
+   "name": "W_ORDERS",
+   "qualified_name": "W_ORDERS",
+   "span": {
+    "path": "basic.srw",
+    "start_line": 12,
+    "end_line": 60
+   },
+   "parent": "basic.srw",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [
+    "W_SHEET"
+   ],
+   "spelling": "w_orders"
+  },
+  {
+   "kind": "function",
+   "name": "OF_SAVE",
+   "qualified_name": "W_ORDERS.OF_SAVE",
+   "span": {
+    "path": "basic.srw",
+    "start_line": 24,
+    "end_line": 33
+   },
+   "parent": "W_ORDERS",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "of_save"
+  },
+  {
+   "kind": "function",
+   "name": "OF_RESET",
+   "qualified_name": "W_ORDERS.OF_RESET",
+   "span": {
+    "path": "basic.srw",
+    "start_line": 35,
+    "end_line": 36
+   },
+   "parent": "W_ORDERS",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "of_reset"
+  },
+  {
+   "kind": "event",
+   "name": "OPEN",
+   "qualified_name": "W_ORDERS.OPEN",
+   "span": {
+    "path": "basic.srw",
+    "start_line": 38,
+    "end_line": 40
+   },
+   "parent": "W_ORDERS",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "open"
+  },
+  {
+   "kind": "event",
+   "name": "CREATE",
+   "qualified_name": "W_ORDERS.CREATE",
+   "span": {
+    "path": "basic.srw",
+    "start_line": 42,
+    "end_line": 45
+   },
+   "parent": "W_ORDERS",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "create"
+  },
+  {
+   "kind": "control",
+   "name": "DW_ORDERS",
+   "qualified_name": "W_ORDERS.DW_ORDERS",
+   "span": {
+    "path": "basic.srw",
+    "start_line": 47,
+    "end_line": 52
+   },
+   "parent": "W_ORDERS",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [
+    "U_DW"
+   ],
+   "spelling": "dw_orders"
+  },
+  {
+   "kind": "event",
+   "name": "CLICKED",
+   "qualified_name": "W_ORDERS.DW_ORDERS.CLICKED",
+   "span": {
+    "path": "basic.srw",
+    "start_line": 51,
+    "end_line": 52
+   },
+   "parent": "W_ORDERS.DW_ORDERS",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "clicked"
+  },
+  {
+   "kind": "control",
+   "name": "CB_SAVE",
+   "qualified_name": "W_ORDERS.CB_SAVE",
+   "span": {
+    "path": "basic.srw",
+    "start_line": 54,
+    "end_line": 60
+   },
+   "parent": "W_ORDERS",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [
+    "COMMANDBUTTON"
+   ],
+   "spelling": "cb_save"
+  },
+  {
+   "kind": "event",
+   "name": "CLICKED",
+   "qualified_name": "W_ORDERS.CB_SAVE.CLICKED",
+   "span": {
+    "path": "basic.srw",
+    "start_line": 58,
+    "end_line": 60
+   },
+   "parent": "W_ORDERS.CB_SAVE",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "clicked"
+  }
+ ],
+ "imports": [],
+ "calls": [
+  {
+   "caller": "W_ORDERS.OF_SAVE",
+   "callee_text": "N_CST_AUDIT",
+   "line": 30
+  },
+  {
+   "caller": "W_ORDERS.OF_SAVE",
+   "callee_text": "OF_RECORD",
+   "line": 31,
+   "qualifier": "LNV_AUDIT"
+  },
+  {
+   "caller": "W_ORDERS.OF_SAVE",
+   "callee_text": "UPDATE",
+   "line": 32,
+   "qualifier": "DW_ORDERS"
+  },
+  {
+   "caller": "W_ORDERS.OF_RESET",
+   "callee_text": "RESET",
+   "line": 35,
+   "qualifier": "DW_ORDERS"
+  },
+  {
+   "caller": "W_ORDERS.OPEN",
+   "callee_text": "OPEN",
+   "line": 38,
+   "qualifier": "SUPER"
+  },
+  {
+   "caller": "W_ORDERS.OPEN",
+   "callee_text": "OPEN",
+   "line": 39
+  },
+  {
+   "caller": "W_ORDERS.OPEN",
+   "callee_text": "W_ORDER_DETAIL",
+   "line": 39,
+   "scope": "program"
+  },
+  {
+   "caller": "W_ORDERS.CREATE",
+   "callee_text": "DW_ORDERS",
+   "line": 43
+  },
+  {
+   "caller": "W_ORDERS.CREATE",
+   "callee_text": "CB_SAVE",
+   "line": 44
+  },
+  {
+   "caller": "W_ORDERS.DW_ORDERS.CLICKED",
+   "callee_text": "CLICKED",
+   "line": 51,
+   "qualifier": "SUPER"
+  },
+  {
+   "caller": "W_ORDERS.DW_ORDERS.CLICKED",
+   "callee_text": "OF_SAVE",
+   "line": 51,
+   "qualifier": "PARENT"
+  },
+  {
+   "caller": "W_ORDERS.CB_SAVE.CLICKED",
+   "callee_text": "TRIGGEREVENT",
+   "line": 58
+  },
+  {
+   "caller": "W_ORDERS.CB_SAVE.CLICKED",
+   "callee_text": "UE_SAVE",
+   "line": 58,
+   "form": "literal"
+  },
+  {
+   "caller": "W_ORDERS.CB_SAVE.CLICKED",
+   "callee_text": "OF_RESET",
+   "line": 59
+  }
+ ],
+ "diagnostics": [],
+ "data_accesses": [
+  {
+   "scope": "W_ORDERS.OF_SAVE",
+   "store": {
+    "kind": "table",
+    "name": "ORDERS"
+   },
+   "op": "read",
+   "line": 26
+  },
+  {
+   "scope": "W_ORDERS.OF_SAVE",
+   "store": {
+    "kind": "table",
+    "name": "ORDER_LOG"
+   },
+   "op": "write",
+   "line": 27
+  },
+  {
+   "scope": "W_ORDERS.OF_SAVE",
+   "store": {
+    "kind": "table",
+    "name": "ORDER_AUDIT"
+   },
+   "op": "update",
+   "line": 28
+  },
+  {
+   "scope": "W_ORDERS.OF_SAVE",
+   "store": {
+    "kind": "table",
+    "name": "ORDER_TMP"
+   },
+   "op": "delete",
+   "line": 29
+  },
+  {
+   "scope": "W_ORDERS.OPEN",
+   "store": {
+    "kind": "datawindow",
+    "name": "D_ORDERS"
+   },
+   "op": "access",
+   "line": 38,
+   "form": "literal"
+  },
+  {
+   "scope": "W_ORDERS.DW_ORDERS",
+   "store": {
+    "kind": "datawindow",
+    "name": "D_ORDERS_GRID"
+   },
+   "op": "access",
+   "line": 48,
+   "form": "literal"
+  }
+ ]
+}

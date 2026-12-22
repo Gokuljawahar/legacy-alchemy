@@ -1,0 +1,334 @@
+{
+ "path": "basic.cbl",
+ "language": "cobol",
+ "lines": 58,
+ "sha256": "",
+ "entities": [
+  {
+   "kind": "module",
+   "name": "basic",
+   "qualified_name": "basic.cbl",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 1,
+    "end_line": 58
+   },
+   "parent": null,
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "program",
+   "name": "CBACT01C",
+   "qualified_name": "CBACT01C",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 1,
+    "end_line": 57
+   },
+   "parent": "basic.cbl",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "file",
+   "name": "ACCT-FILE",
+   "qualified_name": "CBACT01C.ACCT-FILE",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 6,
+    "end_line": 7
+   },
+   "parent": "CBACT01C",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "section",
+   "name": "0000-MAIN",
+   "qualified_name": "CBACT01C.0000-MAIN",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 20,
+    "end_line": 45
+   },
+   "parent": "CBACT01C",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "paragraph",
+   "name": "0000-START",
+   "qualified_name": "CBACT01C.0000-MAIN.0000-START",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 21,
+    "end_line": 26
+   },
+   "parent": "CBACT01C.0000-MAIN",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "paragraph",
+   "name": "1000-OPEN-FILES",
+   "qualified_name": "CBACT01C.0000-MAIN.1000-OPEN-FILES",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 27,
+    "end_line": 28
+   },
+   "parent": "CBACT01C.0000-MAIN",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "paragraph",
+   "name": "2000-READ-ACCOUNT",
+   "qualified_name": "CBACT01C.0000-MAIN.2000-READ-ACCOUNT",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 29,
+    "end_line": 43
+   },
+   "parent": "CBACT01C.0000-MAIN",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "paragraph",
+   "name": "2000-EXIT",
+   "qualified_name": "CBACT01C.0000-MAIN.2000-EXIT",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 44,
+    "end_line": 45
+   },
+   "parent": "CBACT01C.0000-MAIN",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "section",
+   "name": "3000-CICS",
+   "qualified_name": "CBACT01C.3000-CICS",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 46,
+    "end_line": 57
+   },
+   "parent": "CBACT01C",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "paragraph",
+   "name": "3000-READ",
+   "qualified_name": "CBACT01C.3000-CICS.3000-READ",
+   "span": {
+    "path": "basic.cbl",
+    "start_line": 47,
+    "end_line": 57
+   },
+   "parent": "CBACT01C.3000-CICS",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  }
+ ],
+ "imports": [],
+ "calls": [
+  {
+   "caller": "CBACT01C.0000-MAIN.0000-START",
+   "callee_text": "1000-OPEN-FILES",
+   "line": 22,
+   "scope": "local"
+  },
+  {
+   "caller": "CBACT01C.0000-MAIN.0000-START",
+   "callee_text": "2000-EXIT",
+   "line": 23,
+   "scope": "local"
+  },
+  {
+   "caller": "CBACT01C.0000-MAIN.0000-START",
+   "callee_text": "2000-READ-ACCOUNT",
+   "line": 23,
+   "scope": "local"
+  },
+  {
+   "caller": "CBACT01C.0000-MAIN.0000-START",
+   "callee_text": "CBACT03C",
+   "line": 24,
+   "scope": "program",
+   "form": "literal"
+  },
+  {
+   "caller": "CBACT01C.0000-MAIN.0000-START",
+   "callee_text": "WS-PGM",
+   "line": 25,
+   "scope": "program",
+   "form": "variable"
+  },
+  {
+   "caller": "CBACT01C.3000-CICS.3000-READ",
+   "callee_text": "COSGN00C",
+   "line": 55,
+   "scope": "program",
+   "form": "literal"
+  },
+  {
+   "caller": "CBACT01C.3000-CICS.3000-READ",
+   "callee_text": "COMEN01C",
+   "line": 56,
+   "scope": "program",
+   "form": "literal"
+  }
+ ],
+ "diagnostics": [],
+ "includes": [
+  {
+   "scope": "CBACT01C",
+   "target": "CVACT01Y",
+   "line": 17
+  },
+  {
+   "scope": "CBACT01C",
+   "target": "SQLCA",
+   "line": 18
+  }
+ ],
+ "data_accesses": [
+  {
+   "scope": "CBACT01C.0000-MAIN.2000-READ-ACCOUNT",
+   "store": {
+    "kind": "table",
+    "name": "ACCOUNT",
+    "qualifier": "PROD"
+   },
+   "op": "read",
+   "line": 32
+  },
+  {
+   "scope": "CBACT01C.0000-MAIN.2000-READ-ACCOUNT",
+   "store": {
+    "kind": "table",
+    "name": "CUSTOMER"
+   },
+   "op": "read",
+   "line": 33
+  },
+  {
+   "scope": "CBACT01C.0000-MAIN.2000-READ-ACCOUNT",
+   "store": {
+    "kind": "table",
+    "name": "ACCT_LOG"
+   },
+   "op": "write",
+   "line": 36
+  },
+  {
+   "scope": "CBACT01C.0000-MAIN.2000-READ-ACCOUNT",
+   "store": {
+    "kind": "table",
+    "name": "ACCOUNT"
+   },
+   "op": "update",
+   "line": 39
+  },
+  {
+   "scope": "CBACT01C.0000-MAIN.2000-READ-ACCOUNT",
+   "store": {
+    "kind": "table",
+    "name": "ACCT_TMP"
+   },
+   "op": "delete",
+   "line": 42
+  },
+  {
+   "scope": "CBACT01C.3000-CICS.3000-READ",
+   "store": {
+    "kind": "file",
+    "name": "ACCTDAT"
+   },
+   "op": "read",
+   "line": 48,
+   "form": "literal"
+  },
+  {
+   "scope": "CBACT01C.3000-CICS.3000-READ",
+   "store": {
+    "kind": "file",
+    "name": "WS-FILE"
+   },
+   "op": "read",
+   "line": 50,
+   "form": "variable"
+  },
+  {
+   "scope": "CBACT01C.3000-CICS.3000-READ",
+   "store": {
+    "kind": "queue",
+    "name": "ACCTQ"
+   },
+   "op": "write",
+   "line": 52,
+   "form": "literal"
+  },
+  {
+   "scope": "CBACT01C.3000-CICS.3000-READ",
+   "store": {
+    "kind": "screen",
+    "name": "COACTVW"
+   },
+   "op": "write",
+   "line": 54,
+   "form": "literal"
+  },
+  {
+   "scope": "CBACT01C.3000-CICS.3000-READ",
+   "store": {
+    "kind": "transaction",
+    "name": "CA00"
+   },
+   "op": "access",
+   "line": 57,
+   "form": "literal"
+  }
+ ],
+ "bindings": [
+  {
+   "scope": "CBACT01C",
+   "name": "WS-PGM",
+   "value": "CBACT02C",
+   "line": 13,
+   "initial": true
+  },
+  {
+   "scope": "CBACT01C",
+   "name": "WS-FILE",
+   "value": "ACCTDAT",
+   "line": 14,
+   "initial": true
+  }
+ ]
+}
