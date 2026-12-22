@@ -253,7 +253,7 @@ class QueryService:
             for n in changed:
                 if n in g:
                     found |= nx.ancestors(g, n)
-            return found - changed - around
+            return found.difference(changed, around)
 
         certain = upstream(exact)
         likely = upstream(anything) - certain
