@@ -17,4 +17,10 @@ def test_a_language_without_a_query_is_not_validated() -> None:
 
 def test_statuses_are_known() -> None:
     statuses = {s.status for s in grammars.catalog().languages.values()}
-    assert statuses <= {"validated", "experimental"}
+    assert statuses <= {"validated", "beta", "experimental"}
+
+
+def test_cobol_and_powerbuilder_are_beta_until_accuracy_is_hand_checked() -> None:
+    """docs/LARGE_CODEBASES.md: nobody has checked their accuracy on real code."""
+    langs = grammars.catalog().languages
+    assert (langs["cobol"].status, langs["powerbuilder"].status) == ("beta", "beta")

@@ -14,6 +14,8 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 
 - `grammars list` no longer calls ABAP, COBOL copybooks, Delphi, JCL, PL/SQL and VB6 `validated`: they have no query file yet, so their files are listed but not parsed. They are now `experimental`.
 
+- COBOL and PowerBuilder are `beta`, not `validated`, until their accuracy on real code is hand-checked (`docs/LARGE_CODEBASES.md`).
+
 ### Fixed
 
 - `init` no longer crashes when the target is on another Windows drive (#13, thanks @SARTH-SINGH).
