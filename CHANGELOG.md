@@ -11,6 +11,9 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 - `analyze` indexes into SQLite, and `ask`, `analyze` and the MCP tools read from it. COBOL `CALL`, `PERFORM` and `COPY` and PowerBuilder calls now appear in callers, callees and `used_by`, each with its resolution (`exact`, `heuristic` or `unresolved`).
 
 - `.legacy-alchemy/code.rl` is now a rebuildable export used only for Cypher queries. It is created on the first query and refreshed after each `analyze`; deleting it is safe.
+- `ask` prints graph facts and lens checklists instead of role-agent findings. Each of the 17 roles is now a lens file with the same id, so `--role`, `--list-roles`, `--max-roles` and `--no-save` work as before. A finding's conditional concerns are now checks to read against the facts, and the "Additional context" block is replaced by "Graph facts" (file counts are of distinct files).
+- Tables in PowerBuilder embedded SQL are read with sqlglot instead of pattern matching. A statement it cannot read is reported as a warning and gives no tables.
+- New dependencies: `pydantic` (already installed with `mcp`) and `sqlglot`.
 
 - `grammars list` no longer calls ABAP, COBOL copybooks, Delphi, JCL, PL/SQL and VB6 `validated`: they have no query file yet, so their files are listed but not parsed. They are now `experimental`.
 

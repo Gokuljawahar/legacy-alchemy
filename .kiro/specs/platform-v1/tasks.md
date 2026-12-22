@@ -38,7 +38,7 @@ One task per branch and pull request. **Done** means: tests written first where 
 
 ## M2 Controlled multi-agent specs
 
-- [ ] 14. Reuse clean-up: NetworkX for ordering and cycles, sqlglot for embedded SQL (rewrite host variables, exclude `INTO` targets), prompts instead of the Python role agents. Show what is deleted before deleting it.
+- [x] 14. Reuse clean-up: NetworkX for ordering and cycles, sqlglot for embedded SQL (rewrite host variables, exclude `INTO` targets), prompts instead of the Python role agents. Show what is deleted before deleting it.
 - [ ] 15. Pydantic contracts for Analyst and Reviewer; migration 0006 for `specs`, `spec_rules`, `rule_citations`, `reviews`, `run_costs`
   - _Requirements: 5.1, 6.4_
 - [ ] 16. Runner interface with a fake runner and a Claude Code runner: output schema, limits, usage, least access

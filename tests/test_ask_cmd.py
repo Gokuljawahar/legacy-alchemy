@@ -1,7 +1,7 @@
 """Characterization tests for `legacy-alchemy ask`.
 
 `ask` is the headline feature and had no tests. These pin current behaviour:
-keyword routing, the 17 role agents, spec saving. Later tasks (T14, T17) change
+keyword routing, the 17 lenses (role agents before T14), spec saving. Later tasks change
 the internals, so the observable behaviour is recorded here first.
 """
 

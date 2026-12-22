@@ -98,8 +98,8 @@ def test_parser_versions_are_recorded(tmp_path: Path) -> None:
     make_tree(tmp_path, {"m.py": ""})
     # Every registered parser is recorded, used or not.
     assert parse_project(tmp_path).parser_versions == {
-        "cobol": "5",
-        "powerbuilder": "5",
+        "cobol": "6",
+        "powerbuilder": "6",
         "python": "1",
     }
 

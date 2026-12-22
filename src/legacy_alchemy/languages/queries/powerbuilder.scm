@@ -103,8 +103,9 @@
   (#match? @_v "(?i)^dataobject$")) @reference.data.datawindow.access
 
 ; ---------------------------------------------------------------- embedded SQL
-; SELECT / INSERT bodies are unparsed text: tables are pulled out of the SQL
-; by parsing._sql_tables (FROM/JOIN -> read, INTO -> write).
+; SELECT / INSERT bodies are unparsed text: parsers/query_driven.sql_tables
+; reads their tables with sqlglot (INSERT target -> write, others -> read;
+; SELECT ... INTO :host-variables are not tables).
 (select_statement (rest_of_sql) @name) @reference.data.sql.read
 (insert_statement (rest_of_sql) @name) @reference.data.sql.write
 (update_statement (table_name) @name) @reference.data.table.update

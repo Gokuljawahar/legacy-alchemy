@@ -57,6 +57,9 @@ from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from typing import Any, ClassVar
 
+import sqlglot
+import sqlglot.errors
+from sqlglot import exp
 from tree_sitter import Node, Query, QueryCursor
 
 from legacy_alchemy import grammars
@@ -103,48 +106,100 @@ def _is_literal(node: Node) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# SQL tables (moved from parsing.py, which now imports it)
+# SQL tables, read with sqlglot (ARCHITECTURE.md section 12)
 # ---------------------------------------------------------------------------
 
-_SQL_STRING = re.compile(r"'(?:[^']|'')*'")
-_SQL_NAME = r'"?[A-Za-z_#@$][\w#@$]*"?(?:\s*\.\s*"?[A-Za-z_#@$][\w#@$]*"?)?'
-_SQL_TABLE = re.compile(
-    r"\b(FROM|JOIN|INTO|UPDATE)\s+("
-    + _SQL_NAME
-    + r"(?:\s*(?:\w+\s*)?,\s*"
-    + _SQL_NAME
-    + r")*)",
-    re.I,
+#: The keyword the grammar leaves out of the SQL text, by statement op.
+_SQL_KEYWORD = {
+    "read": "SELECT",
+    "write": "INSERT",
+    "update": "UPDATE",
+    "delete": "DELETE",
+}
+#: `:WS-ID`, `:ll_count`, `:name:indicator`, `:name INDICATOR :indicator`
+_HOST_VARIABLE = r":([A-Za-z_][\w$#-]*)(\s*(?:INDICATOR\s*)?:[A-Za-z_][\w$#-]*)?"
+_HOST_VARIABLE_RE = re.compile(_HOST_VARIABLE, re.I)
+#: PowerScript ends embedded SQL with `USING <transaction object>`; not SQL
+_USING_TRANSACTION = re.compile(r"\bUSING\s+[A-Za-z_][\w$#]*\s*;?\s*\Z", re.I)
+#: SELECT ... INTO :a, :b FROM: the targets are host variables, not tables
+_SELECT_INTO = re.compile(
+    r"\bINTO\b\s*" + _HOST_VARIABLE + r"(?:\s*,\s*" + _HOST_VARIABLE + r")*", re.I
 )
-_SQL_LIST_ITEM = re.compile(_SQL_NAME)
-_SQL_NOT_TABLES = {"SELECT", "DUAL", "WHERE", "SET", "VALUES"}
 
 
-def sql_tables(sql: str, statement_op: str) -> list[tuple[str, str, int]]:
-    """Tables named in SQL text: (table, op, line offset within *sql*).
+@dataclass(frozen=True)
+class SqlTables:
+    """The tables in one embedded statement: (table, op, line offset within
+    the text). `error` says why none could be read; `tables` is then empty,
+    since a table that was not read is not guessed."""
 
-    Deterministic and approximate: FROM/JOIN -> read (delete in a DELETE),
-    INTO -> write (skipped for SELECT … INTO :host-variables), UPDATE -> update.
-    Comma lists after FROM are split; aliases are dropped."""
-    text = _SQL_STRING.sub(lambda m: " " * len(m.group(0)), sql)  # keep offsets
+    tables: tuple[tuple[str, str, int], ...] = ()
+    error: str | None = None
+
+
+def _blank(text: str, m: re.Match[str]) -> str:
+    """*text* with the match replaced by spaces, newlines kept."""
+    gap = re.sub(r"[^\n]", " ", m.group(0))
+    return text[: m.start()] + gap + text[m.end() :]
+
+
+def sql_tables(sql: str, statement_op: str) -> SqlTables:
+    """Tables named in embedded SQL. *sql* is the statement without its first
+    keyword, as the grammar captures it; *statement_op* is read, write, update
+    or delete.
+
+    A PowerScript `USING <transaction object>` at the end is removed. Host
+    variables become placeholders of the same length, so line offsets are
+    kept, and a table named by one is skipped. `SELECT ... INTO :x` targets are
+    host variables and are removed first. In INSERT, UPDATE and DELETE the
+    target gets the statement's op; every other table is read. CTE names are
+    not tables.
+    """
+    keyword = _SQL_KEYWORD.get(statement_op, "SELECT")
+    text = f"{keyword} {sql}"
+    if m := _USING_TRANSACTION.search(text):
+        text = _blank(text, m)
+    if statement_op == "read":
+        for m in reversed(list(_SELECT_INTO.finditer(text))):
+            text = _blank(text, m)
+    placeholders: set[str] = set()
+
+    def placeholder(m: re.Match[str]) -> str:
+        name = "h" + m.group(1).replace("-", "_")
+        placeholders.add(name.upper())
+        return name.ljust(len(m.group(0)))
+
+    text = _HOST_VARIABLE_RE.sub(placeholder, text)
+    try:
+        trees = [t for t in sqlglot.parse(text) if t is not None]
+    except (sqlglot.errors.ParseError, sqlglot.errors.TokenError) as exc:
+        first = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
+        return SqlTables(error=f"sqlglot could not parse it: {first}")
+    if not trees or any(isinstance(t, exp.Command) for t in trees):
+        return SqlTables(error="sqlglot read it only as an unparsed command")
     out: list[tuple[str, str, int]] = []
-    for m in _SQL_TABLE.finditer(text):
-        kw = m.group(1).upper()
-        if kw == "INTO" and statement_op == "read":
-            continue  # SELECT … INTO :var is host variables
-        op = {"FROM": "read", "JOIN": "read", "INTO": "write", "UPDATE": "update"}[kw]
-        if kw == "FROM" and statement_op == "delete":
-            op = "delete"
-        items = [m.group(2)] if kw != "FROM" else m.group(2).split(",")
-        line = text.count("\n", 0, m.start(2))
-        for item in items:
-            first = _SQL_LIST_ITEM.search(item)
-            if not first:
+    for tree in trees:
+        ctes = {c.alias_or_name.upper() for c in tree.find_all(exp.CTE)}
+        target = (
+            tree.this
+            if isinstance(tree, exp.Insert | exp.Update | exp.Delete)
+            else None
+        )
+        if isinstance(target, exp.Schema):  # INSERT INTO t (a, b)
+            target = target.this
+        for table in tree.find_all(exp.Table):
+            name = table.name
+            if not name or table.find_ancestor(exp.Into) is not None:
                 continue
-            name = re.sub(r'\s|"', "", first.group(0))
-            if name.upper() not in _SQL_NOT_TABLES:
-                out.append((name, op, line))
-    return out
+            if name.upper() in placeholders:
+                continue  # named by a host variable: not known
+            if not table.db and name.upper() in ctes:
+                continue
+            op = statement_op if table is target else "read"
+            full = f"{table.db}.{name}" if table.db else name
+            line = int(table.this.meta.get("line", 1)) - 1
+            out.append((full, op, line))
+    return SqlTables(tuple(dict.fromkeys(out)))
 
 
 # ---------------------------------------------------------------------------
@@ -208,7 +263,7 @@ class QueryDrivenParser:
     language_id: ClassVar[str]
     language: ClassVar[str]
     extensions: ClassVar[tuple[str, ...]]
-    version: ClassVar[str] = "5"  # 3: names_event; 4: CBL lines; 5: on X owners
+    version: ClassVar[str] = "6"  # 4: CBL lines; 5: on X owners; 6: sqlglot
 
     def __init__(self) -> None:
         self._spec = grammars.catalog().languages[self.language_id]
@@ -293,6 +348,7 @@ class QueryDrivenParser:
         defs: list[_Def] = []
         headers: list[tuple[Node, str, str, str, int]] = []
         refs: list[_Ref] = []
+        sql_warnings: list[Diagnostic] = []  # statements sqlglot could not read
         arguments: dict[int, set[int]] = {}  # @arguments node -> argument nodes
         parameters: dict[int, dict[int, str]] = {}  # @parameters -> byte: type
 
@@ -407,7 +463,17 @@ class QueryDrivenParser:
                     refs.append(_Ref(name_node.start_byte, "inherit", target, line))
                 elif parts[:3] == ["reference", "data", "sql"]:
                     op = parts[3] if len(parts) > 3 else "read"
-                    for table, table_op, offset in sql_tables(raw, op):
+                    sql_found = sql_tables(raw, op)
+                    if sql_found.error:
+                        sql_warnings.append(
+                            Diagnostic(
+                                path,
+                                line,
+                                f"SQL not read: {sql_found.error}",
+                                "warning",
+                            )
+                        )
+                    for table, table_op, offset in sql_found.tables:
                         schema, _, table_name = table.rpartition(".")
                         refs.append(
                             _Ref(
@@ -444,7 +510,9 @@ class QueryDrivenParser:
             includes=_includes(refs, spans, module),
             data_accesses=_data_accesses(refs, spans, module),
             bindings=_bindings(refs, spans, module),
-            diagnostics=_syntax_diagnostics(tree.root_node, path) + tuple(warnings),
+            diagnostics=_syntax_diagnostics(tree.root_node, path)
+            + tuple(warnings)
+            + tuple(sql_warnings),
         )
 
 

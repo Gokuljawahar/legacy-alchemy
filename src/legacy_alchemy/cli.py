@@ -578,25 +578,26 @@ def install(workspace: Path | None, force: bool, absolute_path: bool) -> None:
     "--role",
     "-r",
     default=None,
-    help="Ask a specific role agent (e.g. qa_engineer, sre, security_engineer).",
+    help="Use one lens (e.g. qa_engineer, sre, security_engineer).",
 )
 @click.option(
     "--max-roles",
     "-n",
     default=5,
     show_default=True,
-    help="Maximum number of agents to dispatch.",
+    help="Maximum number of lenses in one answer.",
 )
-@click.option(
-    "--list-roles", "-l", is_flag=True, help="List all available role agents and exit."
-)
+@click.option("--list-roles", "-l", is_flag=True, help="List all lenses and exit.")
 @click.option(
     "--no-save", is_flag=True, help="Print the answer but do not write a spec file."
 )
 def ask(
     question: str, role: str | None, max_roles: int, list_roles: bool, no_save: bool
 ) -> None:
-    """Ask a question about the codebase — answered by specialist agents.
+    """Answer a question with graph facts and the matching lens checklists.
+
+    Each lens (security, QA, SRE and so on) lists the files and graph facts
+    that bear on it, then its checks and recommendations. No model is called.
 
     \b
     Examples:
@@ -607,26 +608,22 @@ def ask(
     """
     from rich.markdown import Markdown as RichMarkdown
 
-    from legacy_alchemy.agents.question import ask as qa_ask
-    from legacy_alchemy.agents.question import ask_role
-    from legacy_alchemy.agents.roles.base import partial_banner
-    from legacy_alchemy.agents.roles.registry import REGISTRY, all_roles
-    from legacy_alchemy.agents.router import describe_routing
+    from legacy_alchemy.agents import lenses
     from legacy_alchemy.services.query import NoIndex, load_query
     from legacy_alchemy.store.progress import DB_FILE, MigrationState
 
     if list_roles:
-        table = Table(title="Available Role Agents", header_style="bold cyan")
+        table = Table(title="Available Lenses", header_style="bold cyan")
         table.add_column("ID", style="cyan", no_wrap=True)
         table.add_column("Label", style="bold")
         table.add_column("Description", style="dim")
         table.add_column("Keywords", style="dim", max_width=50)
-        for cls in all_roles():
+        for item in lenses.load_lenses().values():
             table.add_row(
-                cls.role,
-                cls.role_label,
-                cls.description,
-                ", ".join(cls.trigger_keywords[:6]) + "…",
+                item.id,
+                item.label,
+                item.description,
+                ", ".join(item.keywords[:6]) + "…",
             )
         console.print(table)
         return
@@ -653,9 +650,8 @@ def ask(
     state.load(legacy_dir)
 
     if role:
-        # Single-role mode
-        role_cls = REGISTRY.get(role)
-        if role_cls is None:
+        lens = lenses.load_lenses().get(role)
+        if lens is None:
             console.print(
                 f"[red]Unknown role:[/] {role!r}. Use --list-roles to see available "
                 f"roles."
@@ -663,33 +659,32 @@ def ask(
             graph.close()
             state.close()
             raise click.exceptions.Exit(1)
-        console.print(f"\n  [cyan]Agent:[/] {role_cls.role_label}")
+        console.print(f"\n  [cyan]Agent:[/] {lens.label}")
         console.print(f"  [dim]Question:[/] {question}\n")
-        finding = ask_role(question, role, graph, state)
-        if finding:
+        answer = lenses.run_lens(role, question, graph, state)
+        if answer:
             partial = state.partial_files()
             md = "\n".join(
-                partial_banner(partial) + [finding.to_markdown_section(partial)]
+                lenses.partial_banner(partial)
+                + [lenses.render_section(answer, graph, partial)]
             )
             console.print(RichMarkdown(md))
     else:
-        # Multi-agent mode
-        routing_desc = describe_routing(question)
-        console.print(f"\n  [bold cyan]Routing[/]  {routing_desc}\n")
-        answer = qa_ask(
+        console.print(
+            f"\n  [bold cyan]Routing[/]  {lenses.describe_routing(question)}\n"
+        )
+        answer_md = lenses.ask(
             question,
             graph,
             state,
-            max_roles=max_roles,
+            max_lenses=max_roles,
             legacy_dir=None if no_save else legacy_dir,
         )
-        console.print(RichMarkdown(answer))
+        console.print(RichMarkdown(answer_md))
         if not no_save:
             import re as _re
 
-            from legacy_alchemy.agents.router import extract_topic
-
-            topic = extract_topic(question)
+            topic = lenses.extract_topic(question)
             safe = _re.sub(r"[^a-z0-9]+", "-", topic.lower()).strip("-")
             console.print(f"\n  [dim]Spec saved:[/] .legacy-alchemy/specs/{safe}.md\n")
 

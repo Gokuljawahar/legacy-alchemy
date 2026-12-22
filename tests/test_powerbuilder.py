@@ -91,15 +91,17 @@ def test_project_picks_up_powerbuilder_files(tmp_path: Path) -> None:
 
 
 def test_sql_tables() -> None:
-    assert sql_tables(' x INTO :v FROM "orders" o, dbo.items i', "read") == [
+    assert sql_tables(' x INTO :v FROM "orders" o, dbo.items i', "read").tables == (
         ("orders", "read", 0),
         ("dbo.items", "read", 0),
-    ]
-    assert sql_tables(" INTO audit (a) SELECT a FROM src", "write") == [
+    )
+    assert sql_tables(" INTO audit (a) SELECT a FROM src", "write").tables == (
         ("audit", "write", 0),
         ("src", "read", 0),
-    ]
-    assert sql_tables(" x\nFROM t WHERE n = 'FROM fake'", "read") == [("t", "read", 1)]
+    )
+    assert sql_tables(" x\nFROM t WHERE n = 'FROM fake'", "read").tables == (
+        ("t", "read", 1),
+    )
 
 
 def test_grammars_list_command() -> None:

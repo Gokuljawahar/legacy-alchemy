@@ -43,7 +43,7 @@ General code-graph tools stop at the graph. The difference here is the right-han
 | Legacy graph | The COBOL and PowerBuilder queries extract calls, includes and data access, but `resolver.py` reads only Python's `imports` and `calls`. The graph has **no edges** for legacy languages. | The most important functional gap. Closed by M1 tasks 5 to 9. |
 | Storage | `store/` has migrations, entities, edges, tasks and runs, but the pipeline still writes through `MigrationState` and a relate graph. | Move the pipeline onto `store/` (section 6). |
 | Specs | Module specs with a template, cited rules and line-range validation work through MCP. | Keep. This is the strongest part of the product. |
-| Agents | One pipeline and 17 keyword-based role lenses. No contracts, no handoffs, and nothing runs in parallel. | Section 8. |
+| Agents | One pipeline and 17 keyword-based role lenses. No contracts, no handoffs, and nothing runs in parallel. | Section 8. The role agents are lens files since task 14. |
 | Install | Kiro only. | Section 10. |
 | Grammar setup | Grammars are built on the user's machine. COBOL's parser must also be generated, which needs Node (`npx`) and took 23 minutes and about 5.4 GB of memory on a Windows laptop. | Ship prebuilt grammars (section 5). |
 | Windows | `init` crashed when the target was on another drive. Files were written in the system code page. A redirected console uses the ANSI code page, so printing `✔`-style characters raised `UnicodeEncodeError`. | Fixed (platform-v1 task 1 for files; console prints `?` for symbols it cannot encode). |
@@ -250,6 +250,8 @@ An agent is a **prompt file, an allowed tool list, and an input and output contr
 
 The 17 existing roles (security, database, SRE and so on) become **lenses**: short checklists added to an Analyst, Reviewer or Architect prompt. Their keyword-matching Python (about 2,000 lines) is removed.
 
+As built (task 14): the lenses are `resources/agents/lenses/<id>.md`, one per former role and with its id. TOML front matter holds the label, description, routing keywords and the graph facts to compute (files whose symbols contain a term, files whose path or symbols match a pattern, files by language, hub, isolated, untested, largest and undocumented files, business rules); the body holds the checks (one per concern the role raised) and its recommendations. `agents/lenses.py` loads and validates them with Pydantic, routes a question by keyword as before, computes the facts from the index, and renders them with the checklist. `ask`, `ask --role` and `ask --list-roles` work as before and call no model. `agents/roles/`, `agents/router.py` and `agents/question.py` are deleted (2,391 lines).
+
 ### Orchestration with LangGraph
 
 The workflow is a [LangGraph](https://github.com/langchain-ai/langgraph) graph. Its steps are normal Python functions, so a step can start a coding agent and needs no API key.
@@ -412,8 +414,8 @@ Rule: **write only what is specific to understanding and migrating legacy code.*
 |---|---|---|
 | Orchestration, retries, resume, approvals | **LangGraph** | tested for our case (section 8); replaces our planned queue |
 | Contracts and validation | **Pydantic** | already installed with `mcp`; replaces hand-written `from_dict` checks for new code |
-| Ordering, cycles, paths | **NetworkX** | already a dependency and unused today; replaces our own ordering code |
-| Tables and columns in SQL | **sqlglot** | replaces our SQL pattern matching. COBOL host variables such as `:WS-ID` must be rewritten first, and `INTO` targets excluded |
+| Ordering, cycles, paths | **NetworkX** | in use since task 10 (`services/query.py`); no own ordering code is left |
+| Tables and columns in SQL | **sqlglot** | in use since task 14 for embedded SELECT and INSERT text (`parsers/query_driven.sql_tables`). Host variables such as `:WS-ID` are rewritten first and `SELECT ... INTO` targets removed; a statement it cannot read gives a warning and no tables. COBOL `EXEC SQL` tables still come from the grammar |
 | Parsing | **tree-sitter** | in use |
 | Ready-made grammars | **tree-sitter-language-pack**, per language | includes `abl`, `ada`, `fortran`, `pascal` and `vb`. Its COBOL grammar failed on a CICS and SQL sample that our pinned grammar parsed without errors, so COBOL keeps ours, as prebuilt wheels |
 | Isolating parallel changes | **git worktrees** | built into git |

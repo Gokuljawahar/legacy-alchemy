@@ -10,10 +10,20 @@ Relevant files
 
  • test_models.py
 
-Concerns / findings
+Graph facts
 
- • 2 production file(s) have no test file importing them
- • No mock/stub files found — external dependencies may not be isolated in tests
+Project: 3 files, 17 lines, 1 file dependencies, 2 component(s)
+
+ • Test files: 1 file(s): test_models.py
+ • Production files no test file imports: 2 file(s): models.py, service.py
+ • Mock, stub and fixture files: 0 file(s)
+
+Checks
+
+ • [ ] If production files are not imported by any test file, they have no test coverage
+ • [ ] If there are no test files, the code base has no automated tests
+ • [ ] If there are no mock, stub or fixture files, external dependencies may not be isolated in tests
+ • [ ] If a file relevant to the topic is among the untested files, it has no test coverage
 
 Recommendations
 
@@ -22,11 +32,4 @@ Recommendations
  • Prioritise contract tests on the API surface — they survive rewrites
  • Add mutation testing after achieving basic coverage to find weak assertions
  • Track coverage per module in CI to prevent regression during migration
- • Highest risk: models.py — add tests here first
-
-Additional context
-
- • test_files: 1
- • untested_files: 2
- • mock_files: 0
- • untested_list: ['models.py', 'service.py']
+ • Add tests first to the untested file listed first under the facts: it is the highest risk
