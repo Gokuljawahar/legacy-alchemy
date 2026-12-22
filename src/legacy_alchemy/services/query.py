@@ -305,6 +305,29 @@ class QueryService:
         self._fg = g
         return g
 
+    def includes_of(self, relative_path: str) -> list[str]:
+        """Files *relative_path* includes (COBOL COPY), resolved, sorted."""
+        out: set[str] = set()
+        for e in self._edges:
+            if e.kind != "INCLUDES" or e.dst_node_id is None:
+                continue
+            a, b = self._units.get(e.src_node_id), self._units.get(e.dst_node_id)
+            if a and b and a.path == relative_path and b.path != relative_path:
+                out.add(b.path)
+        return sorted(out)
+
+    @property
+    def project_id(self) -> int:
+        return self._pid
+
+    @property
+    def source_root(self) -> Path:
+        """The folder the index's paths are relative to."""
+        project = self._store.projects.get(self._pid)
+        if project is None:
+            raise NoIndex("the project is not in the index")
+        return Path(project.source_root or project.root_path)
+
     def dependency_order(self, paths: Sequence[str]) -> list[str]:
         """*paths* with each file's dependencies first; a cycle is one block,
         sorted by path. Deterministic."""

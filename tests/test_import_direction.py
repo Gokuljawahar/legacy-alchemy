@@ -28,6 +28,7 @@ LAYERS = {
     "contracts": 1,  # Pydantic models; core stays standard library only
     "services": 2,
     "agents": 3,
+    "workflow": 3,  # runners and the LangGraph workflow
     "cli": 4,
     "mcp_server": 4,
     "install": 4,

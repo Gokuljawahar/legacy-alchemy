@@ -14,7 +14,9 @@ The tables in migration 0006 store these models; the workflow writes them
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
+from pathlib import PurePosixPath
 from typing import Annotated, Any, Final, Literal, TypeVar
 
 from pydantic import (
@@ -119,13 +121,11 @@ class Rule(_Contract):
     confidence: Confidence
 
 
-class AnalystOutput(_Contract):
-    """An L1 module spec (ARCHITECTURE.md section 7)."""
+class AnalystContent(_Contract):
+    """What the Analyst agent returns: the spec's content only. The workflow
+    adds the run, the module and the source hash (`AnalystOutput.of`), so an
+    agent cannot claim another run or echo a hash it did not check."""
 
-    contract: Literal["analyst-output@1"] = ANALYST_OUTPUT
-    run_id: RunId
-    module_path: Text
-    source_sha256: Sha256
     purpose: Text
     responsibilities: tuple[Text, ...] = Field(min_length=1)
     rules: tuple[Rule, ...] = ()  # none: the module has no business rules
@@ -136,12 +136,31 @@ class AnalystOutput(_Contract):
     open_questions: tuple[Text, ...] = ()
 
     @model_validator(mode="after")
-    def _unique_rules(self) -> AnalystOutput:
+    def _unique_rules(self) -> AnalystContent:
         ids = [r.id for r in self.rules]
         twice = sorted({i for i in ids if ids.count(i) > 1})
         if twice:
             raise ValueError(f"rules: {', '.join(twice)} used more than once")
         return self
+
+
+class AnalystOutput(AnalystContent):
+    """An L1 module spec (ARCHITECTURE.md section 7): the content plus what
+    the workflow knows about the run."""
+
+    contract: Literal["analyst-output@1"] = ANALYST_OUTPUT
+    run_id: RunId
+    module_path: Text
+    source_sha256: Sha256
+
+    @classmethod
+    def of(cls, content: AnalystContent, given: AnalystInput) -> AnalystOutput:
+        return cls(
+            **content.model_dump(),
+            run_id=given.run_id,
+            module_path=given.module_path,
+            source_sha256=given.source_sha256,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -176,20 +195,35 @@ class ReviewerInput(_Contract):
         return self
 
 
-class ReviewerOutput(_Contract):
-    contract: Literal["reviewer-output@1"] = REVIEWER_OUTPUT
-    run_id: RunId
-    spec_run_id: RunId  # the Analyst run that wrote the reviewed spec
+class ReviewContent(_Contract):
+    """What the Reviewer agent returns: its verdict and findings only."""
+
     verdict: Literal["accept", "reject"]
     findings: tuple[Finding, ...] = ()
 
     @model_validator(mode="after")
-    def _verdict(self) -> ReviewerOutput:
-        if self.run_id == self.spec_run_id:
-            raise ValueError("run_id: a run may not review the spec it wrote")
+    def _verdict(self) -> ReviewContent:
         if self.verdict == "reject" and not self.findings:
             raise ValueError("findings: a rejection needs at least one finding")
         return self
+
+
+class ReviewerOutput(ReviewContent):
+    contract: Literal["reviewer-output@1"] = REVIEWER_OUTPUT
+    run_id: RunId
+    spec_run_id: RunId  # the Analyst run that wrote the reviewed spec
+
+    @model_validator(mode="after")
+    def _not_the_author(self) -> ReviewerOutput:
+        if self.run_id == self.spec_run_id:
+            raise ValueError("run_id: a run may not review the spec it wrote")
+        return self
+
+    @classmethod
+    def of(cls, content: ReviewContent, given: ReviewerInput) -> ReviewerOutput:
+        return cls(
+            **content.model_dump(), run_id=given.run_id, spec_run_id=given.spec.run_id
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -272,6 +306,14 @@ def parse(model: type[_M], data: Mapping[str, Any] | str | bytes) -> _M:
         raise ContractError(contract, errors) from exc
 
 
+def module_key(module_path: str) -> str:
+    """The <MODULE> part of rule ids: the file name without its extension,
+    upper-cased, characters a rule id cannot hold replaced by `-`.
+    `CBACT04C.cbl` -> `CBACT04C`, `pkg/order_service.py` -> `ORDER_SERVICE`."""
+    stem = PurePosixPath(module_path.replace("\\", "/")).stem.upper()
+    return re.sub(r"[^A-Z0-9_$#@-]", "-", stem).strip("-") or "MODULE"
+
+
 def check_spec(spec: AnalystOutput, given: AnalystInput) -> list[str]:
     """Errors of *spec* against the input its run was given."""
     errors: list[str] = []
@@ -281,7 +323,13 @@ def check_spec(spec: AnalystOutput, given: AnalystInput) -> list[str]:
         errors.append(f"module_path: {spec.module_path} is not {given.module_path}")
     if spec.source_sha256 != given.source_sha256:
         errors.append("source_sha256: the module changed since the context was issued")
+    key = module_key(given.module_path)
     for i, rule in enumerate(spec.rules):
+        if not re.fullmatch(rf"BR-{re.escape(key)}-\d{{3}}", rule.id):
+            errors.append(
+                f"rules[{i}] ({rule.id}).id: the module part must be {key} "
+                f"(BR-{key}-NNN)"
+            )
         for j, c in enumerate(rule.citations):
             where = f"rules[{i}] ({rule.id}).citations[{j}]"
             cited = given.file(c.path)
@@ -296,9 +344,11 @@ def check_spec(spec: AnalystOutput, given: AnalystInput) -> list[str]:
 
 
 def validate_spec(
-    data: Mapping[str, Any] | str | bytes, given: AnalystInput
+    content: Mapping[str, Any] | str | bytes, given: AnalystInput
 ) -> AnalystOutput:
-    spec = parse(AnalystOutput, data)
+    """The Analyst's *content* as a spec of the run that was given *given*.
+    The run, module and source hash come from *given*, never from the agent."""
+    spec = AnalystOutput.of(parse(AnalystContent, content), given)
     if errors := check_spec(spec, given):
         raise ContractError(ANALYST_OUTPUT, errors)
     return spec
@@ -319,16 +369,8 @@ def cited_files(spec: AnalystOutput, given: AnalystInput) -> dict[str, str]:
 def validate_review(
     data: Mapping[str, Any] | str | bytes, given: ReviewerInput
 ) -> ReviewerOutput:
-    review = parse(ReviewerOutput, data)
+    review = ReviewerOutput.of(parse(ReviewContent, data), given)
     errors: list[str] = []
-    if review.run_id != given.run_id:
-        errors.append(
-            f"run_id: {review.run_id} is not the run that was given this input"
-        )
-    if review.spec_run_id != given.spec.run_id:
-        errors.append(
-            f"spec_run_id: {review.spec_run_id} is not the reviewed spec's run"
-        )
     rules = {r.id for r in given.spec.rules}
     for i, f in enumerate(review.findings):
         if f.rule_id is not None and f.rule_id not in rules:

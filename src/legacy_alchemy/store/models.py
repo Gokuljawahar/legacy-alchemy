@@ -226,6 +226,67 @@ class Decision:
     created_at: str
 
 
+SpecStatus = Literal["draft", "in_review", "accepted", "approved", "rejected", "stale"]
+
+
+@dataclass(frozen=True)
+class CitationInput:
+    path: str
+    start_line: int
+    end_line: int
+    file_sha256: str  # the cited file's hash when the context was issued
+
+
+@dataclass(frozen=True)
+class RuleInput:
+    rule_key: str  # BR-<MODULE>-NNN
+    title: str
+    statement: str
+    confidence: str
+    citations: tuple[CitationInput, ...]
+
+
+@dataclass(frozen=True)
+class SpecRow:
+    id: int
+    project_id: int
+    module_path: str
+    source_sha256: str
+    attempt: int
+    status: SpecStatus
+    run_id: int  # the Analyst run that wrote it
+    contract: str
+    body: Any
+    created_at: str
+
+
+@dataclass(frozen=True)
+class ReviewRow:
+    id: int
+    spec_id: int
+    run_id: int  # the Reviewer run
+    verdict: str
+    contract: str
+    findings: Any
+    created_at: str
+
+
+@dataclass(frozen=True)
+class CostRow:
+    id: int
+    project_id: int
+    run_id: int | None
+    stage: str
+    module_path: str | None
+    agent: str
+    model: str | None
+    #: None: not reported, shown as "unknown"
+    input_tokens: int | None
+    output_tokens: int | None
+    cost_usd: float | None
+    recorded_at: str
+
+
 @dataclass(frozen=True)
 class Counts:
     """Row counts by kind, for consistency checks against the graph index."""

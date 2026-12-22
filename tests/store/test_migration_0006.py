@@ -105,7 +105,7 @@ def test_a_v5_database_upgrades_without_losing_data(db: Path) -> None:
     assert all(before.values()), [t for t, rows in before.items() if not rows]
     with open_store(db) as store:
         report = store.migration_report  # type: ignore[attr-defined]
-    assert (report.from_version, report.to_version, report.applied) == (5, 6, (6,))
+    assert (report.from_version, report.to_version, report.applied) == (5, 7, (6, 7))
     assert report.backup == db.with_name("state.db.bak-v5")
     assert dump(db) == before
     conn = connect(db)
