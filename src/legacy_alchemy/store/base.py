@@ -144,6 +144,7 @@ class RunRepo(Protocol):
         persona: str | None = None,
         lens: str | None = None,
     ) -> AgentRun: ...
+    def agent_started(self, run_id: int) -> None: ...
     def finish(
         self,
         run_id: int,

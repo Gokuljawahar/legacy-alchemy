@@ -29,6 +29,8 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 - COBOL and PowerBuilder are `beta`, not `validated`, until their accuracy on real code is hand-checked (`docs/LARGE_CODEBASES.md`).
 
 ### Fixed
+- Run costs now name the model. Claude Code's result has no top-level `model`; the model names are the keys of `modelUsage`. Several models are joined with `+`.
+- Each agent run records when the agent actually started (`agent_started_at`, schema 8), apart from when it was queued, so durations no longer include the wait for a free worker.
 - PowerBuilder: a call to an overloaded function goes to the version whose parameter count matches the call. When several versions match, the call is `unresolved` (`ambiguous-overload`) instead of going to the first one.
 - PowerBuilder: a plain call such as `Close(this)` no longer connects to an event of the same name. Only calls written with `Event`, `call ancestor::event`, `TriggerEvent` or `PostEvent` reach events.
 - COBOL: `CBL` and `PROCESS` compiler-options lines before the program are no longer syntax errors.

@@ -727,7 +727,8 @@ class SqliteTasks(_Repo):
 class SqliteRuns(_Repo):
     _COLS = (
         "id, project_id, agent, persona, lens, parent_run_id, task_id, contract, "
-        "input_json, output_json, status, error, started_at, finished_at"
+        "input_json, output_json, status, error, started_at, finished_at, "
+        "agent_started_at"
     )
 
     @staticmethod
@@ -747,6 +748,7 @@ class SqliteRuns(_Repo):
             r["error"],
             r["started_at"],
             r["finished_at"],
+            r["agent_started_at"],
         )
 
     def start(
@@ -784,6 +786,16 @@ class SqliteRuns(_Repo):
         run = self.get(int(cur.lastrowid or 0))
         assert run is not None
         return run
+
+    def agent_started(self, run_id: int) -> None:
+        """The agent starts now (started_at is when the run was queued)."""
+        cur = self._conn.execute(
+            "UPDATE agent_runs SET agent_started_at = ? "
+            "WHERE id = ? AND status = 'started'",
+            (self._clock(), run_id),
+        )
+        if cur.rowcount != 1:
+            raise StoreError(f"No started run {run_id}")
 
     def finish(
         self,

@@ -210,8 +210,11 @@ class AgentRun:
     output: Any | None
     status: RunStatus
     error: str | None
+    #: when the run was queued
     started_at: str
     finished_at: str | None
+    #: when the agent last started for it (None: not yet)
+    agent_started_at: str | None = None
 
 
 @dataclass(frozen=True)

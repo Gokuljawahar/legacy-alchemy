@@ -105,9 +105,14 @@ def test_a_v5_database_upgrades_without_losing_data(db: Path) -> None:
     assert all(before.values()), [t for t, rows in before.items() if not rows]
     with open_store(db) as store:
         report = store.migration_report  # type: ignore[attr-defined]
-    assert (report.from_version, report.to_version, report.applied) == (5, 7, (6, 7))
+    assert (report.from_version, report.to_version, report.applied) == (5, 8, (6, 7, 8))
     assert report.backup == db.with_name("state.db.bak-v5")
-    assert dump(db) == before
+    after = dump(db)
+    # 0008 adds agent_runs.agent_started_at as the last column: unknown (NULL)
+    # for runs recorded before it; every other value is unchanged
+    assert [r[-1] for r in after["agent_runs"]] == [None] * len(before["agent_runs"])
+    after["agent_runs"] = [r[:-1] for r in after["agent_runs"]]
+    assert after == before
     conn = connect(db)
     try:
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
