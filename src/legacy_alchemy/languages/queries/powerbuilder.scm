@@ -28,9 +28,11 @@
       (class_type_name) @name)) @definition.control.header)
 
 ; ---------------------------------------------------------------- events and functions
+; Parameter types (@parameters, @parameter.type) and argument counts
+; (@arguments, @argument) let the resolver tell overloads apart.
 (event_definition
   (event_definition_statement
-    (event_declaration (event_name) @name))) @definition.event
+    (event_declaration (event_name) @name (parameter_list ((parameter (type) @parameter.type))*)? @parameters))) @definition.event
 
 ; on w_main.create / on w_main.destroy
 (on_event_definition
@@ -38,10 +40,10 @@
     [(create_keyword) (destroy_keyword)] @name)) @definition.event
 
 (function_definition
-  (function_definition_statement (function_name) @name)) @definition.function
+  (function_definition_statement (function_name) @name (parameter_list ((parameter (type) @parameter.type))*)? @parameters)) @definition.function
 
 (function_definition
-  (subroutine_definition_statement (subroutine_name) @name)) @definition.function
+  (subroutine_definition_statement (subroutine_name) @name (parameter_list ((parameter (type) @parameter.type))*)? @parameters)) @definition.function
 
 ; ---------------------------------------------------------------- inheritance
 ; global type w_main from w_sheet  /  type cb_ok from u_cb within w_main
@@ -55,10 +57,12 @@
 (call_statement (ancestor_name) @qualifier (event_name) @name) @reference.call
 
 ; obj.of_refresh()  /  this.Event ue_save()  /  gnv_app.inv_error.of_message(…)
-(method_invocation (method_object) @qualifier (method_name) @name) @reference.call
+(method_invocation (method_object) @qualifier (method_name) @name
+  (argument_list ((r_value_expression) @argument)*)? @arguments) @reference.call
 
 ; of_refresh()  /  MessageBox(…)  /  SetPointer(…)
-(method_invocation . (method_name) @name) @reference.call
+(method_invocation . (method_name) @name
+  (argument_list ((r_value_expression) @argument)*)? @arguments) @reference.call
 
 ; TriggerEvent(obj, "ue_save")  /  PostEvent("ue_refresh")
 (method_invocation

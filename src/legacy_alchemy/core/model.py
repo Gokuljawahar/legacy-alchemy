@@ -160,6 +160,9 @@ class Unit:
     decorators: tuple[str, ...] = ()
     bases: tuple[str, ...] = ()  # ancestors as written, unresolved
     spelling: str | None = None  # original name when it differs from `name`
+    #: declared parameter types, in order (`("long", "string[]")`), or None when
+    #: the parser does not report them; lets the resolver tell overloads apart
+    parameters: tuple[str, ...] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -174,6 +177,8 @@ class Unit:
             "bases": list(self.bases),
         }
         _put(out, "spelling", self.spelling, None)
+        if self.parameters is not None:
+            out["parameters"] = list(self.parameters)
         return out
 
     @classmethod
@@ -189,6 +194,9 @@ class Unit:
             decorators=tuple(d.get("decorators", ())),
             bases=tuple(d.get("bases", ())),
             spelling=d.get("spelling"),
+            parameters=(
+                tuple(d["parameters"]) if d.get("parameters") is not None else None
+            ),
         )
 
 
@@ -261,6 +269,7 @@ class CallSite:
     scope: CallScope = "any"
     form: TargetForm = "name"
     qualifier: str | None = None  # `super`, `w_sheet` in `call w_sheet::resize`
+    arg_count: int | None = None  # arguments passed, when the parser counts them
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -271,6 +280,7 @@ class CallSite:
         _put(out, "scope", self.scope, "any")
         _put(out, "form", self.form, "name")
         _put(out, "qualifier", self.qualifier, None)
+        _put(out, "arg_count", self.arg_count, None)
         return out
 
     @classmethod
@@ -282,6 +292,7 @@ class CallSite:
             scope=d.get("scope", "any"),
             form=d.get("form", "name"),
             qualifier=d.get("qualifier"),
+            arg_count=d.get("arg_count"),
         )
 
 

@@ -217,6 +217,25 @@ MUTATIONS = [
         "            if len(controls) == 1:\n                return controls[0]\n"
         "        return obj",
     ),
+    # -- PowerBuilder overloads -------------------------------------------------
+    Mutation(
+        "PB: first of several fitting overloads taken instead of refusing",
+        "powerbuilder.py",
+        "            if len(fit) == 1:\n",
+        "            if fit:\n",
+    ),
+    Mutation(
+        "PB: parameter count ignored when choosing an overload",
+        "powerbuilder.py",
+        "                or len(n.entity.parameters) == arg_count\n",
+        "                or True\n",
+    ),
+    Mutation(
+        "PB: an overload in a descendant treated as an override",
+        "powerbuilder.py",
+        "if params is None or theirs is None or theirs == params:",
+        "if True:",
+    ),
 ]
 
 

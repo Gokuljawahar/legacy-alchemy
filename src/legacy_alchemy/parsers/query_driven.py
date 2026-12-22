@@ -24,6 +24,11 @@ Capture names (shared with the older `parsing.py` until task 12 removes it):
   @variable                         on the @name node: the target is a data
                                     item whose value names it (CALL WS-PGM)
   @constant.name + @constant.value  an initial value (COBOL VALUE 'X')
+  @arguments [+ @argument]          on a call: its argument list, and each
+                                    argument; gives CallSite.arg_count
+  @parameters [+ @parameter.type]   on a definition: its parameter list, and
+                                    each parameter's type; gives
+                                    Unit.parameters (to tell overloads apart)
   @binding.target [+ @binding.value] a statement that may change a data item;
                                     value only when it is a literal (MOVE 'X')
   @module.name                      ignored: the program or object unit
@@ -142,6 +147,7 @@ def sql_tables(sql: str, statement_op: str) -> list[tuple[str, str, int]]:
 
 @dataclass
 class _Def:
+    params_id: int | None
     start: int
     end: int
     kind: str
@@ -164,6 +170,7 @@ class _Ref:
     op: DataOp = "access"
     value: str | None = None
     initial: bool = True
+    args_id: int | None = None  # the @arguments node, to count arguments
 
 
 _CALL_SCOPES: dict[str, CallScope] = {
@@ -191,7 +198,7 @@ class QueryDrivenParser:
     language_id: ClassVar[str]
     language: ClassVar[str]
     extensions: ClassVar[tuple[str, ...]]
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "2"  # 2: argument counts, parameters
 
     def __init__(self) -> None:
         self._spec = grammars.catalog().languages[self.language_id]
@@ -273,6 +280,8 @@ class QueryDrivenParser:
         defs: list[_Def] = []
         headers: list[tuple[Node, str, str, str, int]] = []
         refs: list[_Ref] = []
+        arguments: dict[int, set[int]] = {}  # @arguments node -> argument nodes
+        parameters: dict[int, dict[int, str]] = {}  # @parameters -> byte: type
 
         for pattern, caps in QueryCursor(self._query).matches(tree.root_node):
             names = caps.get("name", [])
@@ -280,7 +289,21 @@ class QueryDrivenParser:
             qual_nodes = caps.get("qualifier", [])
             qualifier = normalise(_text(qual_nodes[0]), ci) if qual_nodes else None
             is_variable = bool(caps.get("variable"))
+            arg_list = caps.get("arguments", [])
+            args_id = arg_list[0].id if arg_list else None
+            if args_id is not None:
+                arguments.setdefault(args_id, set()).update(
+                    n.id for n in caps.get("argument", [])
+                )
+            param_list = caps.get("parameters", [])
+            params_id = param_list[0].id if param_list else None
+            if params_id is not None:
+                found = parameters.setdefault(params_id, {})
+                for n in caps.get("parameter.type", []):
+                    found[n.start_byte] = _parameter_type(n, ci)
             for cap, nodes in caps.items():
+                if cap in _FACT_HELPERS:
+                    continue
                 if cap in ("name", "qualifier", "variable", "module.name"):
                     continue
                 if cap.startswith("_") or cap == "constant.value":
@@ -335,6 +358,7 @@ class QueryDrivenParser:
                     else:
                         defs.append(
                             _Def(
+                                params_id,
                                 node.start_byte,
                                 node.end_byte,
                                 parts[1],
@@ -355,6 +379,7 @@ class QueryDrivenParser:
                             form=form,
                             scope=scope or "any",
                             qualifier=qualifier,
+                            args_id=args_id,
                         )
                     )
                 elif parts[:2] == ["reference", "include"]:
@@ -394,16 +419,44 @@ class QueryDrivenParser:
                     )
 
         defs.extend(_header_extents(headers))
-        units, spans = _nest(defs, module, path)
+        units, spans = _nest(defs, module, path, parameters)
         return replace(
             base,
             entities=_with_bases(units, spans, refs, module),
-            calls=_calls(refs, spans, module),
+            calls=_calls(refs, spans, module, arguments),
             includes=_includes(refs, spans, module),
             data_accesses=_data_accesses(refs, spans, module),
             bindings=_bindings(refs, spans, module),
             diagnostics=_syntax_diagnostics(tree.root_node, path),
         )
+
+
+#: Captures that only feed argument counts and parameter types.
+_FACT_HELPERS = frozenset({"arguments", "argument", "parameters", "parameter.type"})
+
+
+def _parameter_type(type_node: Node, case_insensitive: bool) -> str:
+    """A parameter's declared type, normalised; `[]` when it is an array.
+
+    The array mark comes from the parameter that holds the type, so `long al[]`
+    and `long al` are different signatures, as they are to the compiler.
+    """
+    text = " ".join(_text(type_node).split())
+    if case_insensitive:
+        text = text.lower()
+    holder = type_node.parent
+    if holder is not None and "[" in _text(holder)[len(_text(type_node)) :]:
+        text += "[]"
+    return text
+
+
+def _params_of(
+    d: _Def, parameters: dict[int, dict[int, str]]
+) -> tuple[str, ...] | None:
+    if d.params_id is None or d.params_id not in parameters:
+        return None
+    found = parameters[d.params_id]
+    return tuple(found[b] for b in sorted(found))
 
 
 # ---------------------------------------------------------------------------
@@ -441,6 +494,7 @@ def _header_extents(
                     break
             out.append(
                 _Def(
+                    None,
                     node.start_byte,
                     last.end_byte,
                     kind,
@@ -456,7 +510,12 @@ def _header_extents(
 _SpanIndex = list[tuple[int, int, str]]  # (start_byte, end_byte, qualified_name)
 
 
-def _nest(defs: list[_Def], module: Unit, path: str) -> tuple[list[Unit], _SpanIndex]:
+def _nest(
+    defs: list[_Def],
+    module: Unit,
+    path: str,
+    parameters: dict[int, dict[int, str]] | None = None,
+) -> tuple[list[Unit], _SpanIndex]:
     """Units in source order, each nested in the innermost unit containing it.
 
     A name defined twice in one parent gets `#2`, `#3` (ARCHITECTURE.md 4)."""
@@ -487,6 +546,7 @@ def _nest(defs: list[_Def], module: Unit, path: str) -> tuple[list[Unit], _SpanI
                 span=Span(path, d.start_line, d.end_line),
                 parent=parent or module.qualified_name,
                 spelling=d.spelling if d.spelling != d.name else None,
+                parameters=_params_of(d, parameters or {}),
             )
         )
         stack.append((d.end, unique))
@@ -519,7 +579,13 @@ def _with_bases(
     )
 
 
-def _calls(refs: list[_Ref], spans: _SpanIndex, module: Unit) -> tuple[CallSite, ...]:
+def _calls(
+    refs: list[_Ref],
+    spans: _SpanIndex,
+    module: Unit,
+    arguments: dict[int, set[int]] | None = None,
+) -> tuple[CallSite, ...]:
+    counts = arguments or {}
     out: dict[tuple[Any, ...], CallSite] = {}
     for r in refs:
         if r.kind != "call":
@@ -531,8 +597,10 @@ def _calls(refs: list[_Ref], spans: _SpanIndex, module: Unit) -> tuple[CallSite,
             scope=r.scope,
             form=r.form,
             qualifier=r.qualifier,
+            arg_count=len(counts[r.args_id]) if r.args_id in counts else None,
         )
-        out.setdefault((c.caller, c.callee_text, c.line, c.scope, c.qualifier), c)
+        key = (c.caller, c.callee_text, c.line, c.scope, c.qualifier, c.arg_count)
+        out.setdefault(key, c)
     return tuple(sorted(out.values(), key=lambda c: (c.line, c.callee_text)))
 
 

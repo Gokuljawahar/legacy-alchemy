@@ -353,7 +353,9 @@ SAMPLE_SIZE = 50
 SAMPLE_KINDS = ("CALLS", "INCLUDES", "INHERITS", "ACCESSES")
 
 
-def sample(project: Project, folder: Path, db: Path, out: Path) -> int:
+def sample(
+    project: Project, folder: Path, db: Path, out: Path, seed: int = SAMPLE_SEED
+) -> int:
     """Write 50 random connections, each with its source line and the target's
     definition line, to *out* (Markdown). Returns the number written.
 
@@ -381,7 +383,7 @@ def sample(project: Project, folder: Path, db: Path, out: Path) -> int:
             ),
             key=_edge_key,
         )
-    picked = random.Random(SAMPLE_SEED).sample(edges, min(SAMPLE_SIZE, len(edges)))
+    picked = random.Random(seed).sample(edges, min(SAMPLE_SIZE, len(edges)))
     lines_of: dict[str, list[str]] = {}
 
     def line(path: str, n: int) -> str:
@@ -393,7 +395,7 @@ def sample(project: Project, folder: Path, db: Path, out: Path) -> int:
     rows = [
         f"# Accuracy sample: {project.name}",
         "",
-        f"Commit `{project.commit}`, seed {SAMPLE_SEED}, {len(picked)} of "
+        f"Commit `{project.commit}`, seed {seed}, {len(picked)} of "
         f"{len(edges)} connected edges ({', '.join(SAMPLE_KINDS)}).",
         "",
         "| # | Kind | Resolution (reason) | Source | Source line | Target | "
@@ -436,6 +438,7 @@ def main(argv: list[str]) -> int:
         action="store_true",
         help="write the results as the new baseline (benchmarks/large_codebases.json)",
     )
+    parser.add_argument("--seed", type=int, default=SAMPLE_SEED, help="for sample")
     args = parser.parse_args(argv)
     names = args.projects or list(PROJECTS)
     unknown = [n for n in names if n not in PROJECTS]
@@ -447,8 +450,9 @@ def main(argv: list[str]) -> int:
         for name in names:
             project = PROJECTS[name]
             folder = fetch(project, args.cache)
-            out = results_dir / f"{name}.sample.md"
-            n = sample(project, folder, results_dir / f"{name}.state.db", out)
+            out = results_dir / f"{name}.seed-{args.seed}.sample.md"
+            db = results_dir / f"{name}.state.db"
+            n = sample(project, folder, db, out, args.seed)
             print(f"{name}: {n} connections in {out}")
         return 0
     results = []

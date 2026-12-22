@@ -51,7 +51,8 @@
    "docstring": null,
    "decorators": [],
    "bases": [],
-   "spelling": "of_save"
+   "spelling": "of_save",
+   "parameters": []
   },
   {
    "kind": "function",
@@ -67,7 +68,8 @@
    "docstring": null,
    "decorators": [],
    "bases": [],
-   "spelling": "of_reset"
+   "spelling": "of_reset",
+   "parameters": []
   },
   {
    "kind": "event",
@@ -181,19 +183,22 @@
    "caller": "W_ORDERS.OF_SAVE",
    "callee_text": "OF_RECORD",
    "line": 31,
-   "qualifier": "LNV_AUDIT"
+   "qualifier": "LNV_AUDIT",
+   "arg_count": 1
   },
   {
    "caller": "W_ORDERS.OF_SAVE",
    "callee_text": "UPDATE",
    "line": 32,
-   "qualifier": "DW_ORDERS"
+   "qualifier": "DW_ORDERS",
+   "arg_count": 0
   },
   {
    "caller": "W_ORDERS.OF_RESET",
    "callee_text": "RESET",
    "line": 35,
-   "qualifier": "DW_ORDERS"
+   "qualifier": "DW_ORDERS",
+   "arg_count": 0
   },
   {
    "caller": "W_ORDERS.OPEN",
@@ -204,7 +209,8 @@
   {
    "caller": "W_ORDERS.OPEN",
    "callee_text": "OPEN",
-   "line": 39
+   "line": 39,
+   "arg_count": 1
   },
   {
    "caller": "W_ORDERS.OPEN",
@@ -232,12 +238,14 @@
    "caller": "W_ORDERS.DW_ORDERS.CLICKED",
    "callee_text": "OF_SAVE",
    "line": 51,
-   "qualifier": "PARENT"
+   "qualifier": "PARENT",
+   "arg_count": 0
   },
   {
    "caller": "W_ORDERS.CB_SAVE.CLICKED",
    "callee_text": "TRIGGEREVENT",
-   "line": 58
+   "line": 58,
+   "arg_count": 2
   },
   {
    "caller": "W_ORDERS.CB_SAVE.CLICKED",
@@ -248,7 +256,8 @@
   {
    "caller": "W_ORDERS.CB_SAVE.CLICKED",
    "callee_text": "OF_RESET",
-   "line": 59
+   "line": 59,
+   "arg_count": 0
   }
  ],
  "diagnostics": [],
