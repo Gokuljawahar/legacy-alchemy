@@ -36,6 +36,16 @@ pytest                                   # before finishing
 - Never add code or samples from an employer, a client or an incompatible licence.
 - Do not open issues or pull requests, or post comments, unless the user has read the text and approved it.
 
+## Working alongside other agents
+
+Several agents and people work on this repository. `main` on GitHub is the only source of truth.
+
+- **Start:** `git fetch`, then branch from the latest `origin/main`. Check open pull requests and assigned issues for the same work.
+- **During:** one task group per branch. Do not switch branches in, or change files of, a folder another agent is using; use `git worktree` instead.
+- **Stop:** commit, push the branch and open a draft pull request, even if the work is unfinished. Work that exists on one computer only does not count as done.
+- Do not start a new task group on top of an unmerged branch unless the user asks.
+- Task status lives in `.kiro/specs/platform-v1/tasks.md`. Tick a task in the pull request that completes it.
+
 ## Procedures
 
 Read the matching file before starting:

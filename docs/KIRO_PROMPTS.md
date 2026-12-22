@@ -9,6 +9,7 @@ If credits are short, stop after a milestone, not in the middle of one. M0 and M
 ```
 Read #[[file:docs/ARCHITECTURE.md]] and .kiro/specs/platform-v1/.
 Rules for this session:
+- Follow "Working alongside other agents" in AGENTS.md: fetch, then branch from the latest origin/main.
 - Do only the tasks I name. Create a branch for them.
 - Write a failing test before the code where practical.
 - Never regenerate a snapshot or expected file just to make a test pass. Explain the difference first.
@@ -16,8 +17,30 @@ Rules for this session:
   Ask me before adding any other dependency. Do not write a general-purpose tool that already exists.
 - Finish with: pytest, ruff check src tests, mypy src. Show me the real output, including failures.
 - If the architecture is wrong or unclear, stop and tell me. Do not work around it.
-- Tick the task in tasks.md only when all of this is true. Do not push.
+- Tick the task in tasks.md only when all of this is true. Then push the branch and open a draft PR.
+  Do not merge it.
 ```
+
+## Resume here: finish M1 (tasks 10 and 11)
+
+Tasks 1 to 9 are done, so skip prompts 1 to 3. Paste the setup block and then this:
+
+```
+Tasks 1 to 9 are merged on main. The plan has changed: LangGraph replaces our own work queue, and user
+control comes first. Read sections 8, 9 and 12 of docs/ARCHITECTURE.md again.
+
+Do tasks 10 and 11 as separate commits.
+- analyze, ask, search, status and the MCP tools must use services/indexing.py and SQLite. They still use
+  the old parser, so COBOL calls do not reach the user yet.
+- Start with a failing test: after `analyze` on a two-program COBOL sample, a query for the callers of the
+  second program returns the first one, with its line.
+- Use NetworkX for ordering, cycles and paths. Do not write graph algorithms.
+- The 17 Python role agents are removed in task 14. Do not port them; keep them working with the least
+  effort.
+- Expected output will change. List every changed file and the reason before you update it.
+```
+
+Then continue with prompt 5.
 
 ## 1. Foundation (tasks 1 to 4)
 
