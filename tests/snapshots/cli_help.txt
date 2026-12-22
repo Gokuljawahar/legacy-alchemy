@@ -15,7 +15,7 @@ Options:
 
 Commands:
   analyze   Parse SOURCE_DIR and build the code graph (deterministic, no LLM).
-  ask       Ask a question about the codebase — answered by specialist agents.
+  ask       Answer a question with graph facts and the matching lens...
   grammars  List and build the tree-sitter grammars used to parse legacy...
   info      Show project configuration and pipeline overview.
   init      Initialise a legacy-alchemy project (like git init).
@@ -47,7 +47,10 @@ Options:
 === legacy-alchemy ask
 Usage: main ask [OPTIONS] QUESTION
 
-  Ask a question about the codebase — answered by specialist agents.
+  Answer a question with graph facts and the matching lens checklists.
+
+  Each lens (security, QA, SRE and so on) lists the files and graph facts that
+  bear on it, then its checks and recommendations. No model is called.
 
   Examples:
     legacy-alchemy ask "How do I modernise the payment module?"
@@ -56,10 +59,10 @@ Usage: main ask [OPTIONS] QUESTION
     legacy-alchemy ask "List roles" --list-roles
 
 Options:
-  -r, --role TEXT          Ask a specific role agent (e.g. qa_engineer, sre,
+  -r, --role TEXT          Use one lens (e.g. qa_engineer, sre,
                            security_engineer).
-  -n, --max-roles INTEGER  Maximum number of agents to dispatch.  [default: 5]
-  -l, --list-roles         List all available role agents and exit.
+  -n, --max-roles INTEGER  Maximum number of lenses in one answer.  [default: 5]
+  -l, --list-roles         List all lenses and exit.
   --no-save                Print the answer but do not write a spec file.
   --help                   Show this message and exit.
 

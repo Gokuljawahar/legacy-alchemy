@@ -25,6 +25,7 @@ LAYERS = {
     "graph": 1,
     "store": 1,
     "cypher": 1,
+    "contracts": 1,  # Pydantic models; core stays standard library only
     "services": 2,
     "agents": 3,
     "cli": 4,
@@ -67,6 +68,18 @@ def test_every_module_has_a_layer() -> None:
         - set(LAYERS)
     )
     assert missing == [], "add the new package to LAYERS with its place"
+
+
+def test_core_never_imports_contracts() -> None:
+    """Contracts use Pydantic, so core, which imports only the standard
+    library, must not depend on them (ARCHITECTURE.md section 3)."""
+    offenders = [
+        f"{path.relative_to(SRC).as_posix()} -> {target}"
+        for path in sorted((SRC / "core").rglob("*.py"))
+        for target in _imports(path)
+        if _layer_of(target) == "contracts"
+    ]
+    assert offenders == []
 
 
 def test_no_module_imports_a_higher_layer() -> None:

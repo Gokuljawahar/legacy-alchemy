@@ -156,7 +156,7 @@ def test_the_parse_note_is_not_mistaken_for_an_agent_finding(
     project_with_broken_file: Path, runner: CliRunner
 ) -> None:
     """The note lives in agent_memory. `findings_for_topic` must not pick it up."""
-    from legacy_alchemy.agents.question import findings_for_topic
+    from legacy_alchemy.agents.lenses import findings_for_topic
 
     state = MigrationState()
     state.load(project_with_broken_file / ".legacy-alchemy")

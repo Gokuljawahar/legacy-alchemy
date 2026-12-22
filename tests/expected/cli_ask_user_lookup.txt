@@ -6,10 +6,21 @@ $ legacy-alchemy ask who calls get_user? --role backend_engineer
 
 Backend Engineer
 
-Concerns / findings
+Graph facts
 
- • No data model files detected — schema may be undocumented
- • No API surface files found — entry points unclear
+Project: 3 files, 17 lines, 1 file dependencies, 2 component(s)
+
+ • Data model files: 0 file(s)
+ • API surface files: 0 file(s)
+ • Hub files (most imported): 1 file(s): models.py (imported by 1)
+ • Migration files: 0 file(s)
+
+Checks
+
+ • [ ] If there are no data model files, the schema may be undocumented
+ • [ ] If there are no API surface files, the entry points are unclear
+ • [ ] If there are migration files, verify that the schema is up to date
+ • [ ] If a hub file is among the model or API files, changes there have wide impact
 
 Recommendations
 
@@ -17,10 +28,4 @@ Recommendations
  • Extract data access into a repository layer if not already present
  • Run all DB migrations in a transaction with a rollback plan
  • Pin ORM version and audit N+1 query patterns before migration
-
-Additional context
-
- • model_files: 0
- • api_files: 0
- • migration_files: 0
- • hub_files: ['models.py']
+ • If model files were found, rewrite them first: they anchor the schema
