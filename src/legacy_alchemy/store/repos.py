@@ -564,6 +564,28 @@ class SqliteDependencies(_Repo):
         ]
 
 
+# -- index generation -----------------------------------------------------------
+
+
+class SqliteGraphState(_Repo):
+    """A counter that every committed index bumps, so exports know they are old."""
+
+    def generation(self, project_id: int) -> int:
+        row = self._one(
+            "SELECT generation FROM graph_state WHERE project_id = ?", (project_id,)
+        )
+        return int(row["generation"]) if row else 0
+
+    def bump(self, project_id: int) -> int:
+        self._conn.execute(
+            "INSERT INTO graph_state (project_id, generation, status) "
+            "VALUES (?, 1, 'dirty') ON CONFLICT (project_id) DO UPDATE SET "
+            "generation = generation + 1, status = 'dirty'",
+            (project_id,),
+        )
+        return self.generation(project_id)
+
+
 # -- data stores ----------------------------------------------------------------
 
 

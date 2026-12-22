@@ -92,6 +92,11 @@ class DependencyRepo(Protocol):
     def for_project(self, project_id: int) -> list[DependencyRow]: ...
 
 
+class GraphStateRepo(Protocol):
+    def generation(self, project_id: int) -> int: ...
+    def bump(self, project_id: int) -> int: ...
+
+
 class DataStoreRepo(Protocol):
     def for_project(self, project_id: int) -> list[DataStoreRef]: ...
 
@@ -184,6 +189,8 @@ class Store(Protocol):
     @property
     def dependencies(self) -> DependencyRepo: ...
     @property
+    def graph_state(self) -> GraphStateRepo: ...
+    @property
     def tasks(self) -> TaskRepo: ...
     @property
     def runs(self) -> RunRepo: ...
@@ -207,6 +214,7 @@ __all__ = [
     "DataStoreRepo",
     "DecisionRepo",
     "DependencyRepo",
+    "GraphStateRepo",
     "EdgeRepo",
     "EntityRepo",
     "FileRepo",

@@ -86,17 +86,16 @@ def test_the_cobol_caller_reaches_agents_through_mcp(cobol_project: Path) -> Non
     assert used_by["used_by"] == ["PAYMAIN.cbl"]
 
 
-def test_every_read_but_cypher_works_without_relate(
+def test_every_read_works_without_the_relate_file(
     analysed_project: Path, runner: CliRunner
 ) -> None:
-    """R3.1: delete the relate export; every committed output except the Cypher
-    cases is unchanged, so none of them read it."""
+    """R3.1: delete the relate export; every committed output is unchanged.
+
+    The Cypher cases and the role lenses get a fresh export built from SQLite,
+    so nothing reads data that only relate holds."""
     from tests.test_expected_output import CASES, normalise
 
-    # The multi-agent lenses still run Cypher on relate; task 11 rebuilds that
-    # export from SQLite on demand and removes this exclusion.
-    lenses = {"cli_ask_max_roles", "cli_ask_multi_agent", "cli_ask_single_role"}
-    names = sorted(n for n in CASES if "cypher" not in n and n not in lenses)
+    names = sorted(CASES)
     before = {
         n: normalise(CASES[n](runner, analysed_project), analysed_project)
         for n in names

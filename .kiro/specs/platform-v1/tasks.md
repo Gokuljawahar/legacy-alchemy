@@ -28,7 +28,7 @@ One task per branch and pull request. **Done** means: tests written first where 
   - _Requirements: 2.5, 2.6_
 - [x] 10. `services/query.py`: search, callers, callees, impact and path from SQLite; switch `ask`, `search`, `status`, lenses and MCP reads to it
   - _Requirements: 3.1, 3.2_
-- [ ] 11. Reduce relate to an export behind `la_graph_cypher`, rebuilt when its generation is behind
+- [x] 11. Reduce relate to an export behind `la_graph_cypher`, rebuilt when its generation is behind
 - [ ] 12. Delete `parsing.py`, `resolver.py`, `graph/legacy.py` and `state.py`. Add the import-direction test. Correct catalog statuses for languages without queries.
 - [ ] 13. Benchmark on a public repository of at least 50,000 lines; record results and budgets in `docs/BENCHMARKS.md`
 

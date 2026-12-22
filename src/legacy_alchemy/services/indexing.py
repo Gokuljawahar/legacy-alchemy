@@ -120,6 +120,7 @@ def index_project(
         for gone in removed:
             store.files.delete(project.id, gone)
         _write(store, project.id, files, resolved, reg, sizes, cacheable)
+        store.graph_state.bump(project.id)
     stage("written")
     store.commit()
     stage("committed")

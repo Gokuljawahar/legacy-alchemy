@@ -14,7 +14,8 @@ being handed this object. Python symbols keep their old file-relative names
 there (`User`, not `models.User`). Call results also carry each edge's
 `resolution`, so a heuristic edge is never shown as fact.
 
-`cypher()` is the exception: Cypher runs on the relate export (task 11).
+`cypher()` runs on the relate export, which is rebuilt from SQLite whenever
+its generation is behind the index (cypher/relate_export.py).
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from typing import Any
 
 import networkx as nx
 
+from legacy_alchemy.cypher import relate_export
 from legacy_alchemy.store import Store, open_store
 from legacy_alchemy.store.models import EdgeRow, EntityRow, SourceFile
 
@@ -131,15 +133,11 @@ class QueryService:
         self._edges: list[EdgeRow] = store.edges.for_project(project_id)
         self._deps = store.dependencies.for_project(project_id)
         self._fg: nx.DiGraph | None = None
-        self._relate: Any = None
         self._legacy_dir = legacy_dir
 
     # -- lifecycle ------------------------------------------------------------
 
     def close(self) -> None:
-        if self._relate is not None:
-            self._relate.close()
-            self._relate = None
         if self._owns_store:
             self._owns_store = False
             self._store.close()
@@ -482,21 +480,87 @@ class QueryService:
         ]
         return self._grouped(found)
 
+    def graph_rows(self) -> dict[str, list[dict[str, Any]]]:
+        """The index in the shape of the Cypher export (cypher/relate_export.py)."""
+        files = []
+        for meta in self.all_files():
+            row = {k: meta[k] for k in meta if k not in ("symbols", "relative_path")}
+            files.append({"path": meta["relative_path"], **row})
+        symbols = [
+            {
+                "id": f"{e.path}::{self._local(e)}",
+                "path": e.path,
+                "name": e.name,
+                "qualname": self._local(e),
+                "kind": e.kind,
+                "start_line": e.start_line,
+                "end_line": e.end_line,
+            }
+            for path in sorted(self._files)
+            for e in self._symbols(path)
+        ]
+        imports = sorted(
+            {
+                (d.source_path, d.target_path)
+                for d in self._deps
+                if d.target_path is not None and d.target_path != d.source_path
+            }
+        )
+        includes: set[tuple[str, str]] = set()
+        grouped: dict[tuple[str, str, str, bool], list[int]] = {}
+        calls_total = calls_resolved = 0
+        for e in self._edges:
+            src = self._units.get(e.src_node_id)
+            dst = self._units.get(e.dst_node_id) if e.dst_node_id else None
+            if e.kind == "INCLUDES" and src and dst and src.path != dst.path:
+                includes.add((src.path, dst.path))
+            if e.kind != "CALLS":
+                continue
+            calls_total += 1
+            if src is None or dst is None or dst.kind == "module":
+                continue
+            calls_resolved += 1
+            module_call = src.kind == "module"
+            key_src = src.path if module_call else f"{src.path}::{self._local(src)}"
+            key = (
+                key_src,
+                f"{dst.path}::{self._local(dst)}",
+                e.resolution,
+                module_call,
+            )
+            grouped.setdefault(key, []).append(e.line)
+        calls: list[dict[str, Any]] = []
+        module_calls: list[dict[str, Any]] = []
+        for (s, d, r, module_call), lines in sorted(grouped.items()):
+            row = {
+                "src": s,
+                "dst": d,
+                "resolution": r,
+                "lines": sorted(set(lines)),
+                "count": len(lines),
+            }
+            (module_calls if module_call else calls).append(row)
+        return {
+            "files": files,
+            "symbols": symbols,
+            "imports": [{"src": a, "dst": b} for a, b in imports],
+            "includes": [{"src": a, "dst": b} for a, b in sorted(includes)],
+            "calls": calls,
+            "module_calls": module_calls,
+            "meta": [{"calls_total": calls_total, "calls_resolved": calls_resolved}],
+        }
+
     def cypher(
         self, statement: str, params: dict[str, Any] | None = None
     ) -> list[dict[str, Any]]:
-        """Read-only Cypher on the relate export (`la_graph_cypher`, the lenses)."""
-        if self._relate is None:
-            if self._legacy_dir is None:
-                raise NoIndex("no relate export for this query service")
-            from legacy_alchemy.graph import CodeGraph
-
-            graph = CodeGraph()
-            if not graph.load_readonly(self._legacy_dir):
-                raise NoIndex("the relate export has not been built")
-            self._relate = graph
-        rows: list[dict[str, Any]] = self._relate.cypher(statement, params or {})
-        return rows
+        """Read-only Cypher on the relate export, rebuilt first if it is behind."""
+        if self._legacy_dir is None:
+            raise NoIndex("Cypher needs the project's .legacy-alchemy folder")
+        path = self._legacy_dir / relate_export.GRAPH_FILE
+        generation = self._store.graph_state.generation(self._pid)
+        if relate_export.generation_of(path) != generation:
+            relate_export.build(path, self.graph_rows(), generation)
+        return relate_export.run(path, statement, params or {})
 
 
 def _order(u: UnitRef) -> tuple[str, int, str]:

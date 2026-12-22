@@ -34,7 +34,6 @@ from rich.progress import (
 from rich.table import Table
 
 from legacy_alchemy.agents import archaeologist, spec_writer
-from legacy_alchemy.graph import CodeGraph
 from legacy_alchemy.scanner import parse_problem, scan
 from legacy_alchemy.services.indexing import index_project
 from legacy_alchemy.services.query import open_query
@@ -94,8 +93,6 @@ def run_pipeline(
     # Modules a crashed run left half-done are processed again.
     state.reset_interrupted()
 
-    graph = CodeGraph()
-
     stages = [
         "Scanning source files",
         "Building dependency graph",
@@ -138,10 +135,6 @@ def run_pipeline(
         state.save(legacy_dir)
         with open_store(legacy_dir / DB_FILE) as store:
             index_project(store, source_root, project_root=legacy_dir.parent)
-        # relate stays as the export behind la_graph_cypher (task 11)
-        graph.load(legacy_dir)
-        graph.build(nodes)
-        graph.close()
         progress.update(task, advance=1, description=f"[green]✔[/]  {stages[1]}")
 
         # --- Stage 3: Register ---

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -163,7 +164,10 @@ def test_analyze_creates_state_db(tmp_path: Path) -> None:
     assert (project_root / ".legacy-alchemy" / "state.db").exists()
 
 
-def test_analyze_creates_graph_db(tmp_path: Path) -> None:
+def test_analyze_builds_the_index_and_cypher_builds_the_export(tmp_path: Path) -> None:
+    """Task 11: relate is only an export, made from SQLite when Cypher needs it."""
+    from legacy_alchemy import mcp_server as m
+
     project_root, src_dir = _setup_project(tmp_path)
     runner = CliRunner()
     orig = os.getcwd()
@@ -172,7 +176,14 @@ def test_analyze_creates_graph_db(tmp_path: Path) -> None:
         runner.invoke(main, ["analyze", str(src_dir)])
     finally:
         os.chdir(orig)
-    assert (project_root / ".legacy-alchemy" / "code.rl").exists()
+    legacy = project_root / ".legacy-alchemy"
+    assert (legacy / "state.db").exists()
+    assert not (legacy / "code.rl").exists()
+    out = json.loads(
+        m.la_graph_cypher(str(project_root), "MATCH (f:File) RETURN count(f) AS n")
+    )
+    assert out["rows"] == [{"n": 2}]
+    assert (legacy / "code.rl").exists()
 
 
 def test_analyze_leaves_modules_ready_for_llm(tmp_path: Path) -> None:

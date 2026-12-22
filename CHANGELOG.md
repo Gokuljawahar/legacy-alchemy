@@ -10,6 +10,8 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 
 - `analyze` indexes into SQLite, and `ask`, `analyze` and the MCP tools read from it. COBOL `CALL`, `PERFORM` and `COPY` and PowerBuilder calls now appear in callers, callees and `used_by`, each with its resolution (`exact`, `heuristic` or `unresolved`).
 
+- `.legacy-alchemy/code.rl` is now a rebuildable export used only for Cypher queries. It is created on the first query and refreshed after each `analyze`; deleting it is safe.
+
 ### Fixed
 
 - `init` no longer crashes when the target is on another Windows drive (#13, thanks @SARTH-SINGH).

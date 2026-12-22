@@ -25,6 +25,7 @@ from legacy_alchemy.store.repos import (
     SqliteEdges,
     SqliteEntities,
     SqliteFiles,
+    SqliteGraphState,
     SqliteProjects,
     SqliteRuns,
     SqliteTasks,
@@ -84,6 +85,7 @@ class SqliteStore:
         self.edges = SqliteEdges(conn, clock)
         self.data_stores = SqliteDataStores(conn, clock)
         self.dependencies = SqliteDependencies(conn, clock)
+        self.graph_state = SqliteGraphState(conn, clock)
         self.tasks = SqliteTasks(conn, clock)
         self.runs = SqliteRuns(conn, clock)
         self.decisions = SqliteDecisions(conn, clock)
