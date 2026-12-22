@@ -99,7 +99,10 @@ def run_init(
         action()
         console.print(f"  [green]✔[/]  {label}")
 
-    rel = os.path.relpath(cwd)
+    try:
+        rel = os.path.relpath(cwd)
+    except ValueError:
+        rel = str(cwd)
     console.print(
         Padding(
             Panel(
