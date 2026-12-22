@@ -10,7 +10,7 @@ One task per branch and pull request. **Done** means: tests written first where 
   - Add `.gitattributes` with `* text=auto eol=lf`, and mark `.db` fixtures binary (hash-based golden tests depend on LF).
   - Eight tests (listed in `docs/KIRO_PROMPTS.md`, prompt 1) still fail with UTF-8 mode and an LF checkout. Find the cause of each. Do not regenerate expected files to hide a difference.
   - _Requirements: 1.1, 1.2_
-- [ ] 2. Correct the `mcp` dependency
+- [x] 2. Correct the `mcp` dependency
   - The server does not import on `mcp` 1.30 although `>=1.0` is declared. On 2.4.0 the tool-schema snapshot differs. Choose a supported range and make the snapshot insensitive to cosmetic schema fields.
 - [ ] 3. Require CI on all three systems: remove `continue-on-error` from `.github/workflows/ci.yml`
 - [ ] 4. Make `install` safe: refuse to overwrite an unparseable `mcp.json`; handle spaces in the interpreter path; find `legacy-alchemy-mcp.exe`; remove the committed `/home/gokul/...` path from `.kiro/settings/mcp.json`

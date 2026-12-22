@@ -98,6 +98,34 @@ def test_greet_is_gone() -> None:
     assert "greet" not in main.commands
 
 
+def _without_schema_titles(schema: Any, in_properties: bool = False) -> Any:
+    """Drop the JSON Schema `title` keyword, keeping properties named "title".
+
+    Pydantic derives each title from the parameter name ("directory" becomes
+    "Directory"), so it carries no information. mcp 2.0 to 2.3 emit it and 2.4
+    does not; the snapshot should not depend on that.
+    """
+    if isinstance(schema, dict):
+        return {
+            key: _without_schema_titles(value, in_properties=key == "properties")
+            for key, value in schema.items()
+            if in_properties or key != "title"
+        }
+    if isinstance(schema, list):
+        return [_without_schema_titles(item) for item in schema]
+    return schema
+
+
+def test_schema_title_stripping_keeps_a_property_named_title() -> None:
+    schema = {
+        "title": "fArguments",
+        "properties": {"title": {"title": "Title", "type": "string"}},
+    }
+    assert _without_schema_titles(schema) == {
+        "properties": {"title": {"type": "string"}}
+    }
+
+
 def _mcp_tools_snapshot() -> str:
     from legacy_alchemy.mcp_server import mcp
 
@@ -110,7 +138,9 @@ def _mcp_tools_snapshot() -> str:
             {
                 "name": data["name"],
                 "description": data.get("description"),
-                "input_schema": data.get("input_schema") or data.get("inputSchema"),
+                "input_schema": _without_schema_titles(
+                    data.get("input_schema") or data.get("inputSchema")
+                ),
             }
         )
     rows.sort(key=lambda r: r["name"])
