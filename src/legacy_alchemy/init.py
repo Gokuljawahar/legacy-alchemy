@@ -42,6 +42,7 @@ def _write_config(cwd: Path, name: str, description: str) -> None:
         f"[alchemy]\n"
         f'version = "1"\n',
         encoding="utf-8",
+        newline="\n",
     )
 
 
@@ -57,6 +58,7 @@ def _write_ignore(cwd: Path) -> None:
             "dist/\n"
             "build/\n",
             encoding="utf-8",
+            newline="\n",
         )
 
 
@@ -104,6 +106,8 @@ def run_init(
     try:
         rel = os.path.relpath(cwd)
     except ValueError:
+        # Windows: the target is on another drive than the current directory,
+        # so there is no relative path. Show the absolute one.
         rel = str(cwd)
     console.print(
         Padding(

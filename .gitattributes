@@ -1,0 +1,9 @@
+# Golden tests hash file contents, so every checkout must use LF.
+* text=auto eol=lf
+
+# Binary fixtures: never convert line endings or diff as text.
+*.db binary
+*.sqlite binary
+*.so binary
+*.dll binary
+*.dylib binary

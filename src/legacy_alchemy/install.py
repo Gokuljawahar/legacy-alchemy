@@ -3,8 +3,10 @@
 What this does
 --------------
 1. Locates (or creates) .kiro/settings/mcp.json in the target workspace.
-2. Adds a 'legacy-alchemy' MCP server entry pointing at the installed
-   `legacy-alchemy-mcp` script in the active Python environment.
+2. Adds a 'legacy-alchemy' MCP server entry that runs the
+   `legacy-alchemy-mcp` command from PATH (or, with --absolute-path, this
+   environment's copy). Stops without writing if mcp.json cannot be parsed,
+   and backs up any file it changes.
 3. Creates .kiro/steering/legacy-alchemy.md so Kiro agents automatically
    know what tools are available without being told explicitly.
 4. Prints a clear summary of what was written and how to use it.
@@ -15,6 +17,7 @@ workspace, and writes the specs itself with la_spec_context / la_spec_write.
 
 from __future__ import annotations
 
+import datetime
 import json
 import shutil
 import sys
@@ -81,20 +84,74 @@ The `directory` argument is always the project root where `.legacy-alchemy/` liv
 """  # noqa: E501
 
 
-def _find_mcp_script() -> str:
-    """Return the absolute path to the legacy-alchemy-mcp script."""
-    # 1. Same directory as the current Python interpreter (venv)
-    script = Path(sys.executable).parent / "legacy-alchemy-mcp"
-    if script.exists():
-        return str(script)
+SERVER_NAME = "legacy-alchemy"
+SERVER_COMMAND = "legacy-alchemy-mcp"
 
-    # 2. PATH lookup
-    found = shutil.which("legacy-alchemy-mcp")
+
+class InstallError(Exception):
+    """Install stopped before changing any file."""
+
+
+def absolute_server_command() -> tuple[str, list[str]]:
+    """The server as an absolute command in the running environment.
+
+    Returned as (command, args) so a path containing spaces stays one argument.
+    """
+    # 1. Next to the running interpreter (a venv's bin/ or Scripts/). The
+    #    console script is legacy-alchemy-mcp.exe on Windows.
+    bindir = Path(sys.executable).parent
+    for name in (SERVER_COMMAND, f"{SERVER_COMMAND}.exe"):
+        script = bindir / name
+        if script.is_file():
+            return str(script), []
+
+    # 2. PATH lookup (shutil.which adds .exe on Windows)
+    found = shutil.which(SERVER_COMMAND)
     if found:
-        return found
+        return found, []
 
-    # 3. Fallback: use `python -m legacy_alchemy.mcp_server`
-    return f"{sys.executable} -m legacy_alchemy.mcp_server"
+    # 3. Fallback: run the module with this interpreter
+    return sys.executable, ["-m", "legacy_alchemy.mcp_server"]
+
+
+def _read_mcp_json(path: Path) -> dict[str, Any]:
+    """Parse an existing mcp.json, or raise InstallError if it is unusable."""
+    if not path.exists():
+        return {}
+    try:
+        # Editors on Windows often save JSON with a byte order mark; drop it.
+        data = json.loads(path.read_text(encoding="utf-8").removeprefix("\ufeff"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise InstallError(
+            f"{path} is not valid JSON ({exc}). Fix or remove it, then run "
+            "install again. Nothing was changed."
+        ) from exc
+    if not isinstance(data, dict) or not isinstance(data.get("mcpServers", {}), dict):
+        raise InstallError(
+            f'{path} must be a JSON object whose "mcpServers" is an object. '
+            "Fix or remove it, then run install again. Nothing was changed."
+        )
+    return data
+
+
+def _write_with_backup(path: Path, content: str) -> Path | None:
+    """Write *content* to *path*; keep the old content first if it differs.
+
+    Returns the backup path, or None when no backup was needed. The backup
+    name does not end in the original suffix, so hosts that load every
+    `*.md` or `*.json` in a folder do not pick it up.
+    """
+    backup: Path | None = None
+    if path.exists():
+        old = path.read_bytes()
+        if old == content.encode("utf-8"):
+            return None
+        stamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        backup = path.with_name(f"{path.name}.bak-{stamp}")
+        backup.write_bytes(old)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8", newline="\n")
+    return backup
 
 
 def _resolve_workspace(workspace: str | None) -> Path:
@@ -109,72 +166,73 @@ def _resolve_workspace(workspace: str | None) -> Path:
     return cwd
 
 
-def run_install(workspace: str | None, force: bool) -> None:
+def _report_write(path: Path, ws: Path, backup: Path | None) -> None:
+    console.print(f"  [green]✔[/]  Wrote [bold]{path.relative_to(ws)}[/]")
+    if backup is not None:
+        console.print(f"     [dim]previous content kept in {backup.relative_to(ws)}[/]")
+
+
+def run_install(
+    workspace: str | None, force: bool, absolute_path: bool = False
+) -> None:
     ws = _resolve_workspace(workspace)
     kiro_dir = ws / ".kiro"
-    settings_dir = kiro_dir / "settings"
-    steering_dir = kiro_dir / "steering"
-    mcp_json_path = settings_dir / "mcp.json"
-    steering_path = steering_dir / "legacy-alchemy.md"
+    mcp_json_path = kiro_dir / "settings" / "mcp.json"
+    steering_path = kiro_dir / "steering" / "legacy-alchemy.md"
 
-    mcp_script = _find_mcp_script()
+    # Read and check everything before writing anything (R4.2).
+    existing = _read_mcp_json(mcp_json_path)
+
+    if absolute_path:
+        cmd, args = absolute_server_command()
+    else:
+        # A bare command on PATH keeps the file portable and committable (R4.5).
+        cmd, args = SERVER_COMMAND, []
 
     console.print()
     console.print(f"  [dim]Workspace :[/] {ws}")
-    console.print(f"  [dim]MCP script:[/] {mcp_script}")
+    console.print(f"  [dim]MCP server:[/] {' '.join([cmd, *args])}")
     console.print()
+    if not absolute_path and shutil.which(SERVER_COMMAND) is None:
+        console.print(
+            f"  [yellow]⚠[/]  {SERVER_COMMAND} is not on PATH, so Kiro may not find "
+            "it. Install with pipx or `uv tool install`, or rerun with "
+            "--absolute-path to use this environment's copy."
+        )
 
     # ------------------------------------------------------------------
     # 1.  .kiro/settings/mcp.json
     # ------------------------------------------------------------------
-    settings_dir.mkdir(parents=True, exist_ok=True)
-
-    existing: dict[str, Any] = {}
-    if mcp_json_path.exists():
-        try:
-            existing = json.loads(mcp_json_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            existing = {}
-
     servers: dict[str, Any] = existing.setdefault("mcpServers", {})
 
-    if "legacy-alchemy" in servers and not force:
+    if SERVER_NAME in servers and not force:
         console.print(
             "  [yellow]⚠[/]  [bold]legacy-alchemy[/] already in mcp.json — skipping "
             "(use --force to overwrite)"
         )
     else:
-        # Build the command: split if it's a python -m invocation
-        parts = mcp_script.split()
-        if len(parts) > 1:
-            cmd, *args = parts
-        else:
-            cmd, args = mcp_script, []
-
-        servers["legacy-alchemy"] = {
+        servers[SERVER_NAME] = {
             "command": cmd,
             "args": args,
             "env": {},
             "disabled": False,
         }
-        mcp_json_path.write_text(
-            json.dumps(existing, indent=2) + "\n", encoding="utf-8"
+        backup = _write_with_backup(
+            mcp_json_path, json.dumps(existing, indent=2) + "\n"
         )
-        console.print(f"  [green]✔[/]  Wrote [bold]{mcp_json_path.relative_to(ws)}[/]")
+        _report_write(mcp_json_path, ws, backup)
 
     # ------------------------------------------------------------------
     # 2.  .kiro/steering/legacy-alchemy.md
     # ------------------------------------------------------------------
-    steering_dir.mkdir(parents=True, exist_ok=True)
-
     if steering_path.exists() and not force:
         console.print(
             "  [yellow]⚠[/]  Steering file already exists — skipping (use --force to "
             "overwrite)"
         )
     else:
-        steering_path.write_text(STEERING_CONTENT, encoding="utf-8")
-        console.print(f"  [green]✔[/]  Wrote [bold]{steering_path.relative_to(ws)}[/]")
+        backup = _write_with_backup(steering_path, STEERING_CONTENT)
+        _report_write(steering_path, ws, backup)
 
     # ------------------------------------------------------------------
     # 3.  Summary panel

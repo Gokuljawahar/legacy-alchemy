@@ -3,7 +3,8 @@
 Every edge carries a `resolution` label and a short `reason` code. The labels
 mean:
 
-- `exact`: Python's own name-binding rules determine the target. The same
+- `exact`: the language's own rules determine the target (Python name
+  binding, COBOL PERFORM scope, PowerBuilder ancestor lookup). The same
   source always means the same target, whatever is true at run time.
 - `heuristic`: a likely target, chosen by a stated rule that can be wrong
   (unique name in the project, approximate MRO, a local module that shadows the
@@ -19,12 +20,17 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from legacy_alchemy.parsers.base import Diagnostic, Entity
 
+if TYPE_CHECKING:
+    from legacy_alchemy.graph.resolver.data import Access
+
 Resolution = Literal["exact", "heuristic", "unresolved"]
-EdgeKind = Literal["DEFINES", "IMPORTS", "INHERITS", "CALLS"]
+#: INCLUDES is a textual include (COBOL COPY); the store accepts it from
+#: migration 0004 (task 8).
+EdgeKind = Literal["DEFINES", "IMPORTS", "INHERITS", "CALLS", "INCLUDES"]
 ParseStatus = Literal["parsed", "partial", "unparsed"]
 DependencyKind = Literal["internal", "stdlib", "third_party", "unresolved"]
 
@@ -148,6 +154,8 @@ class ResolvedProject:
     dependencies: tuple[Dependency, ...]
     #: parse diagnostics by file, so partial files can be explained
     diagnostics: Mapping[str, tuple[Diagnostic, ...]]
+    #: data accesses (graph.resolver.data.Access); ACCESSES edges in the store
+    accesses: tuple[Access, ...] = ()
 
     def node(self, node_id: str) -> Node:
         for n in self.nodes:
@@ -164,4 +172,9 @@ class ResolvedProject:
                 path: [d.to_dict() for d in diags]
                 for path, diags in sorted(self.diagnostics.items())
             },
+            **(
+                {"accesses": [a.to_dict() for a in self.accesses]}
+                if self.accesses
+                else {}
+            ),
         }

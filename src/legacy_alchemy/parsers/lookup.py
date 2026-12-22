@@ -9,6 +9,7 @@ import dataclasses
 import hashlib
 from pathlib import PurePosixPath
 
+from legacy_alchemy import grammars
 from legacy_alchemy.parsers.base import ParsedFile
 from legacy_alchemy.parsers.languages._extensions import EXTENSION_LANGUAGES
 from legacy_alchemy.parsers.registry import ParserRegistry, default_registry
@@ -20,7 +21,16 @@ def language_for(path: str, registry: ParserRegistry | None = None) -> str | Non
     parser = reg.get_parser_for(path)
     if parser is not None:
         return parser.language
-    return EXTENSION_LANGUAGES.get(PurePosixPath(path).suffix.lower())
+    suffix = PurePosixPath(path).suffix.lower()
+    known = EXTENSION_LANGUAGES.get(suffix)
+    if known is not None:
+        return known
+    # Catalog languages without a parser (copybooks, JCL ...) are still listed,
+    # so their files exist as nodes (a COPY can then resolve to one).
+    for spec in sorted(grammars.catalog().languages.values(), key=lambda s: s.id):
+        if suffix in (e.lower() for e in spec.extensions):
+            return spec.id
+    return None
 
 
 def parse_bytes(

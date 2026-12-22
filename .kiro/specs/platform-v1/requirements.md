@@ -5,7 +5,7 @@ Design: #[[file:docs/ARCHITECTURE.md]]. This spec replaces tasks T7 to T21 of `l
 ## R1 Platform
 1. The CLI and MCP server SHALL work on Linux, macOS and Windows with Python 3.11+.
 2. All text files the tool writes SHALL be UTF-8 with an explicit encoding argument.
-3. The package SHALL NOT depend on an LLM SDK or call an LLM endpoint.
+3. Our code SHALL NOT import an LLM SDK or call an LLM endpoint. Hosted tracing in LangGraph SHALL be off unless the user opts in.
 
 ## R2 Indexing
 1. Every language SHALL produce the single model in `core/model.py`.
@@ -33,15 +33,25 @@ Design: #[[file:docs/ARCHITECTURE.md]]. This spec replaces tasks T7 to T21 of `l
 3. The system SHALL trace a rule to its source, capability, tasks and tests.
 4. Every accepted rule SHALL belong to a capability or be excluded with a reason before a plan can be approved.
 
-## R6 Coordination
-1. Two workers SHALL never hold the same work item at the same time.
-2. WHEN a lease expires, the item SHALL return to the queue and submissions with the old lease SHALL be rejected.
-3. Submissions SHALL be validated against the agent's contract, and errors SHALL name the failing field.
-4. An agent run SHALL NOT review its own output.
-5. After three failed submissions or two rejected reviews, an item SHALL need a human.
-6. Approval SHALL NOT be available as an MCP tool.
+## R6 Workflow
+1. The workflow SHALL run on LangGraph, with no custom queue or lease code.
+2. The number of agents running at once SHALL NOT exceed `--workers`.
+3. WHEN a run is resumed after a crash, finished modules SHALL NOT be processed again.
+4. Agent output SHALL be validated against its contract, and errors SHALL name the failing field.
+5. An agent run SHALL NOT review its own output.
+6. After three invalid outputs or two rejected reviews, a module SHALL need a human, and the rest of the run SHALL continue.
+7. Approval SHALL NOT be available as an MCP tool.
+8. Agents SHALL run with the least access their role needs.
 
 ## R7 Migration
 1. The Migrator SHALL only work on an approved task.
 2. IF a diff leaves the task's scope, THEN verification SHALL fail.
 3. A task SHALL be `done` only with a passing Verifier run that states its evidence level.
+
+## R8 User control
+1. `status` SHALL show the stage, the state of every module and the next approval.
+2. `estimate` SHALL show a cost range and its assumptions before any agent starts.
+3. The system SHALL record usage per stage, module and agent. Unreported usage SHALL be shown as unknown.
+4. WHEN the budget is reached, no new agent SHALL start.
+5. `impact` SHALL separate certain from likely effects and SHALL state what it cannot see.
+6. Every approval, rejection and change SHALL be recorded with its author, time and reason.

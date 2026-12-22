@@ -29,7 +29,23 @@ from legacy_alchemy.parsers.registry import all_parsers
 FIXTURES = Path(__file__).parent / "fixtures"
 
 PARSERS = all_parsers()
-parsers = pytest.mark.parametrize("parser", PARSERS, ids=lambda p: p.language)
+
+
+def _param(parser: LanguageParser) -> Any:
+    # A query-driven parser needs its tree-sitter grammar built on this machine
+    # (`legacy-alchemy grammars build <lang>`); CI does not build them yet.
+    available = getattr(parser, "available", True)
+    return pytest.param(
+        parser,
+        id=parser.language,
+        marks=pytest.mark.skipif(
+            not available,
+            reason=f"{parser.language}: {getattr(parser, 'load_error', '')}",
+        ),
+    )
+
+
+parsers = pytest.mark.parametrize("parser", [_param(p) for p in PARSERS])
 
 
 def _fixture(parser: LanguageParser, stem: str) -> tuple[Path, Path]:
@@ -47,7 +63,7 @@ def _fixture(parser: LanguageParser, stem: str) -> tuple[Path, Path]:
 
 
 def _parse(parser: LanguageParser, source_file: Path) -> ParsedFile:
-    return parser.parse_file(source_file.name, source_file.read_text())
+    return parser.parse_file(source_file.name, source_file.read_text(encoding="utf-8"))
 
 
 def test_at_least_one_parser_is_registered() -> None:
@@ -68,13 +84,15 @@ def test_output_matches_expected_file(parser: LanguageParser, stem: str) -> None
     actual = _parse(parser, source_file).to_dict()
     if os.environ.get("UPDATE_SNAPSHOTS"):
         expected_file.write_text(
-            json.dumps(actual, indent=1, ensure_ascii=False) + "\n"
+            json.dumps(actual, indent=1, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+            newline="\n",
         )
         return
     assert expected_file.exists(), (
         f"missing {expected_file.name}; run with UPDATE_SNAPSHOTS=1"
     )
-    assert actual == json.loads(expected_file.read_text())
+    assert actual == json.loads(expected_file.read_text(encoding="utf-8"))
 
 
 @parsers
@@ -152,7 +170,7 @@ def test_parse_does_not_read_the_file_system(
 ) -> None:
     """Everything a parser needs arrives as arguments."""
     source_file, _ = _fixture(parser, "basic")
-    source = source_file.read_text()
+    source = source_file.read_text(encoding="utf-8")
 
     def no_open(*args: Any, **kwargs: Any) -> None:
         raise AssertionError("parser opened a file")

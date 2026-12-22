@@ -38,7 +38,6 @@ produces the ``imports`` / ``calls`` facts consumed by ``resolver``.
 from __future__ import annotations
 
 import ast
-import re
 from dataclasses import asdict, dataclass, field
 from functools import cache
 from pathlib import Path
@@ -47,6 +46,7 @@ from typing import Any
 from tree_sitter import Node, Query, QueryCursor, QueryError
 
 from legacy_alchemy import grammars
+from legacy_alchemy.parsers.query_driven import sql_tables
 
 MODULE_SCOPE = "<module>"
 
@@ -140,45 +140,8 @@ def _text(node: Node) -> str:
     return (node.text or b"").decode("utf-8", errors="replace")
 
 
-_SQL_STRING = re.compile(r"'(?:[^']|'')*'")
-_SQL_NAME = r'"?[A-Za-z_#@$][\w#@$]*"?(?:\s*\.\s*"?[A-Za-z_#@$][\w#@$]*"?)?'
-_SQL_TABLE = re.compile(
-    r"\b(FROM|JOIN|INTO|UPDATE)\s+("
-    + _SQL_NAME
-    + r"(?:\s*(?:\w+\s*)?,\s*"
-    + _SQL_NAME
-    + r")*)",
-    re.I,
-)
-_SQL_LIST_ITEM = re.compile(_SQL_NAME)
-_SQL_NOT_TABLES = {"SELECT", "DUAL", "WHERE", "SET", "VALUES"}
-
-
-def _sql_tables(sql: str, statement_op: str) -> list[tuple[str, str, int]]:
-    """Tables named in SQL text: (table, op, line offset within *sql*).
-
-    Deterministic and approximate: FROM/JOIN -> read (delete in a DELETE),
-    INTO -> write (skipped for SELECT … INTO :host-variables), UPDATE -> update.
-    Comma lists after FROM are split; aliases are dropped."""
-    text = _SQL_STRING.sub(lambda m: " " * len(m.group(0)), sql)  # keep offsets
-    out: list[tuple[str, str, int]] = []
-    for m in _SQL_TABLE.finditer(text):
-        kw = m.group(1).upper()
-        if kw == "INTO" and statement_op == "read":
-            continue  # SELECT … INTO :var is host variables
-        op = {"FROM": "read", "JOIN": "read", "INTO": "write", "UPDATE": "update"}[kw]
-        if kw == "FROM" and statement_op == "delete":
-            op = "delete"
-        items = [m.group(2)] if kw != "FROM" else m.group(2).split(",")
-        line = text.count("\n", 0, m.start(2))
-        for item in items:
-            first = _SQL_LIST_ITEM.search(item)
-            if not first:
-                continue
-            name = re.sub(r'\s|"', "", first.group(0))
-            if name.upper() not in _SQL_NOT_TABLES:
-                out.append((name, op, line))
-    return out
+# Moved to the query-driven engine; kept under this name for existing callers.
+_sql_tables = sql_tables
 
 
 @cache

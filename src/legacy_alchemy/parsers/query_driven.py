@@ -1,0 +1,610 @@
+"""One parser for every tree-sitter language, driven by its query file.
+
+The grammar turns source into a syntax tree; `languages/queries/<lang>.scm`
+says which nodes are units, calls, includes, data accesses and constants. This
+module runs the query and turns the captures into `core.model` facts. It holds
+no language-specific code, so a language is added with a catalog entry, a
+query file and fixtures (R2.2).
+
+Capture names (shared with the older `parsing.py` until task 12 removes it):
+
+  @definition.<kind> + @name        a unit of code; <kind> is the Unit.kind
+  @definition.<kind>.header + @name a unit whose body is the following siblings
+                                    (COBOL paragraphs, PowerBuilder controls);
+                                    it ends before the next header of the same
+                                    or an outer kind (outer = earlier pattern)
+  @reference.call[.<scope>] + @name call; scope = local | program | any
+  @reference.include + @name        textual include (COPY, SQL INCLUDE)
+  @reference.inherit + @name        ancestor of the enclosing unit (Unit.bases)
+  @reference.data.<kind>.<op> + @name
+                                    data access; op = read | write | update |
+                                    delete | access
+  @reference.data.sql.<op> + @name  SQL text; tables are taken from it
+  @qualifier                        schema or object before the name
+  @variable                         on the @name node: the target is a data
+                                    item whose value names it (CALL WS-PGM)
+  @constant.name + @constant.value  an initial value (COBOL VALUE 'X')
+  @binding.target [+ @binding.value] a statement that may change a data item;
+                                    value only when it is a literal (MOVE 'X')
+  @module.name                      ignored: the program or object unit
+                                    already carries the name
+  @_anything                        helper for predicates, ignored
+
+Names are normalised (quotes and a trailing period removed, upper-cased for
+case-insensitive languages); `Unit.spelling` keeps the text as written.
+A target written as a string literal gets form "literal".
+
+Every file gets a `module` unit for the whole file, whose qualified name is
+the file's path. References outside any other unit belong to it.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, replace
+from pathlib import PurePosixPath
+from typing import Any, ClassVar
+
+from tree_sitter import Node, Query, QueryCursor
+
+from legacy_alchemy import grammars
+from legacy_alchemy.core.model import (
+    CallScope,
+    CallSite,
+    DataAccess,
+    DataOp,
+    DataStore,
+    Diagnostic,
+    Include,
+    ParsedFile,
+    Span,
+    TargetForm,
+    Unit,
+    ValueBinding,
+)
+
+#: More syntax errors than this in one file are summarised in one diagnostic.
+MAX_ERROR_DIAGNOSTICS = 20
+
+_QUOTES = "'\"`"
+
+
+def normalise(text: str, case_insensitive: bool) -> str:
+    s = text.strip().strip(_QUOTES).strip().rstrip(".").strip()
+    return s.upper() if case_insensitive else s
+
+
+def _spelling(text: str) -> str:
+    return text.strip().strip(_QUOTES).strip().rstrip(".").strip()
+
+
+def _text(node: Node) -> str:
+    return (node.text or b"").decode("utf-8", errors="replace")
+
+
+def _is_literal(node: Node) -> bool:
+    """True for a string constant or the content inside one."""
+    for n in (node, node.parent):
+        if n is not None and "string" in n.type:
+            return True
+    return _text(node)[:1] in _QUOTES and len(_text(node)) > 1
+
+
+# ---------------------------------------------------------------------------
+# SQL tables (moved from parsing.py, which now imports it)
+# ---------------------------------------------------------------------------
+
+_SQL_STRING = re.compile(r"'(?:[^']|'')*'")
+_SQL_NAME = r'"?[A-Za-z_#@$][\w#@$]*"?(?:\s*\.\s*"?[A-Za-z_#@$][\w#@$]*"?)?'
+_SQL_TABLE = re.compile(
+    r"\b(FROM|JOIN|INTO|UPDATE)\s+("
+    + _SQL_NAME
+    + r"(?:\s*(?:\w+\s*)?,\s*"
+    + _SQL_NAME
+    + r")*)",
+    re.I,
+)
+_SQL_LIST_ITEM = re.compile(_SQL_NAME)
+_SQL_NOT_TABLES = {"SELECT", "DUAL", "WHERE", "SET", "VALUES"}
+
+
+def sql_tables(sql: str, statement_op: str) -> list[tuple[str, str, int]]:
+    """Tables named in SQL text: (table, op, line offset within *sql*).
+
+    Deterministic and approximate: FROM/JOIN -> read (delete in a DELETE),
+    INTO -> write (skipped for SELECT … INTO :host-variables), UPDATE -> update.
+    Comma lists after FROM are split; aliases are dropped."""
+    text = _SQL_STRING.sub(lambda m: " " * len(m.group(0)), sql)  # keep offsets
+    out: list[tuple[str, str, int]] = []
+    for m in _SQL_TABLE.finditer(text):
+        kw = m.group(1).upper()
+        if kw == "INTO" and statement_op == "read":
+            continue  # SELECT … INTO :var is host variables
+        op = {"FROM": "read", "JOIN": "read", "INTO": "write", "UPDATE": "update"}[kw]
+        if kw == "FROM" and statement_op == "delete":
+            op = "delete"
+        items = [m.group(2)] if kw != "FROM" else m.group(2).split(",")
+        line = text.count("\n", 0, m.start(2))
+        for item in items:
+            first = _SQL_LIST_ITEM.search(item)
+            if not first:
+                continue
+            name = re.sub(r'\s|"', "", first.group(0))
+            if name.upper() not in _SQL_NOT_TABLES:
+                out.append((name, op, line))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Intermediate records (byte positions are needed until scopes are known)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class _Def:
+    start: int
+    end: int
+    kind: str
+    name: str
+    spelling: str
+    start_line: int
+    end_line: int
+
+
+@dataclass
+class _Ref:
+    byte: int
+    kind: str  # call | include | inherit | data | binding
+    target: str
+    line: int
+    form: TargetForm = "name"
+    scope: CallScope = "any"
+    qualifier: str | None = None
+    store_kind: str = ""
+    op: DataOp = "access"
+    value: str | None = None
+    initial: bool = True
+
+
+_CALL_SCOPES: dict[str, CallScope] = {
+    "local": "local",
+    "program": "program",
+    "any": "any",
+}
+_DATA_OPS: dict[str, DataOp] = {
+    "read": "read",
+    "write": "write",
+    "update": "update",
+    "delete": "delete",
+    "access": "access",
+}
+
+
+class QueryDrivenParser:
+    """Parser for one catalog language that has a grammar and a query file.
+
+    Subclasses set `language_id`; `parsers/languages/catalog_languages.py`
+    creates one per catalog entry. The grammar and query are loaded when the
+    parser is created, so `parse_file` reads nothing but its arguments.
+    """
+
+    language_id: ClassVar[str]
+    language: ClassVar[str]
+    extensions: ClassVar[tuple[str, ...]]
+    version: ClassVar[str] = "1"
+
+    def __init__(self) -> None:
+        self._spec = grammars.catalog().languages[self.language_id]
+        self._parser: Any = None
+        self._query: Query | None = None
+        self.load_error = ""
+        self._load()
+
+    # -- loading ------------------------------------------------------------
+
+    def _load(self) -> None:
+        spec = self._spec
+        if self._query is not None:
+            return
+        if not spec.grammar or not spec.query:
+            self.load_error = f"{spec.id} has no grammar or query in the catalog"
+            return
+        try:
+            grammar = grammars.catalog().grammars[spec.grammar]
+            if not grammars.is_built(grammar):
+                self.load_error = (
+                    f"grammar {spec.grammar!r} is not built; run "
+                    f"`legacy-alchemy grammars build {spec.id}`"
+                )
+                return
+            self._parser = grammars.parser_for(spec.grammar)
+            path = grammars.QUERIES_DIR / spec.query
+            self._query = Query(
+                grammars.load_language(spec.grammar),
+                path.read_text(encoding="utf-8"),
+            )
+            self.load_error = ""
+        except Exception as exc:  # grammar or query broken: report, never raise
+            self.load_error = f"{type(exc).__name__}: {exc}"
+
+    @property
+    def available(self) -> bool:
+        return self._query is not None
+
+    # -- parsing ------------------------------------------------------------
+
+    def parse_file(self, relative_path: str, source: str) -> ParsedFile:
+        lines = source.count("\n") + 1
+        module = Unit(
+            kind="module",
+            name=PurePosixPath(relative_path).stem,
+            qualified_name=relative_path,
+            span=Span(relative_path, 1, lines),
+            parent=None,
+        )
+        base = ParsedFile(
+            path=relative_path,
+            language=self.language,
+            lines=lines,
+            entities=(module,),
+        )
+        self._load()
+        if self._query is None or self._parser is None:
+            return replace(
+                base,
+                diagnostics=(Diagnostic(relative_path, None, self.load_error),),
+            )
+        try:
+            return self._extract(base, module, source.encode("utf-8"))
+        except Exception as exc:  # malformed input must not raise
+            return replace(
+                base,
+                diagnostics=(
+                    Diagnostic(relative_path, None, f"{type(exc).__name__}: {exc}"),
+                ),
+            )
+
+    def _extract(self, base: ParsedFile, module: Unit, source: bytes) -> ParsedFile:
+        assert self._query is not None
+        ci = self._spec.case_insensitive
+        path = base.path
+        tree = self._parser.parse(source)
+
+        defs: list[_Def] = []
+        headers: list[tuple[Node, str, str, str, int]] = []
+        refs: list[_Ref] = []
+
+        for pattern, caps in QueryCursor(self._query).matches(tree.root_node):
+            names = caps.get("name", [])
+            name_node = names[0] if names else None
+            qual_nodes = caps.get("qualifier", [])
+            qualifier = normalise(_text(qual_nodes[0]), ci) if qual_nodes else None
+            is_variable = bool(caps.get("variable"))
+            for cap, nodes in caps.items():
+                if cap in ("name", "qualifier", "variable", "module.name"):
+                    continue
+                if cap.startswith("_") or cap == "constant.value":
+                    continue
+                node = nodes[0]
+                if cap == "binding.value":
+                    continue
+                if cap == "binding.target":
+                    values = caps.get("binding.value", [])
+                    refs.append(
+                        _Ref(
+                            node.start_byte,
+                            "binding",
+                            normalise(_text(node), ci),
+                            node.start_point[0] + 1,
+                            value=normalise(_text(values[0]), ci) if values else None,
+                            initial=False,
+                        )
+                    )
+                    continue
+                if cap == "constant.name":
+                    values = caps.get("constant.value", [])
+                    if values:
+                        refs.append(
+                            _Ref(
+                                node.start_byte,
+                                "binding",
+                                normalise(_text(node), ci),
+                                node.start_point[0] + 1,
+                                value=normalise(_text(values[0]), ci),
+                            )
+                        )
+                    continue
+                if name_node is None:
+                    continue
+                raw = _text(name_node)
+                target = normalise(raw, ci)
+                if not target:
+                    continue
+                line = name_node.start_point[0] + 1
+                form: TargetForm = (
+                    "literal"
+                    if _is_literal(name_node)
+                    else ("variable" if is_variable else "name")
+                )
+                parts = cap.split(".")
+                if parts[0] == "definition" and len(parts) >= 2:
+                    if parts[-1] == "header":
+                        headers.append(
+                            (node, parts[1], target, _spelling(raw), pattern)
+                        )
+                    else:
+                        defs.append(
+                            _Def(
+                                node.start_byte,
+                                node.end_byte,
+                                parts[1],
+                                target,
+                                _spelling(raw),
+                                node.start_point[0] + 1,
+                                node.end_point[0] + 1,
+                            )
+                        )
+                elif parts[:2] == ["reference", "call"]:
+                    scope = _CALL_SCOPES.get(parts[2] if len(parts) > 2 else "any")
+                    refs.append(
+                        _Ref(
+                            name_node.start_byte,
+                            "call",
+                            target,
+                            line,
+                            form=form,
+                            scope=scope or "any",
+                            qualifier=qualifier,
+                        )
+                    )
+                elif parts[:2] == ["reference", "include"]:
+                    refs.append(
+                        _Ref(name_node.start_byte, "include", target, line, form=form)
+                    )
+                elif parts[:2] == ["reference", "inherit"]:
+                    refs.append(_Ref(name_node.start_byte, "inherit", target, line))
+                elif parts[:3] == ["reference", "data", "sql"]:
+                    op = parts[3] if len(parts) > 3 else "read"
+                    for table, table_op, offset in sql_tables(raw, op):
+                        schema, _, table_name = table.rpartition(".")
+                        refs.append(
+                            _Ref(
+                                name_node.start_byte,
+                                "data",
+                                normalise(table_name, ci),
+                                line + offset,
+                                qualifier=normalise(schema, ci) if schema else None,
+                                store_kind="table",
+                                op=_DATA_OPS[table_op],
+                            )
+                        )
+                elif parts[:2] == ["reference", "data"]:
+                    refs.append(
+                        _Ref(
+                            name_node.start_byte,
+                            "data",
+                            target,
+                            line,
+                            form=form,
+                            qualifier=qualifier,
+                            store_kind=parts[2] if len(parts) > 2 else "unknown",
+                            op=_DATA_OPS.get(parts[3] if len(parts) > 3 else "access")
+                            or "access",
+                        )
+                    )
+
+        defs.extend(_header_extents(headers))
+        units, spans = _nest(defs, module, path)
+        return replace(
+            base,
+            entities=_with_bases(units, spans, refs, module),
+            calls=_calls(refs, spans, module),
+            includes=_includes(refs, spans, module),
+            data_accesses=_data_accesses(refs, spans, module),
+            bindings=_bindings(refs, spans, module),
+            diagnostics=_syntax_diagnostics(tree.root_node, path),
+        )
+
+
+# ---------------------------------------------------------------------------
+# Units and scopes
+# ---------------------------------------------------------------------------
+
+
+def _header_extents(
+    headers: list[tuple[Node, str, str, str, int]],
+) -> list[_Def]:
+    """Give header-only definitions an extent: from the header to just before
+    the next sibling header of the same or an outer kind. Outer kinds are the
+    ones whose pattern comes first in the .scm file."""
+    if not headers:
+        return []
+    rank: dict[str, int] = {}
+    for _n, kind, _name, _sp, pattern in headers:
+        rank[kind] = min(rank.get(kind, pattern), pattern)
+    by_parent: dict[int, list[tuple[Node, str, str, str, int]]] = {}
+    for h in headers:
+        parent = h[0].parent
+        by_parent.setdefault(parent.id if parent else -1, []).append(h)
+
+    out: list[_Def] = []
+    for group in by_parent.values():
+        parent = group[0][0].parent
+        siblings = list(parent.children) if parent else [group[0][0]]
+        index = {c.id: i for i, c in enumerate(siblings)}
+        group.sort(key=lambda h: h[0].start_byte)
+        for gi, (node, kind, name, spelling, _p) in enumerate(group):
+            last = siblings[-1]
+            for nxt, nkind, _, _sp, _p2 in group[gi + 1 :]:
+                if rank[nkind] <= rank[kind]:
+                    last = siblings[index[nxt.id] - 1]
+                    break
+            out.append(
+                _Def(
+                    node.start_byte,
+                    last.end_byte,
+                    kind,
+                    name,
+                    spelling,
+                    node.start_point[0] + 1,
+                    last.end_point[0] + 1,
+                )
+            )
+    return out
+
+
+_SpanIndex = list[tuple[int, int, str]]  # (start_byte, end_byte, qualified_name)
+
+
+def _nest(defs: list[_Def], module: Unit, path: str) -> tuple[list[Unit], _SpanIndex]:
+    """Units in source order, each nested in the innermost unit containing it.
+
+    A name defined twice in one parent gets `#2`, `#3` (ARCHITECTURE.md 4)."""
+    seen: set[tuple[int, int, str]] = set()
+    defs.sort(key=lambda d: (d.start, -d.end))
+    stack: list[tuple[int, str]] = []
+    units: list[Unit] = [module]
+    spans: _SpanIndex = []
+    taken: set[str] = {module.qualified_name}
+    for d in defs:
+        if (d.start, d.end, d.name) in seen:
+            continue
+        seen.add((d.start, d.end, d.name))
+        while stack and stack[-1][0] <= d.start:
+            stack.pop()
+        parent = stack[-1][1] if stack else None
+        qname = f"{parent}.{d.name}" if parent else d.name
+        unique, n = qname, 1
+        while unique in taken:
+            n += 1
+            unique = f"{qname}#{n}"
+        taken.add(unique)
+        units.append(
+            Unit(
+                kind=d.kind,
+                name=d.name,
+                qualified_name=unique,
+                span=Span(path, d.start_line, d.end_line),
+                parent=parent or module.qualified_name,
+                spelling=d.spelling if d.spelling != d.name else None,
+            )
+        )
+        stack.append((d.end, unique))
+        spans.append((d.start, d.end, unique))
+    return units, spans
+
+
+def _enclosing(byte: int, spans: _SpanIndex, module: Unit) -> str:
+    best: tuple[int, str] | None = None
+    for s, e, q in spans:
+        if s <= byte < e and (best is None or e - s < best[0]):
+            best = (e - s, q)
+    return best[1] if best else module.qualified_name
+
+
+def _with_bases(
+    units: list[Unit], spans: _SpanIndex, refs: list[_Ref], module: Unit
+) -> tuple[Unit, ...]:
+    bases: dict[str, list[str]] = {}
+    for r in refs:
+        if r.kind == "inherit":
+            owner = bases.setdefault(_enclosing(r.byte, spans, module), [])
+            if r.target not in owner:
+                owner.append(r.target)
+    return tuple(
+        replace(u, bases=tuple(bases[u.qualified_name]))
+        if u.qualified_name in bases
+        else u
+        for u in units
+    )
+
+
+def _calls(refs: list[_Ref], spans: _SpanIndex, module: Unit) -> tuple[CallSite, ...]:
+    out: dict[tuple[Any, ...], CallSite] = {}
+    for r in refs:
+        if r.kind != "call":
+            continue
+        c = CallSite(
+            caller=_enclosing(r.byte, spans, module),
+            callee_text=r.target,
+            line=r.line,
+            scope=r.scope,
+            form=r.form,
+            qualifier=r.qualifier,
+        )
+        out.setdefault((c.caller, c.callee_text, c.line, c.scope, c.qualifier), c)
+    return tuple(sorted(out.values(), key=lambda c: (c.line, c.callee_text)))
+
+
+def _includes(refs: list[_Ref], spans: _SpanIndex, module: Unit) -> tuple[Include, ...]:
+    out: dict[tuple[Any, ...], Include] = {}
+    for r in refs:
+        if r.kind == "include":
+            i = Include(_enclosing(r.byte, spans, module), r.target, r.line, r.form)
+            out.setdefault((i.scope, i.target, i.line), i)
+    return tuple(sorted(out.values(), key=lambda i: (i.line, i.target)))
+
+
+def _data_accesses(
+    refs: list[_Ref], spans: _SpanIndex, module: Unit
+) -> tuple[DataAccess, ...]:
+    # A qualified match (SCHEMA.TABLE) also fires the unqualified pattern on
+    # SCHEMA; drop that shadow match.
+    shadows = {(r.line, r.qualifier) for r in refs if r.kind == "data" and r.qualifier}
+    out: dict[tuple[Any, ...], DataAccess] = {}
+    for r in refs:
+        if r.kind != "data":
+            continue
+        if r.qualifier is None and (r.line, r.target) in shadows:
+            continue
+        a = DataAccess(
+            scope=_enclosing(r.byte, spans, module),
+            store=DataStore(r.store_kind, r.target, r.qualifier),
+            op=r.op,
+            line=r.line,
+            form=r.form,
+        )
+        out.setdefault((a.scope, a.store, a.op, a.line), a)
+    return tuple(
+        sorted(out.values(), key=lambda a: (a.line, a.store.kind, a.store.name, a.op))
+    )
+
+
+def _bindings(
+    refs: list[_Ref], spans: _SpanIndex, module: Unit
+) -> tuple[ValueBinding, ...]:
+    out: dict[tuple[Any, ...], ValueBinding] = {}
+    for r in refs:
+        if r.kind == "binding":
+            b = ValueBinding(
+                _enclosing(r.byte, spans, module), r.target, r.value, r.line, r.initial
+            )
+            out.setdefault((b.scope, b.name, b.line, b.value, b.initial), b)
+    return tuple(sorted(out.values(), key=lambda b: (b.line, b.name)))
+
+
+def _syntax_diagnostics(root: Node, path: str) -> tuple[Diagnostic, ...]:
+    """One error per outermost ERROR or MISSING node, so the file is partial."""
+    if not root.has_error:
+        return ()
+    found: list[Diagnostic] = []
+    stack = [root]
+    while stack:
+        n = stack.pop()
+        if n.is_missing:
+            found.append(Diagnostic(path, n.start_point[0] + 1, f"missing {n.type}"))
+            continue
+        if n.is_error:
+            first, last = n.start_point[0] + 1, n.end_point[0] + 1
+            where = f"line {first}" if first == last else f"lines {first}-{last}"
+            found.append(Diagnostic(path, first, f"syntax error ({where})"))
+            continue
+        if n.has_error:
+            stack.extend(n.children)
+    found.sort(key=lambda d: (d.line or 0, d.message))
+    if len(found) > MAX_ERROR_DIAGNOSTICS:
+        rest = len(found) - MAX_ERROR_DIAGNOSTICS
+        found = found[:MAX_ERROR_DIAGNOSTICS] + [
+            Diagnostic(path, None, f"{rest} more syntax errors")
+        ]
+    return tuple(found)

@@ -24,7 +24,7 @@ There are no API keys and no telemetry. Source code is seen only by the agent yo
 
 ## Try it
 
-Requires Python 3.11+, [uv](https://docs.astral.sh/uv/) and git. Not on PyPI yet. Windows has known problems that are being fixed; Linux is recommended for now.
+Requires Python 3.11+, [uv](https://docs.astral.sh/uv/) and git. Not on PyPI yet.
 
 ```bash
 git clone https://github.com/Gokuljawahar/legacy-alchemy.git
@@ -40,7 +40,7 @@ legacy-alchemy analyze ./src
 legacy-alchemy ask "how is interest calculated?"
 ```
 
-To connect Kiro, run `legacy-alchemy install`, restart its MCP servers, and ask: *"Write the legacy-alchemy specs for this project."* Other agents can run the `legacy-alchemy-mcp` command as a stdio MCP server. Built-in setup for them is planned.
+To connect Kiro, run `legacy-alchemy install`, restart its MCP servers, and ask: *"Write the legacy-alchemy specs for this project."* The entry runs `legacy-alchemy-mcp` from `PATH`; if Kiro cannot see your virtual environment, use `legacy-alchemy install --absolute-path`. Other agents can run the `legacy-alchemy-mcp` command as a stdio MCP server. Built-in setup for them is planned.
 
 ## Contribute
 

@@ -15,7 +15,9 @@ from typing import Any
 
 from legacy_alchemy.store.models import (
     AgentRun,
+    CachedFacts,
     Counts,
+    DataStoreRef,
     Decision,
     DecisionKind,
     EdgeInput,
@@ -150,8 +152,8 @@ class SqliteFiles(_Repo):
         self._conn.execute(
             "INSERT INTO source_files (project_id, path, language, sha256, lines, "
             "size_bytes, parser, parser_version, parse_status, diagnostics_json, "
-            "parsed_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "parsed_at, facts_json) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT (project_id, path) DO UPDATE SET language = "
             "excluded.language, "
             "sha256 = excluded.sha256, lines = excluded.lines, "
@@ -159,7 +161,7 @@ class SqliteFiles(_Repo):
             "parser_version = excluded.parser_version, parse_status = "
             "excluded.parse_status, "
             "diagnostics_json = excluded.diagnostics_json, parsed_at = "
-            "excluded.parsed_at",
+            "excluded.parsed_at, facts_json = excluded.facts_json",
             (
                 project_id,
                 file.path,
@@ -172,6 +174,7 @@ class SqliteFiles(_Repo):
                 file.parse_status,
                 _dumps(list(file.diagnostics)),
                 self._clock(),
+                _dumps(file.facts) if file.facts is not None else None,
             ),
         )
 
@@ -203,6 +206,20 @@ class SqliteFiles(_Repo):
         )
         return {r["path"]: r["sha256"] for r in rows}
 
+    def cached_facts(self, project_id: int) -> dict[str, CachedFacts]:
+        """Cached parse results by path, for files that have one."""
+        rows = self._all(
+            "SELECT path, sha256, parser_version, facts_json FROM source_files "
+            "WHERE project_id = ? AND facts_json IS NOT NULL ORDER BY path",
+            (project_id,),
+        )
+        return {
+            r["path"]: CachedFacts(
+                r["sha256"], r["parser_version"], json.loads(r["facts_json"])
+            )
+            for r in rows
+        }
+
     def partial(self, project_id: int) -> list[SourceFile]:
         rows = self._all(
             f"SELECT {self._COLS} FROM source_files "
@@ -219,7 +236,7 @@ class SqliteEntities(_Repo):
     _SELECT = (
         "SELECT e.id, e.project_id, e.file_id, f.path, e.node_id, e.kind, e.name, "
         "e.qualified_name, e.parent_id, e.start_line, e.end_line, e.signature, "
-        "e.docstring, e.decorators_json "
+        "e.docstring, e.decorators_json, e.spelling "
         "FROM entities e JOIN source_files f ON f.id = e.file_id "
     )
 
@@ -240,6 +257,7 @@ class SqliteEntities(_Repo):
             r["signature"],
             r["docstring"],
             tuple(json.loads(r["decorators_json"])),
+            r["spelling"],
         )
 
     def replace_for_file(
@@ -265,8 +283,8 @@ class SqliteEntities(_Repo):
                 cur = self._conn.execute(
                     "INSERT INTO entities (project_id, file_id, node_id, kind, name, "
                     "qualified_name, parent_id, start_line, end_line, signature, "
-                    "docstring, decorators_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-                    "?, ?)",
+                    "docstring, decorators_json, spelling) VALUES (?, ?, ?, ?, ?, ?, "
+                    "?, ?, ?, ?, ?, ?, ?)",
                     (
                         project_id,
                         file_id,
@@ -280,6 +298,7 @@ class SqliteEntities(_Repo):
                         e.signature,
                         e.docstring,
                         _dumps(list(e.decorators)),
+                        e.spelling,
                     ),
                 )
             except sqlite3.IntegrityError as exc:
@@ -335,9 +354,11 @@ class SqliteEdges(_Repo):
     _SELECT = (
         "SELECT g.id, g.project_id, g.kind, s.node_id AS src_node_id, "
         "d.node_id AS dst_node_id, g.dst_ref, g.line, g.resolution, g.reason, "
-        "g.candidates_json FROM edges g "
+        "g.candidates_json, g.op, ds.kind AS store_kind, ds.name AS store_name, "
+        "ds.qualifier AS store_qualifier FROM edges g "
         "JOIN entities s ON s.id = g.src_entity_id "
         "LEFT JOIN entities d ON d.id = g.dst_entity_id "
+        "LEFT JOIN data_stores ds ON ds.id = g.dst_store_id "
     )
 
     @staticmethod
@@ -353,22 +374,48 @@ class SqliteEdges(_Repo):
             r["resolution"],
             r["reason"],
             tuple(json.loads(r["candidates_json"])),
+            (
+                DataStoreRef(r["store_kind"], r["store_name"], r["store_qualifier"])
+                if r["store_kind"] is not None
+                else None
+            ),
+            r["op"],
         )
 
     def replace_all(self, project_id: int, edges: Sequence[EdgeInput]) -> None:
-        """Replace every edge of the project (resolution is whole-project)."""
+        """Replace every edge of the project (resolution is whole-project).
+
+        Data stores are replaced with them: afterwards the project has exactly
+        the stores its ACCESSES edges name.
+        """
         ids = {
             r["node_id"]: r["id"]
             for r in self._all(
                 "SELECT node_id, id FROM entities WHERE project_id = ?", (project_id,)
             )
         }
-        rows: list[tuple[Any, ...]] = []
         for e in edges:
             if e.src_node_id not in ids:
                 raise StoreError(f"Edge source {e.src_node_id!r} is not an entity")
             if e.dst_node_id is not None and e.dst_node_id not in ids:
                 raise StoreError(f"Edge target {e.dst_node_id!r} is not an entity")
+        self._conn.execute("DELETE FROM edges WHERE project_id = ?", (project_id,))
+        self._conn.execute(
+            "DELETE FROM data_stores WHERE project_id = ?", (project_id,)
+        )
+        store_ids: dict[DataStoreRef, int] = {}
+        for ref in sorted({e.dst_store for e in edges if e.dst_store is not None}):
+            try:
+                cur = self._conn.execute(
+                    "INSERT INTO data_stores (project_id, kind, name, qualifier) "
+                    "VALUES (?, ?, ?, ?)",
+                    (project_id, ref.kind, ref.name, ref.qualifier),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise StoreError(f"Cannot store data store {ref}: {exc}") from exc
+            store_ids[ref] = int(cur.lastrowid or 0)
+        rows: list[tuple[Any, ...]] = []
+        for e in edges:
             rows.append(
                 (
                     project_id,
@@ -380,14 +427,15 @@ class SqliteEdges(_Repo):
                     e.resolution,
                     e.reason,
                     _dumps(list(e.candidates)),
+                    store_ids[e.dst_store] if e.dst_store is not None else None,
+                    e.op,
                 )
             )
-        self._conn.execute("DELETE FROM edges WHERE project_id = ?", (project_id,))
         try:
             self._conn.executemany(
                 "INSERT INTO edges (project_id, kind, src_entity_id, dst_entity_id, "
-                "dst_ref, line, resolution, reason, candidates_json) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "dst_ref, line, resolution, reason, candidates_json, dst_store_id, op) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 rows,
             )
         except sqlite3.IntegrityError as exc:
@@ -414,6 +462,15 @@ class SqliteEdges(_Repo):
     ) -> list[EdgeRow]:
         return self._directed("d", project_id, node_id, kind)
 
+    def accessing(self, project_id: int, store: DataStoreRef) -> list[EdgeRow]:
+        """ACCESSES edges into *store*, in source order."""
+        rows = self._all(
+            self._SELECT + "WHERE g.project_id = ? AND ds.kind = ? AND ds.name = ? "
+            "AND ds.qualifier = ? ORDER BY s.node_id, g.line, g.id",
+            (project_id, store.kind, store.name, store.qualifier),
+        )
+        return [self._map(r) for r in rows]
+
     def unresolved(self, project_id: int, reason: str | None = None) -> list[EdgeRow]:
         sql = self._SELECT + "WHERE g.project_id = ? AND g.resolution = 'unresolved'"
         params: list[Any] = [project_id]
@@ -429,6 +486,19 @@ class SqliteEdges(_Repo):
             (project_id,),
         )
         return Counts({r["kind"]: r["n"] for r in rows})
+
+
+# -- data stores ----------------------------------------------------------------
+
+
+class SqliteDataStores(_Repo):
+    def for_project(self, project_id: int) -> list[DataStoreRef]:
+        rows = self._all(
+            "SELECT kind, name, qualifier FROM data_stores WHERE project_id = ? "
+            "ORDER BY kind, name, qualifier",
+            (project_id,),
+        )
+        return [DataStoreRef(r["kind"], r["name"], r["qualifier"]) for r in rows]
 
 
 # -- tasks ----------------------------------------------------------------------

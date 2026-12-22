@@ -293,6 +293,7 @@ def build(
             indent=2,
         ),
         encoding="utf-8",
+        newline="\n",
     )
     # keep the node-types for query authoring; drop the clone to save space
     shutil.copy2(src / "node-types.json", out_dir / "node-types.json")
