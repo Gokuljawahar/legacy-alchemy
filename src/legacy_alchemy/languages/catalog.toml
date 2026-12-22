@@ -4,8 +4,10 @@
 #                Built locally by `legacy-alchemy grammars build`.
 # [languages.*]  source languages Legacy Alchemy recognises, mapped to a
 #                grammar and a query file in languages/queries/.
-#                status = "validated"    tested on real open-source code
-#                status = "experimental" grammar builds, little real-world testing
+#                status = "validated"    has a query file and fixtures, and its
+#                                        facts were checked on real open-source code
+#                status = "experimental" anything less; a language without a query
+#                                        file is listed and hashed but not parsed
 # [unsupported.*] major legacy languages with no usable open-source grammar
 #                yet. Files are inventoried (counted, hashed) but not parsed.
 
@@ -131,7 +133,7 @@ label      = "COBOL copybook"
 family     = "mainframe"
 extensions = [".cpy", ".copy", ".cblcpy"]
 grammar    = ""
-status     = "validated"
+status     = "experimental"
 notes      = "Indexed as COPY targets; record layouts are read through the including program."
 
 [languages.jcl]
@@ -140,7 +142,7 @@ family     = "mainframe"
 extensions = [".jcl", ".prc", ".proc", ".jcls", ".cntl"]
 grammar    = "jcl"
 query      = "jcl.scm"
-status     = "validated"
+status     = "experimental"
 notes      = "0.0% lines in error on CardDemo, zopeneditor-sample, moshix/mvs (91 members)."
 
 [languages.pli]
@@ -228,7 +230,7 @@ family     = "client_server"
 extensions = [".bas", ".frm", ".cls", ".ctl", ".dsr"]
 grammar    = "vb6"
 query      = "vb6.scm"
-status     = "validated"
+status     = "experimental"
 content_pattern = "(?im)^\\s*(VERSION\\s+\\d|Attribute\\s+VB_|Begin\\s+VB\\.|Option\\s+Explicit|(Public|Private)?\\s*(Sub|Function)\\s)"
 notes      = "1.3% lines in error on gdzx/chernobyl-simulator (67 modules/forms)."
 
@@ -238,7 +240,7 @@ family     = "database"
 extensions = [".pks", ".pkb", ".pck", ".pls", ".plb", ".tps", ".tpb", ".fnc", ".trg", ".sql", ".ddl"]
 grammar    = "plsql"
 query      = "plsql.scm"
-status     = "validated"
+status     = "experimental"
 notes      = "4.8% lines in error on utPLSQL + oracle db-sample-schemas (300 files)."
 
 [languages.abap]
@@ -247,7 +249,7 @@ family     = "erp"
 extensions = [".abap"]
 grammar    = "abap"
 query      = "abap.scm"
-status     = "validated"
+status     = "experimental"
 notes      = "1.5% lines in error on abap2xlsx (105 objects, 45k lines)."
 
 [languages.delphi]
@@ -256,7 +258,7 @@ family     = "client_server"
 extensions = [".pas", ".dpr", ".dpk", ".pp", ".lpr"]
 grammar    = "pascal"
 query      = "pascal.scm"
-status     = "validated"
+status     = "experimental"
 content_pattern = "(?im)^\\s*(unit|program|library|package|interface|implementation|uses|procedure|function|type|var|const|\\{\\$)\\b"
 notes      = "0.6% lines in error on stascorp/rdpwrap."
 
