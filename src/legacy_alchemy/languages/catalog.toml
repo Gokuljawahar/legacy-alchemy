@@ -130,6 +130,9 @@ grammar    = "cobol"
 query      = "cobol.scm"
 status     = "beta"
 notes      = "0.5% lines in error on AWS CardDemo + IBM zopeneditor-sample (49 programs)."
+# CBL / PROCESS compiler options before the program (IBM Enterprise COBOL):
+# optional sequence area, then the keyword; column 7 must be blank
+blank_leading_lines = '(?i)^(?:.{6} +| *)(?:CBL|PROCESS)(?=[\s,(]|$)'
 
 [languages.copybook]
 label      = "COBOL copybook"

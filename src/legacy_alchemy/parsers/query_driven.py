@@ -201,12 +201,14 @@ class QueryDrivenParser:
     language_id: ClassVar[str]
     language: ClassVar[str]
     extensions: ClassVar[tuple[str, ...]]
-    version: ClassVar[str] = "3"  # 2: argument counts, parameters; 3: names_event
+    version: ClassVar[str] = "4"  # 2: arg counts, parameters; 3: names_event; 4: CBL
 
     def __init__(self) -> None:
         self._spec = grammars.catalog().languages[self.language_id]
         self._parser: Any = None
         self._query: Query | None = None
+        pattern = self._spec.blank_leading_lines
+        self._leading = re.compile(pattern) if pattern else None
         self.load_error = ""
         self._load()
 
@@ -265,7 +267,8 @@ class QueryDrivenParser:
                 diagnostics=(Diagnostic(relative_path, None, self.load_error),),
             )
         try:
-            return self._extract(base, module, source.encode("utf-8"))
+            text = _blank_leading(source, self._leading)
+            return self._extract(base, module, text.encode("utf-8"))
         except Exception as exc:  # malformed input must not raise
             return replace(
                 base,
@@ -433,6 +436,21 @@ class QueryDrivenParser:
             bindings=_bindings(refs, spans, module),
             diagnostics=_syntax_diagnostics(tree.root_node, path),
         )
+
+
+def _blank_leading(source: str, pattern: re.Pattern[str] | None) -> str:
+    """Blank the leading lines that match *pattern* (catalog
+    `blank_leading_lines`). Each line becomes spaces of the same UTF-8 length,
+    so line numbers and byte offsets stay those of the original file."""
+    if pattern is None:
+        return source
+    lines = source.splitlines(keepends=True)
+    for i, line in enumerate(lines):
+        body = line.rstrip("\r\n")
+        if not pattern.match(body):
+            break
+        lines[i] = " " * len(body.encode("utf-8")) + line[len(body) :]
+    return "".join(lines)
 
 
 #: Captures that only feed argument counts and parameter types.
