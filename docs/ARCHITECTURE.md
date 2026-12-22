@@ -176,6 +176,8 @@ Preprocessing (COBOL `COPY REPLACING`, fixed-format columns) keeps a line map, s
 
 The earlier design (D2, tasks T7 to T13) answered questions from relate and therefore needed a write-ahead protocol, drift detection, checksums, crash recovery and refusal logic between two databases. `store/` already holds entities and edges. Callers, callees, impact and shortest path are indexed lookups or recursive queries in SQLite. With one read path that machinery is unnecessary: if the export's generation is behind, rebuild it.
 
+As built (task 8, migration 0004): `entities.kind` is open (only `''` is refused) and has a `spelling` column; `data_stores` holds one row per (kind, schema, name) a project uses; `edges` accept `INCLUDES` and `ACCESSES`. An `ACCESSES` edge points at a data store and carries `op`; CHECK constraints keep store targets and `op` to `ACCESSES` only. `edges.replace_all` replaces the project's data stores with its edges, so no store is left that nothing uses.
+
 Main tables: `source_files`, `entities`, `edges`, `dependencies` *(today)*; `data_stores`, `specs`, `spec_rules`, `rule_citations`, `capabilities`, `reviews`, `work_items`, `events` *(new)*; `mod_tasks`, `task_deps`, `agent_runs`, `decisions` *(today, unused)*.
 
 What goes where in the user's project:

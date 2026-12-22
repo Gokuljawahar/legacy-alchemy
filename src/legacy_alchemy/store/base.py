@@ -15,6 +15,7 @@ from typing import Any, Protocol
 from legacy_alchemy.store.models import (
     AgentRun,
     Counts,
+    DataStoreRef,
     Decision,
     DecisionKind,
     EdgeInput,
@@ -72,10 +73,15 @@ class EdgeRepo(Protocol):
     def incoming(
         self, project_id: int, node_id: str, kind: EdgeKind | None = None
     ) -> list[EdgeRow]: ...
+    def accessing(self, project_id: int, store: DataStoreRef) -> list[EdgeRow]: ...
     def unresolved(
         self, project_id: int, reason: str | None = None
     ) -> list[EdgeRow]: ...
     def counts(self, project_id: int) -> Counts: ...
+
+
+class DataStoreRepo(Protocol):
+    def for_project(self, project_id: int) -> list[DataStoreRef]: ...
 
 
 class TaskRepo(Protocol):
@@ -162,6 +168,8 @@ class Store(Protocol):
     @property
     def edges(self) -> EdgeRepo: ...
     @property
+    def data_stores(self) -> DataStoreRepo: ...
+    @property
     def tasks(self) -> TaskRepo: ...
     @property
     def runs(self) -> RunRepo: ...
@@ -182,6 +190,7 @@ class Store(Protocol):
 
 
 __all__ = [
+    "DataStoreRepo",
     "DecisionRepo",
     "EdgeRepo",
     "EntityRepo",

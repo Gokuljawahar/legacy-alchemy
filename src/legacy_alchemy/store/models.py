@@ -6,8 +6,13 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Literal
 
-EntityKind = Literal["module", "class", "function", "method"]
-EdgeKind = Literal["DEFINES", "IMPORTS", "INHERITS", "CALLS"]
+#: Open since schema v4: "module", "class", "function", "method" for Python;
+#: "program", "section", "paragraph", "object", "control", "event" ... for
+#: legacy languages (core.model.KNOWN_UNIT_KINDS). Only "" is refused.
+EntityKind = str
+EdgeKind = Literal["DEFINES", "IMPORTS", "INHERITS", "CALLS", "INCLUDES", "ACCESSES"]
+#: What an ACCESSES edge does to its data store.
+DataOp = Literal["read", "write", "update", "delete", "access"]
 Resolution = Literal["exact", "heuristic", "unresolved"]
 ParseStatus = Literal["parsed", "partial", "unparsed"]
 DecisionKind = Literal["decision", "note", "risk", "assumption"]
@@ -67,6 +72,19 @@ class SourceFile:
     parsed_at: str | None
 
 
+@dataclass(frozen=True, order=True)
+class DataStoreRef:
+    """A data store by identity: a table, file, queue, screen, DataWindow ...
+
+    `qualifier` is the SQL schema (`PROD` in `PROD.ACCOUNT`), "" if none.
+    Instances sort by kind, then name, then qualifier.
+    """
+
+    kind: str
+    name: str
+    qualifier: str = ""
+
+
 @dataclass(frozen=True)
 class EntityInput:
     node_id: str
@@ -79,6 +97,7 @@ class EntityInput:
     signature: str | None = None
     docstring: str | None = None
     decorators: tuple[str, ...] = ()
+    spelling: str | None = None  # name as written, when `name` is case-folded
 
 
 @dataclass(frozen=True)
@@ -97,6 +116,7 @@ class EntityRow:
     signature: str | None
     docstring: str | None
     decorators: tuple[str, ...]
+    spelling: str | None = None
 
 
 @dataclass(frozen=True)
@@ -109,6 +129,9 @@ class EdgeInput:
     resolution: Resolution
     reason: str
     candidates: tuple[str, ...] = ()
+    #: ACCESSES only: the store used (None when unresolved) and the operation
+    dst_store: DataStoreRef | None = None
+    op: DataOp | None = None
 
 
 @dataclass(frozen=True)
@@ -123,6 +146,8 @@ class EdgeRow:
     resolution: Resolution
     reason: str
     candidates: tuple[str, ...]
+    dst_store: DataStoreRef | None = None
+    op: DataOp | None = None
 
 
 @dataclass(frozen=True)

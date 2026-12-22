@@ -91,7 +91,7 @@ def test_writes_survive_close_without_save(
     s.open(tmp_path)
     writes(s)
     s.close()
-    assert counts(tmp_path) == {**expected, "version": "3"}, label
+    assert counts(tmp_path) == {**expected, "version": "4"}, label
 
 
 def test_the_legacy_class_is_not_transactional(tmp_path: Path) -> None:
@@ -115,4 +115,4 @@ def test_a_with_block_that_ends_normally_commits(tmp_path: Path) -> None:
 def test_the_schema_version_is_committed_on_first_open(tmp_path: Path) -> None:
     """Before T6, opening and closing a new database left version 1."""
     MigrationState().open(tmp_path).close()
-    assert counts(tmp_path)["version"] == "3"
+    assert counts(tmp_path)["version"] == "4"
