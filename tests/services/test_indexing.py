@@ -123,6 +123,17 @@ def test_the_index_is_committed(tmp_path: Path, db: Path) -> None:
         assert snapshot(again, pid) == expected
 
 
+def test_module_dependencies_are_stored(tmp_path: Path, store: Store) -> None:
+    root = write(tmp_path / "src", V1)
+    pid = index_project(store, root).project_id
+    internal = [
+        (d.source_path, d.target_path, d.resolution)
+        for d in store.dependencies.for_project(pid)
+        if d.kind == "internal"
+    ]
+    assert internal == [("app/service.py", "app/models.py", "exact")]
+
+
 # --- R2.5: incremental -------------------------------------------------------------
 
 

@@ -160,7 +160,7 @@ def analyze(source: Path | None, force: bool) -> None:
     \b
     Stages:
       Scan / Parse   files, symbols, imports, calls
-      Graph          stored in .legacy-alchemy/code.rl
+      Graph          stored in .legacy-alchemy/state.db
       Archaeologist  file boundaries and architectural tiers
       Reconcile      keeps specs whose source is unchanged
 
@@ -612,7 +612,7 @@ def ask(
     from legacy_alchemy.agents.roles.base import partial_banner
     from legacy_alchemy.agents.roles.registry import REGISTRY, all_roles
     from legacy_alchemy.agents.router import describe_routing
-    from legacy_alchemy.graph import GRAPH_FILE, CodeGraph
+    from legacy_alchemy.services.query import NoIndex, load_query
     from legacy_alchemy.state import DB_FILE, MigrationState
 
     if list_roles:
@@ -641,18 +641,16 @@ def ask(
         )
         return
 
-    if not (legacy_dir / GRAPH_FILE).exists():
+    try:
+        graph = load_query(legacy_dir)
+    except NoIndex:
         console.print(
             "[yellow]No graph found.[/] Run [bold cyan]legacy-alchemy analyze[/] first."
         )
         return
 
-    # Load state + graph (read-only for agents)
     state = MigrationState()
     state.load(legacy_dir)
-
-    graph = CodeGraph()
-    graph.load_readonly(legacy_dir)
 
     if role:
         # Single-role mode

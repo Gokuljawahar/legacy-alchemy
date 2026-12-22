@@ -27,8 +27,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from legacy_alchemy.graph import CodeGraph
 from legacy_alchemy.scanner import source_lines
+from legacy_alchemy.services.query import QueryService
 from legacy_alchemy.state import MigrationState, ModuleStatus
 
 SPECS_DIR = "specs"
@@ -138,34 +138,15 @@ def source_root(state: MigrationState, project_dir: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
-def _dependency_order(graph: CodeGraph, paths: list[str]) -> list[str]:
-    """*paths* ordered so a file's internal dependencies come before it.
+def _dependency_order(graph: QueryService, paths: list[str]) -> list[str]:
+    """*paths* ordered so a file's dependencies come before it (NetworkX).
 
-    Import cycles are broken deterministically (alphabetical)."""
-    wanted = set(paths)
-    deps: dict[str, set[str]] = {p: set() for p in paths}
-    for row in graph.cypher(
-        "MATCH (a:File)-[:IMPORTS]->(b:File) RETURN a.path AS a, b.path AS b"
-    ):
-        if row["a"] in wanted and row["b"] in wanted and row["a"] != row["b"]:
-            deps[row["a"]].add(row["b"])
-
-    order: list[str] = []
-    done: set[str] = set()
-    remaining = sorted(paths)
-    while remaining:
-        ready = [p for p in remaining if deps[p] <= done]
-        if not ready:  # cycle: take the first and move on
-            ready = [remaining[0]]
-        for p in ready:
-            order.append(p)
-            done.add(p)
-        remaining = [p for p in remaining if p not in done]
-    return order
+    A cycle forms one block, sorted by path."""
+    return graph.dependency_order(paths)
 
 
 def pending_modules(
-    graph: CodeGraph, state: MigrationState, legacy_dir: Path
+    graph: QueryService, state: MigrationState, legacy_dir: Path
 ) -> list[str]:
     """Modules that need a spec (none yet, or source changed), dependencies first."""
     todo: list[str] = []
@@ -178,7 +159,7 @@ def pending_modules(
     return _dependency_order(graph, todo)
 
 
-def _spec_is_current(graph: CodeGraph, legacy_dir: Path, rel: str) -> bool:
+def _spec_is_current(graph: QueryService, legacy_dir: Path, rel: str) -> bool:
     meta = graph.file_meta(rel)
     header = read_header(spec_path(legacy_dir, rel))
     return bool(meta and header and header.get("source_sha256") == meta["sha256"])
@@ -201,7 +182,7 @@ def _section(text: str, name: str) -> str:
 
 
 def build_context(
-    graph: CodeGraph, state: MigrationState, legacy_dir: Path, relative_path: str
+    graph: QueryService, state: MigrationState, legacy_dir: Path, relative_path: str
 ) -> dict[str, Any]:
     """Everything an LLM needs to write the spec for one module."""
     mod = state.modules.get(relative_path)
@@ -307,7 +288,7 @@ def validate_spec(content: str, total_lines: int) -> list[str]:
 
 
 def save_spec(
-    graph: CodeGraph,
+    graph: QueryService,
     state: MigrationState,
     legacy_dir: Path,
     relative_path: str,
@@ -341,7 +322,7 @@ def save_spec(
     return [], path
 
 
-def reconcile(graph: CodeGraph, state: MigrationState, legacy_dir: Path) -> int:
+def reconcile(graph: QueryService, state: MigrationState, legacy_dir: Path) -> int:
     """Restore SPEC_READY for analysed modules whose spec matches their source.
 
     Returns the number of modules still waiting for a spec."""

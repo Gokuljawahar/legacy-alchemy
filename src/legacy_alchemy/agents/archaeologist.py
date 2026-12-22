@@ -19,7 +19,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from legacy_alchemy.graph import CodeGraph
+from legacy_alchemy.services.query import QueryService
 from legacy_alchemy.state import MigrationState, ModuleStatus
 
 # Heuristic keyword → architectural tier mapping
@@ -101,7 +101,7 @@ def _summarise(
     )
 
 
-def run(graph: CodeGraph, state: MigrationState) -> int:
+def run(graph: QueryService, state: MigrationState) -> int:
     """Analyse all PENDING modules and update state with structural summaries.
 
     Returns the number of modules processed.

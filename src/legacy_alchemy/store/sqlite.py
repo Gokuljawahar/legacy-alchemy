@@ -21,9 +21,11 @@ from legacy_alchemy.store.models import StoreError
 from legacy_alchemy.store.repos import (
     SqliteDataStores,
     SqliteDecisions,
+    SqliteDependencies,
     SqliteEdges,
     SqliteEntities,
     SqliteFiles,
+    SqliteGraphState,
     SqliteProjects,
     SqliteRuns,
     SqliteTasks,
@@ -82,6 +84,8 @@ class SqliteStore:
         self.entities = SqliteEntities(conn, clock)
         self.edges = SqliteEdges(conn, clock)
         self.data_stores = SqliteDataStores(conn, clock)
+        self.dependencies = SqliteDependencies(conn, clock)
+        self.graph_state = SqliteGraphState(conn, clock)
         self.tasks = SqliteTasks(conn, clock)
         self.runs = SqliteRuns(conn, clock)
         self.decisions = SqliteDecisions(conn, clock)

@@ -55,6 +55,11 @@ select = ["B", "C4", "E", "F", "I", "UP"]
 python_version = "3.11"
 strict = true
 
+# NetworkX ships no type hints; its results are typed where we use them.
+[[tool.mypy.overrides]]
+module = ["networkx", "networkx.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # -rfEs: summary of failures, errors and skips (pytest's default is -rfE). Skip

@@ -32,6 +32,7 @@ from legacy_alchemy.parsers.registry import ParserRegistry, default_registry
 from legacy_alchemy.store import Store
 from legacy_alchemy.store.models import (
     DataStoreRef,
+    DependencyInput,
     EdgeInput,
     EntityInput,
     FileInput,
@@ -59,15 +60,22 @@ def index_project(
     store: Store,
     root: Path,
     *,
+    project_root: Path | None = None,
     name: str | None = None,
     registry: ParserRegistry | None = None,
     on_stage: Callable[[str], None] | None = None,
 ) -> IndexReport:
-    """Index *root* into *store* and commit. Returns what was done."""
+    """Index the source tree *root* into *store* and commit.
+
+    The project is identified by *project_root* (the folder holding
+    `.legacy-alchemy/`), or by *root* when it is not given. Paths in the index
+    are relative to *root*.
+    """
     reg = registry or default_registry()
     root = root.resolve()
+    owner = (project_root or root).resolve()
     stage = on_stage or (lambda _s: None)
-    project = store.projects.ensure(name or root.name, str(root))
+    project = store.projects.ensure(name or owner.name, str(owner), str(root))
     cache = store.files.cached_facts(project.id)
 
     files: list[ParsedFile] = []
@@ -112,6 +120,7 @@ def index_project(
         for gone in removed:
             store.files.delete(project.id, gone)
         _write(store, project.id, files, resolved, reg, sizes, cacheable)
+        store.graph_state.bump(project.id)
     stage("written")
     store.commit()
     stage("committed")
@@ -208,3 +217,12 @@ def _write(
             )
         )
     store.edges.replace_all(project_id, edges)
+    store.dependencies.replace_all(
+        project_id,
+        [
+            DependencyInput(
+                d.source_file, d.target, d.kind, d.target_path, d.line, d.resolution
+            )
+            for d in resolved.dependencies
+        ],
+    )

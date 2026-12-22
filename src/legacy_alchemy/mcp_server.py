@@ -35,9 +35,9 @@ from mcp.server.mcpserver import MCPServer
 
 from legacy_alchemy import __version__
 from legacy_alchemy.agents import spec_writer
-from legacy_alchemy.graph import GRAPH_FILE, CodeGraph
 from legacy_alchemy.init import LEGACY_DIR, is_initialized, run_init
 from legacy_alchemy.scanner import source_lines
+from legacy_alchemy.services.query import NoIndex, QueryService, load_query
 from legacy_alchemy.state import DB_FILE, MigrationState
 
 mcp = MCPServer(
@@ -72,13 +72,12 @@ def _load_state(directory: str) -> MigrationState | None:
     return state
 
 
-def _load_graph(directory: str) -> CodeGraph | None:
-    ld = _legacy_dir(directory)
-    if not (ld / GRAPH_FILE).exists():
+def _load_graph(directory: str) -> QueryService | None:
+    """Reads for the analyzed project, from SQLite; None before `analyze`."""
+    try:
+        return load_query(_legacy_dir(directory))
+    except NoIndex:
         return None
-    g = CodeGraph()
-    g.load_readonly(ld)
-    return g
 
 
 # ---------------------------------------------------------------------------

@@ -2,7 +2,7 @@
 
 Pipeline stages:
   1. Scan      — discover source files, build FileNode list
-  2. Graph     — build dependency graph, persist to .legacy-alchemy/code.rl (relate)
+  2. Graph     — build dependency graph, persist to .legacy-alchemy/state.db
   3. Register  — register files in migration state
   4. Archaeologist — structural analysis, produces summaries
   5. Reconcile     — keep specs whose source is unchanged
@@ -34,10 +34,12 @@ from rich.progress import (
 from rich.table import Table
 
 from legacy_alchemy.agents import archaeologist, spec_writer
-from legacy_alchemy.graph import CodeGraph
 from legacy_alchemy.scanner import parse_problem, scan
-from legacy_alchemy.state import MigrationState, ModuleStatus, PipelineStatus
+from legacy_alchemy.services.indexing import index_project
+from legacy_alchemy.services.query import open_query
+from legacy_alchemy.state import DB_FILE, MigrationState, ModuleStatus, PipelineStatus
 from legacy_alchemy.state import _sync_fts as _sync_fts_import
+from legacy_alchemy.store import open_store
 
 console = Console()
 
@@ -91,8 +93,6 @@ def run_pipeline(
     # Modules a crashed run left half-done are processed again.
     state.reset_interrupted()
 
-    graph = CodeGraph()
-
     stages = [
         "Scanning source files",
         "Building dependency graph",
@@ -130,9 +130,11 @@ def run_pipeline(
             return state
 
         # --- Stage 2: Graph ---
-        graph.load(legacy_dir)  # open/create the .rl store
-        graph.build(nodes)
-        # save() is a no-op for relate (writes are immediate), kept for API compat
+        # The index in SQLite answers every read. MigrationState writes to the
+        # same file, so commit its work before the store takes the write lock.
+        state.save(legacy_dir)
+        with open_store(legacy_dir / DB_FILE) as store:
+            index_project(store, source_root, project_root=legacy_dir.parent)
         progress.update(task, advance=1, description=f"[green]✔[/]  {stages[1]}")
 
         # --- Stage 3: Register ---
@@ -151,16 +153,17 @@ def run_pipeline(
             description=f"[green]✔[/]  {stages[2]} ({len(nodes)} modules)",
         )
 
-        # --- Stage 4: Archaeologist ---
-        n_arch = archaeologist.run(graph, state)
-        state.save(legacy_dir)
-        progress.update(
-            task, advance=1, description=f"[green]✔[/]  {stages[3]} ({n_arch})"
-        )
+        with open_query(legacy_dir) as reads:
+            # --- Stage 4: Archaeologist ---
+            n_arch = archaeologist.run(reads, state)
+            state.save(legacy_dir)
+            progress.update(
+                task, advance=1, description=f"[green]✔[/]  {stages[3]} ({n_arch})"
+            )
 
-        # --- Stage 5: Reconcile specs written in earlier runs ---
-        n_waiting = spec_writer.reconcile(graph, state, legacy_dir)
-        state.save(legacy_dir)
+            # --- Stage 5: Reconcile specs written in earlier runs ---
+            n_waiting = spec_writer.reconcile(reads, state, legacy_dir)
+            state.save(legacy_dir)
         progress.update(
             task,
             advance=1,
@@ -170,7 +173,6 @@ def run_pipeline(
     state.mark_pipeline_complete()
     state.save(legacy_dir)
     state.close()  # release write lock
-    graph.close()  # release graph connection
 
     # Re-open for the summary table (read-only after completion)
     state = MigrationState()
