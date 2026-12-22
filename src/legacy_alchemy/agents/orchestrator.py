@@ -19,7 +19,6 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable
-from datetime import UTC, datetime
 from pathlib import Path
 
 from rich.console import Console
@@ -34,12 +33,15 @@ from rich.progress import (
 from rich.table import Table
 
 from legacy_alchemy.agents import archaeologist, spec_writer
-from legacy_alchemy.scanner import parse_problem, scan
-from legacy_alchemy.services.indexing import index_project
+from legacy_alchemy.core.model import Diagnostic
+from legacy_alchemy.services.indexing import index_project, parse_problem
 from legacy_alchemy.services.query import open_query
-from legacy_alchemy.state import DB_FILE, MigrationState, ModuleStatus, PipelineStatus
-from legacy_alchemy.state import _sync_fts as _sync_fts_import
 from legacy_alchemy.store import open_store
+from legacy_alchemy.store.progress import (
+    DB_FILE,
+    MigrationState,
+    PipelineStatus,
+)
 
 console = Console()
 
@@ -80,21 +82,13 @@ def run_pipeline(
 
     # When forcing a re-run, reset all module statuses to PENDING
     if force and state.pipeline_status != PipelineStatus.IDLE:
-        db = state._ensure_db()
-        db.execute(
-            "UPDATE modules SET status = ?, updated_at = ? WHERE 1",
-            [ModuleStatus.PENDING.value, datetime.now(UTC).isoformat()],
-        )
-        db.execute("DELETE FROM business_rules")
-        db.execute("DELETE FROM agent_memory")
-        db.conn.commit()
-        _sync_fts_import(db)
+        state.reset_for_rerun()
 
     # Modules a crashed run left half-done are processed again.
     state.reset_interrupted()
 
     stages = [
-        "Scanning source files",
+        "Indexing source files",
         "Building dependency graph",
         "Registering modules",
         "Archaeologist  — mapping boundaries",
@@ -114,43 +108,49 @@ def run_pipeline(
     ) as progress:
         task = progress.add_task("[cyan]Running pipeline…[/]", total=len(stages))
 
-        # --- Stage 1: Scan ---
-        nodes = scan(source_root)
-        parse_problems = Counter(n.parsed.error for n in nodes if n.parsed.error)
+        # --- Stage 1: Index ---
+        # The index in SQLite answers every read. MigrationState writes to the
+        # same file, so commit its work before the store takes the write lock.
+        state.save(legacy_dir)
+        with open_store(legacy_dir / DB_FILE) as store:
+            report = index_project(store, source_root, project_root=legacy_dir.parent)
+            files = store.files.for_project(report.project_id)
+        problems = {
+            f.path: p
+            for f in files
+            if (p := parse_problem([Diagnostic.from_dict(d) for d in f.diagnostics]))
+        }
+        not_parsed = Counter(
+            p.removeprefix("not parsed: ")
+            for p in problems.values()
+            if p.startswith("not parsed: ")
+        )
         progress.update(
             task,
             advance=1,
-            description=f"[green]✔[/]  {stages[0]} ({len(nodes)} files)",
+            description=f"[green]✔[/]  {stages[0]} ({len(files)} files)",
         )
 
-        if not nodes:
+        if not files:
             console.print("[yellow]No supported source files found.[/]")
             state.mark_pipeline_failed()
             state.save(legacy_dir)
             return state
 
-        # --- Stage 2: Graph ---
-        # The index in SQLite answers every read. MigrationState writes to the
-        # same file, so commit its work before the store takes the write lock.
-        state.save(legacy_dir)
-        with open_store(legacy_dir / DB_FILE) as store:
-            index_project(store, source_root, project_root=legacy_dir.parent)
+        # --- Stage 2: Graph (resolved during indexing) ---
         progress.update(task, advance=1, description=f"[green]✔[/]  {stages[1]}")
 
         # --- Stage 3: Register ---
-        language_map = {n.relative_path: n.language for n in nodes}
-        state.remove_missing({n.relative_path for n in nodes})
-        state.register_modules([n.relative_path for n in nodes], language_map)
-        # Interim: remember which files did not parse fully so `ask` can say so.
-        # T8 replaces this with parse_status stored with the file.
-        state.set_partial_files(
-            {n.relative_path: p for n in nodes if (p := parse_problem(n.parsed))}
-        )
+        paths = [f.path for f in files]
+        state.remove_missing(set(paths))
+        state.register_modules(paths, {f.path: f.language for f in files})
+        # `ask` says a partial file's symbols are unknown, not absent.
+        state.set_partial_files(problems)
         state.save(legacy_dir)
         progress.update(
             task,
             advance=1,
-            description=f"[green]✔[/]  {stages[2]} ({len(nodes)} modules)",
+            description=f"[green]✔[/]  {stages[2]} ({len(files)} modules)",
         )
 
         with open_query(legacy_dir) as reads:
@@ -191,7 +191,7 @@ def run_pipeline(
 
     console.print()
     console.print(table)
-    for problem, count in parse_problems.most_common():
+    for problem, count in not_parsed.most_common():
         console.print(
             f"[yellow]⚠ {count} file(s) not parsed:[/] {problem.splitlines()[0]}"
         )

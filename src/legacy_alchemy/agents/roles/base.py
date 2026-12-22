@@ -21,7 +21,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from legacy_alchemy.services.query import QueryService
-from legacy_alchemy.state import MigrationState
+from legacy_alchemy.store.progress import MigrationState
 
 
 def partial_note(reason: str) -> str:

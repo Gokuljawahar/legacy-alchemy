@@ -1,9 +1,8 @@
 """R3.4: application code outside the repository layer issues no SQL.
 
-Only `legacy_alchemy/store/` may import an SQL driver or library. `state.py` is
-the legacy state class; T14 turns it into a shim over the store and removes it
-from the allowlist. `agents/orchestrator.py` reaches into it with
-`_ensure_db()` and raw SQL for `analyze --force`; T14 removes that too.
+Only `legacy_alchemy/store/` may import an SQL driver or library. The legacy
+state class moved there as `store/progress.py` (platform-v1 task 12), and
+`analyze --force` calls its `reset_for_rerun()`, so both allowlists are empty.
 
 The allowlists may only shrink. A new entry needs a reason in this file.
 """
@@ -24,9 +23,9 @@ SQL_MODULES = {
 }
 
 #: modules (relative to src/legacy_alchemy) allowed to import an SQL library
-SQL_IMPORT_ALLOWED = {"state.py"}
+SQL_IMPORT_ALLOWED: set[str] = set()
 #: modules allowed to reach into the legacy state's raw connection
-RAW_DB_ACCESS_ALLOWED = {"state.py", "agents/orchestrator.py"}
+RAW_DB_ACCESS_ALLOWED: set[str] = set()
 
 
 def _modules() -> list[tuple[str, ast.Module]]:

@@ -130,7 +130,7 @@ def test_ask_single_role_persists_finding_to_memory(
     analysed_project: Path, runner: CliRunner
 ) -> None:
     runner.invoke(main, ["ask", "how is auth tested", "--role", "qa_engineer"])
-    from legacy_alchemy.state import MigrationState
+    from legacy_alchemy.store.progress import MigrationState
 
     state = MigrationState()
     state.load(analysed_project / ".legacy-alchemy")

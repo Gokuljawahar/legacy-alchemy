@@ -20,11 +20,12 @@ is there, even if the file is unchanged.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from legacy_alchemy.core.model import ParsedFile, ParsedProject
+from legacy_alchemy.core.model import Diagnostic, ParsedFile, ParsedProject
 from legacy_alchemy.graph.resolver import ResolvedProject, resolve
 from legacy_alchemy.parsers.lookup import parse_bytes
 from legacy_alchemy.parsers.project import iter_source_files
@@ -133,6 +134,37 @@ def index_project(
         entities=len(resolved.nodes),
         edges=len(resolved.edges) + len(resolved.accesses),
     )
+
+
+_LINE_SPAN = re.compile(r"lines? (\d+)(?:-(\d+))?")
+
+
+def parse_problem(diagnostics: Sequence[Diagnostic]) -> str:
+    """Why a file's symbols may be incomplete, or "" when it parsed cleanly.
+
+    - Python syntax error: "SyntaxError at line 3".
+    - A parser that could not run (grammar not built, query broken):
+      "not parsed: <reason>". These diagnostics have no line.
+    - Tree-sitter syntax errors: "parse errors on N line(s)", N being the
+      lines the errors span, added up.
+    """
+    errors = [x for x in diagnostics if x.severity == "error"]
+    if not errors:
+        return ""
+    first = errors[0]
+    if first.message.startswith("SyntaxError"):
+        return f"SyntaxError at line {first.line}" if first.line else "SyntaxError"
+    if first.line is None:
+        return f"not parsed: {first.message}"
+    lines = 0
+    for x in errors:
+        span = _LINE_SPAN.search(x.message)
+        if span:
+            start = int(span.group(1))
+            lines += int(span.group(2) or start) - start + 1
+        elif x.line is not None:
+            lines += 1
+    return f"parse errors on {lines} line(s)"
 
 
 def _write(

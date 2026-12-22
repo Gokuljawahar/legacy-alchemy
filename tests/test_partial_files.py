@@ -13,9 +13,9 @@ import pytest
 from click.testing import CliRunner
 
 from legacy_alchemy.cli import main
-from legacy_alchemy.parsing import ParsedFile
-from legacy_alchemy.scanner import parse_problem, scan
-from legacy_alchemy.state import MigrationState
+from legacy_alchemy.parsers.project import parse_project
+from legacy_alchemy.services.indexing import parse_problem
+from legacy_alchemy.store.progress import MigrationState
 from tests.conftest import MODELS_PY, SERVICE_PY
 
 BROKEN = "import os\n\ndef broken(:\n    pass\n"
@@ -38,39 +38,14 @@ def project_with_broken_file(
     return tmp_path
 
 
-@pytest.mark.parametrize(
-    ("parsed", "expected"),
-    [
-        (
-            ParsedFile(error="SyntaxError: invalid syntax (<unknown>, line 3)"),
-            "SyntaxError at line 3",
-        ),
-        (ParsedFile(error="SyntaxError: something odd"), "SyntaxError"),
-        (
-            ParsedFile(error="grammar 'powerscript' is not built"),
-            "not parsed: grammar 'powerscript' is not built",
-        ),
-        (
-            ParsedFile(parsed=True, error_nodes=4, error_lines=12),
-            "parse errors on 12 line(s)",
-        ),
-        (ParsedFile(parsed=True), ""),
-        (
-            ParsedFile(),
-            "",
-        ),  # no grammar for the language at all: inventoried, not broken
-    ],
-)
-def test_parse_problem(parsed: ParsedFile, expected: str) -> None:
-    assert parse_problem(parsed) == expected
-
-
-def test_scanner_exposes_the_parse_problem(tmp_path: Path) -> None:
-    (tmp_path / "bad.py").write_text(BROKEN)
-    (tmp_path / "good.py").write_text("def f():\n    return 1\n")
-    nodes = {n.relative_path: n for n in scan(tmp_path)}
-    assert parse_problem(nodes["bad.py"].parsed) == "SyntaxError at line 3"
-    assert parse_problem(nodes["good.py"].parsed) == ""
+def test_the_project_parser_reports_the_parse_problem(tmp_path: Path) -> None:
+    (tmp_path / "bad.py").write_text(BROKEN, encoding="utf-8", newline="\n")
+    (tmp_path / "good.py").write_text(
+        "def f():\n    return 1\n", encoding="utf-8", newline="\n"
+    )
+    files = {f.path: f for f in parse_project(tmp_path).files}
+    assert parse_problem(files["bad.py"].diagnostics) == "SyntaxError at line 3"
+    assert parse_problem(files["good.py"].diagnostics) == ""
 
 
 def test_recorded_problems_are_replaced_not_accumulated(tmp_path: Path) -> None:

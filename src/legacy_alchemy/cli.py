@@ -117,7 +117,7 @@ def info() -> None:
     table.add_row("Config", str(legacy_dir / CONFIG_FILE))
 
     # Show pipeline state if DB exists
-    from legacy_alchemy.state import DB_FILE, MigrationState
+    from legacy_alchemy.store.progress import DB_FILE, MigrationState
 
     if (legacy_dir / DB_FILE).exists():
         state = MigrationState()
@@ -195,7 +195,7 @@ def analyze(source: Path | None, force: bool) -> None:
 @main.command()
 def status() -> None:
     """Show migration progress for every tracked module."""
-    from legacy_alchemy.state import DB_FILE, MigrationState
+    from legacy_alchemy.store.progress import DB_FILE, MigrationState
 
     cwd = Path.cwd()
     legacy_dir = _require_init(cwd)
@@ -482,7 +482,7 @@ def search(query: str, limit: int) -> None:
     """
     from rich.table import Table as RichTable
 
-    from legacy_alchemy.state import DB_FILE, MigrationState
+    from legacy_alchemy.store.progress import DB_FILE, MigrationState
 
     cwd = Path.cwd()
     legacy_dir = _require_init(cwd)
@@ -613,7 +613,7 @@ def ask(
     from legacy_alchemy.agents.roles.registry import REGISTRY, all_roles
     from legacy_alchemy.agents.router import describe_routing
     from legacy_alchemy.services.query import NoIndex, load_query
-    from legacy_alchemy.state import DB_FILE, MigrationState
+    from legacy_alchemy.store.progress import DB_FILE, MigrationState
 
     if list_roles:
         table = Table(title="Available Role Agents", header_style="bold cyan")

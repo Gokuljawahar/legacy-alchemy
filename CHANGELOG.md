@@ -12,6 +12,8 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 
 - `.legacy-alchemy/code.rl` is now a rebuildable export used only for Cypher queries. It is created on the first query and refreshed after each `analyze`; deleting it is safe.
 
+- `grammars list` no longer calls ABAP, COBOL copybooks, Delphi, JCL, PL/SQL and VB6 `validated`: they have no query file yet, so their files are listed but not parsed. They are now `experimental`.
+
 ### Fixed
 
 - `init` no longer crashes when the target is on another Windows drive (#13, thanks @SARTH-SINGH).

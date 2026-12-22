@@ -1,6 +1,8 @@
 # Old engine vs QueryDrivenParser (platform-v1 task 6)
 
-`scripts/compare_parsers.py` runs `parsing.py` and `QueryDrivenParser` on the
+Task 12 deleted `parsing.py` and with it the script; this page keeps the results.
+
+`scripts/compare_parsers.py` ran `parsing.py` and `QueryDrivenParser` on the
 same files. It maps the new facts back into the old shape by undoing each
 change made on purpose, then diffs. Anything left is printed as UNEXPLAINED and
 fails the script.

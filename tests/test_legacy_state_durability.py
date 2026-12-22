@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from legacy_alchemy.state import MigrationState, ModuleStatus
+from legacy_alchemy.store.progress import MigrationState, ModuleStatus
 
 
 def counts(d: Path) -> dict[str, int | str]:

@@ -121,7 +121,7 @@ MUTATIONS = [
     ),
     Mutation(
         "legacy close() does not commit",
-        "state.py",
+        "store/progress.py",
         """            try:
                 self._db.conn.commit()
             except Exception:

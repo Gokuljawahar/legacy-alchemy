@@ -10,8 +10,11 @@ from click.testing import CliRunner
 
 from legacy_alchemy import grammars
 from legacy_alchemy.cli import main
-from legacy_alchemy.parsing import _sql_tables, parse
-from legacy_alchemy.scanner import decode_source, detect_language, scan
+from legacy_alchemy.core.model import ParsedFile
+from legacy_alchemy.parsers.project import parse_project
+from legacy_alchemy.parsers.query_driven import sql_tables
+from legacy_alchemy.parsers.registry import get_parser
+from legacy_alchemy.scanner import decode_source, detect_language
 
 WINDOW = """\
 HA$PBExportHeader$w_orders.srw
@@ -76,25 +79,27 @@ def test_decode_utf16_export() -> None:
     assert decode_source("café".encode("cp1252")) == "café"
 
 
-def test_scan_picks_up_powerbuilder_files(tmp_path: Path) -> None:
+def test_project_picks_up_powerbuilder_files(tmp_path: Path) -> None:
     (tmp_path / "w_orders.srw").write_bytes(
         codecs.BOM_UTF16_LE + WINDOW.encode("utf-16-le")
     )
-    (tmp_path / "d_orders.srd").write_text("release 12;\n")
-    langs = {n.relative_path: n.language for n in scan(tmp_path)}
+    (tmp_path / "d_orders.srd").write_text(
+        "release 12;\n", encoding="utf-8", newline="\n"
+    )
+    langs = {f.path: f.language for f in parse_project(tmp_path).files}
     assert langs == {"w_orders.srw": "powerbuilder", "d_orders.srd": "datawindow"}
 
 
-def test_sql_tables() -> None:
-    assert _sql_tables(' x INTO :v FROM "orders" o, dbo.items i', "read") == [
+def testsql_tables() -> None:
+    assert sql_tables(' x INTO :v FROM "orders" o, dbo.items i', "read") == [
         ("orders", "read", 0),
         ("dbo.items", "read", 0),
     ]
-    assert _sql_tables(" INTO audit (a) SELECT a FROM src", "write") == [
+    assert sql_tables(" INTO audit (a) SELECT a FROM src", "write") == [
         ("audit", "write", 0),
         ("src", "read", 0),
     ]
-    assert _sql_tables(" x\nFROM t WHERE n = 'FROM fake'", "read") == [("t", "read", 1)]
+    assert sql_tables(" x\nFROM t WHERE n = 'FROM fake'", "read") == [("t", "read", 1)]
 
 
 def test_grammars_list_command() -> None:
@@ -112,12 +117,17 @@ needs_grammar = pytest.mark.skipif(
 )
 
 
+def _parse_window() -> ParsedFile:
+    parser = get_parser("powerbuilder")
+    assert parser is not None
+    return parser.parse_file("w_orders.srw", WINDOW)
+
+
 @needs_grammar
 def test_powerbuilder_structure() -> None:
-    pf = parse("powerbuilder", WINDOW)
-    assert pf.error == "" and pf.error_lines == 0
-    assert pf.module_names == ["W_ORDERS"]
-    kinds = {s.qualname: s.kind for s in pf.symbols}
+    pf = _parse_window()
+    assert pf.diagnostics == ()
+    kinds = {u.qualified_name: u.kind for u in pf.entities if u.kind != "module"}
     assert kinds == {
         "W_ORDERS": "object",
         "W_ORDERS.OF_SAVE": "function",
@@ -129,20 +139,17 @@ def test_powerbuilder_structure() -> None:
 
 @needs_grammar
 def test_powerbuilder_references() -> None:
-    pf = parse("powerbuilder", WINDOW)
-    refs = {
-        (r.kind, r.scope if r.kind == "call" else r.data_kind, r.op, r.target, r.caller)
-        for r in pf.references
-    }
-    assert any(
-        r.kind == "inherit" and r.target == "W_SHEET" and r.caller == "W_ORDERS"
-        for r in pf.references
-    )
-    assert ("call", "any", "", "SUPER.OPEN", "W_ORDERS.OPEN") in refs
-    assert ("call", "program", "", "W_ORDER_DETAIL", "W_ORDERS.OPEN") in refs
-    assert ("call", "any", "", "PARENT.OF_SAVE", "W_ORDERS.DW_ORDERS.CLICKED") in refs
-    assert ("data", "datawindow", "access", "D_ORDERS", "W_ORDERS.OPEN") in refs
-    grid = ("data", "datawindow", "access", "D_ORDERS_GRID", "W_ORDERS.DW_ORDERS")
-    assert grid in refs
-    assert ("data", "table", "read", "ORDERS", "W_ORDERS.OF_SAVE") in refs
-    assert ("data", "table", "update", "ORDER_AUDIT", "W_ORDERS.OF_SAVE") in refs
+    """The old engine's facts in the new model: `SUPER.OPEN` is callee OPEN
+    with qualifier SUPER, `inherit` is `Unit.bases`, data use is DataAccess."""
+    pf = _parse_window()
+    units = {u.qualified_name: u for u in pf.entities}
+    assert units["W_ORDERS"].bases == ("W_SHEET",)
+    calls = {(c.scope, c.qualifier, c.callee_text, c.caller) for c in pf.calls}
+    assert ("any", "SUPER", "OPEN", "W_ORDERS.OPEN") in calls
+    assert ("program", None, "W_ORDER_DETAIL", "W_ORDERS.OPEN") in calls
+    assert ("any", "PARENT", "OF_SAVE", "W_ORDERS.DW_ORDERS.CLICKED") in calls
+    data = {(a.store.kind, a.op, a.store.name, a.scope) for a in pf.data_accesses}
+    assert ("datawindow", "access", "D_ORDERS", "W_ORDERS.OPEN") in data
+    assert ("datawindow", "access", "D_ORDERS_GRID", "W_ORDERS.DW_ORDERS") in data
+    assert ("table", "read", "ORDERS", "W_ORDERS.OF_SAVE") in data
+    assert ("table", "update", "ORDER_AUDIT", "W_ORDERS.OF_SAVE") in data
