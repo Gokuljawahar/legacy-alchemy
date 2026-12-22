@@ -16,6 +16,7 @@ DataOp = Literal["read", "write", "update", "delete", "access"]
 Resolution = Literal["exact", "heuristic", "unresolved"]
 ParseStatus = Literal["parsed", "partial", "unparsed"]
 DecisionKind = Literal["decision", "note", "risk", "assumption"]
+DependencyKind = Literal["internal", "stdlib", "third_party", "unresolved"]
 RunStatus = Literal["started", "succeeded", "failed", "rejected"]
 
 
@@ -160,6 +161,21 @@ class EdgeRow:
     candidates: tuple[str, ...]
     dst_store: DataStoreRef | None = None
     op: DataOp | None = None
+
+
+@dataclass(frozen=True)
+class DependencyInput:
+    """A file's dependency on a module (the resolver's `Dependency`)."""
+
+    source_path: str
+    target: str  # module name for internal, top-level package otherwise
+    kind: DependencyKind
+    target_path: str | None  # the project file, exactly for "internal"
+    line: int
+    resolution: Resolution
+
+
+DependencyRow = DependencyInput
 
 
 @dataclass(frozen=True)

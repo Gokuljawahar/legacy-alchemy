@@ -1,0 +1,529 @@
+"""Reads about code, answered from SQLite (R3.1), with source locations (R3.2).
+
+    with open_query(legacy_dir) as q:
+        (paycalc,) = q.find_units("PAYCALC", kinds=("program",))
+        for c in q.callers(paycalc.node_id):
+            print(c.unit.location, c.line, c.resolution)
+
+Graph algorithms (paths, cycles, components, ordering) come from NetworkX.
+
+The second half of the class answers the questions the older relate-backed
+`CodeGraph` answered, with the same names and result shapes, so the CLI, the
+MCP tools, the archaeologist, the spec writer and the role lenses switch by
+being handed this object. Python symbols keep their old file-relative names
+there (`User`, not `models.User`). Call results also carry each edge's
+`resolution`, so a heuristic edge is never shown as fact.
+
+`cypher()` is the exception: Cypher runs on the relate export (task 11).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import networkx as nx
+
+from legacy_alchemy.store import Store, open_store
+from legacy_alchemy.store.models import EdgeRow, EntityRow, SourceFile
+
+STATE_DB = "state.db"
+_FILE_EDGE_KINDS = ("CALLS", "INCLUDES")
+
+
+class NoIndex(LookupError):
+    """The project has not been analyzed into the store yet."""
+
+
+@dataclass(frozen=True)
+class UnitRef:
+    node_id: str
+    kind: str
+    name: str
+    qualified_name: str
+    path: str
+    start_line: int
+    end_line: int
+
+    @property
+    def location(self) -> str:
+        """`path:start-end`, how every answer cites code (R3.2)."""
+        return f"{self.path}:{self.start_line}-{self.end_line}"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "node_id": self.node_id,
+            "kind": self.kind,
+            "name": self.name,
+            "qualified_name": self.qualified_name,
+            "location": self.location,
+        }
+
+
+@dataclass(frozen=True)
+class Link:
+    """One edge seen from one end: the unit at the other end, where, how sure."""
+
+    unit: UnitRef | None  # None: unresolved, `ref` is what the source wrote
+    ref: str
+    kind: str
+    line: int
+    resolution: str
+    reason: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "unit": self.unit.to_dict() if self.unit else None,
+            "ref": self.ref,
+            "kind": self.kind,
+            "line": self.line,
+            "resolution": self.resolution,
+            "reason": self.reason,
+        }
+
+
+@dataclass(frozen=True)
+class Impact:
+    """Who is affected if *target* changes: callers and includers, transitively.
+
+    `certain` units reach the target through exact edges only. `likely` units
+    need at least one heuristic edge. `blind_spots` says what the graph cannot
+    see: unresolved calls anywhere in the project, and partially parsed files.
+    """
+
+    target: UnitRef
+    certain: tuple[UnitRef, ...]
+    likely: tuple[UnitRef, ...]
+    blind_spots: tuple[str, ...]
+
+
+def _ref(e: EntityRow) -> UnitRef:
+    return UnitRef(
+        e.node_id, e.kind, e.name, e.qualified_name, e.path, e.start_line, e.end_line
+    )
+
+
+class QueryService:
+    def __init__(
+        self,
+        store: Store,
+        project_id: int,
+        *,
+        legacy_dir: Path | None = None,
+        owns_store: bool = False,
+    ) -> None:
+        self._store = store
+        self._owns_store = owns_store
+        self._pid = project_id
+        self._files: dict[str, SourceFile] = {
+            f.path: f for f in store.files.for_project(project_id)
+        }
+        self._units: dict[str, EntityRow] = {}
+        self._by_file: dict[str, list[EntityRow]] = {}
+        for path, f in self._files.items():
+            rows = store.entities.list_for_file(f.id)
+            self._by_file[path] = rows
+            for e in rows:
+                self._units[e.node_id] = e
+        self._edges: list[EdgeRow] = store.edges.for_project(project_id)
+        self._deps = store.dependencies.for_project(project_id)
+        self._fg: nx.DiGraph | None = None
+        self._relate: Any = None
+        self._legacy_dir = legacy_dir
+
+    # -- lifecycle ------------------------------------------------------------
+
+    def close(self) -> None:
+        if self._relate is not None:
+            self._relate.close()
+            self._relate = None
+        if self._owns_store:
+            self._owns_store = False
+            self._store.close()
+
+    def __enter__(self) -> QueryService:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    # -- units ----------------------------------------------------------------
+
+    def unit(self, node_id: str) -> UnitRef | None:
+        e = self._units.get(node_id)
+        return _ref(e) if e else None
+
+    def find_units(
+        self, text: str, kinds: Sequence[str] = (), limit: int = 20
+    ) -> list[UnitRef]:
+        """Units whose name or qualified name contains *text*; exact names first."""
+        return [
+            _ref(e)
+            for e in self._store.entities.find(
+                self._pid, text, kinds=kinds, limit=limit
+            )
+        ]
+
+    def _link(self, e: EdgeRow, other: str | None) -> Link:
+        unit = self.unit(other) if other else None
+        return Link(unit, e.dst_ref, e.kind, e.line, e.resolution, e.reason)
+
+    def callers(self, node_id: str) -> list[Link]:
+        """Units that call *node_id*, with the line of each call."""
+        out = [
+            self._link(e, e.src_node_id)
+            for e in self._edges
+            if e.kind == "CALLS" and e.dst_node_id == node_id
+        ]
+        return sorted(out, key=lambda c: (c.unit.node_id if c.unit else "", c.line))
+
+    def callees(self, node_id: str) -> list[Link]:
+        """What *node_id* calls, resolved or not, in source order."""
+        out = [
+            self._link(e, e.dst_node_id)
+            for e in self._edges
+            if e.kind == "CALLS" and e.src_node_id == node_id
+        ]
+        return sorted(out, key=lambda c: (c.line, c.ref))
+
+    def _call_graph(self, labels: Sequence[str]) -> nx.DiGraph:
+        g: nx.DiGraph = nx.DiGraph()
+        for e in self._edges:
+            if (
+                e.kind in _FILE_EDGE_KINDS
+                and e.dst_node_id is not None
+                and e.resolution in labels
+            ):
+                g.add_edge(e.src_node_id, e.dst_node_id)
+        return g
+
+    def path(self, src: str, dst: str) -> list[UnitRef] | None:
+        """Shortest chain of calls or includes from *src* to *dst*, or None.
+
+        Exact and heuristic edges are both used; check each step's resolution
+        with `callees()` before relying on the chain.
+        """
+        g = self._call_graph(("exact", "heuristic"))
+        if src not in g or dst not in g:
+            return None
+        try:
+            ids = nx.shortest_path(g, src, dst)
+        except nx.NetworkXNoPath:
+            return None
+        return [u for i in ids if (u := self.unit(i)) is not None]
+
+    def impact(self, node_id: str) -> Impact:
+        target = self.unit(node_id)
+        if target is None:
+            raise KeyError(node_id)
+        exact = self._call_graph(("exact",))
+        anything = self._call_graph(("exact", "heuristic"))
+
+        def upstream(g: nx.DiGraph) -> set[str]:
+            return set(nx.ancestors(g, node_id)) if node_id in g else set()
+
+        certain = upstream(exact)
+        likely = upstream(anything) - certain
+        unresolved = sum(
+            1 for e in self._edges if e.kind == "CALLS" and e.resolution == "unresolved"
+        )
+        partial = sorted(
+            p for p, f in self._files.items() if f.parse_status != "parsed"
+        )
+        blind: list[str] = []
+        if unresolved:
+            blind.append(f"{unresolved} calls in the project are unresolved")
+        if partial:
+            blind.append(
+                f"{len(partial)} files are not fully parsed: " + ", ".join(partial[:5])
+            )
+
+        def refs(ids: set[str]) -> tuple[UnitRef, ...]:
+            return tuple(sorted((u for i in ids if (u := self.unit(i))), key=_order))
+
+        return Impact(target, refs(certain), refs(likely), tuple(blind))
+
+    # -- files ----------------------------------------------------------------
+
+    def file_graph(self) -> nx.DiGraph:
+        """Files as nodes; an edge a -> b when a depends on b.
+
+        A dependency is an internal module import (Python), or a resolved call
+        or include into another file (COBOL CALL and COPY, PowerBuilder Open).
+        """
+        if self._fg is not None:
+            return self._fg
+        g: nx.DiGraph = nx.DiGraph()
+        g.add_nodes_from(sorted(self._files))
+        for d in self._deps:
+            if d.target_path is not None and d.target_path != d.source_path:
+                g.add_edge(d.source_path, d.target_path)
+        for e in self._edges:
+            if e.kind not in _FILE_EDGE_KINDS or e.dst_node_id is None:
+                continue
+            if e.resolution == "unresolved":
+                continue
+            a, b = self._units.get(e.src_node_id), self._units.get(e.dst_node_id)
+            if a and b and a.path != b.path:
+                g.add_edge(a.path, b.path)
+        self._fg = g
+        return g
+
+    def dependency_order(self, paths: Sequence[str]) -> list[str]:
+        """*paths* with each file's dependencies first; a cycle is one block,
+        sorted by path. Deterministic."""
+        wanted = set(paths)
+        g = self.file_graph().subgraph(wanted).reverse(copy=True)
+        g.add_nodes_from(wanted)
+        blocks = nx.condensation(g)
+        members = blocks.graph["mapping"]
+        groups: dict[int, list[str]] = {}
+        for p, b in members.items():
+            groups.setdefault(b, []).append(p)
+        order: list[str] = []
+        for b in nx.lexicographical_topological_sort(
+            blocks, key=lambda b: min(groups[b])
+        ):
+            order.extend(sorted(groups[b]))
+        return order
+
+    # -- the CodeGraph questions ----------------------------------------------
+
+    def _module(self, path: str) -> EntityRow | None:
+        for e in self._by_file.get(path, []):
+            if e.kind == "module":
+                return e
+        return None
+
+    def _local(self, e: EntityRow) -> str:
+        """Name within its file: `User` for `models.User` in models.py."""
+        module = self._module(e.path)
+        if module is not None:
+            prefix = module.qualified_name + "."
+            if e.qualified_name.startswith(prefix):
+                return e.qualified_name[len(prefix) :]
+        return e.qualified_name
+
+    def _symbols(self, path: str) -> list[EntityRow]:
+        rows = [e for e in self._by_file.get(path, []) if e.kind != "module"]
+        return sorted(rows, key=lambda e: (e.start_line, e.id))
+
+    def _node_for(self, path: str, qualname: str | None) -> EntityRow | None:
+        if qualname is None:
+            return self._module(path)
+        for e in self._symbols(path):
+            if self._local(e) == qualname:
+                return e
+        return None
+
+    def _meta(self, f: SourceFile) -> dict[str, Any]:
+        deps = [d for d in self._deps if d.source_path == f.path]
+        return {
+            "relative_path": f.path,
+            "language": f.language,
+            "lines": f.lines,
+            "sha256": f.sha256,
+            "size_bytes": f.size_bytes,
+            "symbols": self.symbols_of(f.path),
+            "imports": sorted({d.target for d in deps}),
+            "external_imports": sorted(
+                {d.target for d in deps if d.kind != "internal"}
+            ),
+            "parse_error": next((str(d.get("message", "")) for d in f.diagnostics), ""),
+            "parse_status": f.parse_status,
+        }
+
+    def all_files(self) -> list[dict[str, Any]]:
+        return [self._meta(f) for _, f in sorted(self._files.items())]
+
+    def file_meta(self, relative_path: str) -> dict[str, Any] | None:
+        f = self._files.get(relative_path)
+        return self._meta(f) if f else None
+
+    def files_by_language(self, language: str) -> list[dict[str, Any]]:
+        return [
+            {"relative_path": p, "language": f.language, "lines": f.lines}
+            for p, f in sorted(self._files.items())
+            if f.language == language
+        ]
+
+    def dependencies_of(self, relative_path: str) -> list[str]:
+        g = self.file_graph()
+        return sorted(g.successors(relative_path)) if relative_path in g else []
+
+    def dependents_of(self, relative_path: str) -> list[str]:
+        g = self.file_graph()
+        return sorted(g.predecessors(relative_path)) if relative_path in g else []
+
+    def hub_files(self, top_n: int = 10) -> list[tuple[str, int]]:
+        g = self.file_graph()
+        ranked = sorted(
+            ((p, int(g.in_degree(p))) for p in g if g.in_degree(p) > 0),
+            key=lambda t: (-t[1], t[0]),
+        )
+        return ranked[:top_n]
+
+    def connected_components(self) -> list[list[str]]:
+        comps = [sorted(c) for c in nx.weakly_connected_components(self.file_graph())]
+        return sorted(comps, key=lambda c: c[0])
+
+    def files_in_component(self, relative_path: str) -> list[str]:
+        for component in self.connected_components():
+            if relative_path in component:
+                return component
+        return [relative_path]
+
+    def stats(self) -> dict[str, Any]:
+        calls = [e for e in self._edges if e.kind == "CALLS"]
+        resolved = [e for e in calls if e.dst_node_id is not None]
+        langs: dict[str, int] = {}
+        for f in self._files.values():
+            langs[f.language] = langs.get(f.language, 0) + 1
+        g = self.file_graph()
+        return {
+            "files": len(self._files),
+            "symbols": sum(1 for e in self._units.values() if e.kind != "module"),
+            "calls": len({(e.src_node_id, e.dst_node_id) for e in resolved}),
+            "calls_seen": len(calls),
+            "calls_resolved": len(resolved),
+            "dependencies": g.number_of_edges(),
+            "languages": dict(sorted(langs.items())),
+            "total_lines": sum(f.lines for f in self._files.values()),
+            "components": nx.number_weakly_connected_components(g) if len(g) else 0,
+        }
+
+    def files_touching(self, keyword: str) -> list[dict[str, Any]]:
+        kw = keyword.lower()
+        out = []
+        for path in sorted(self._files):
+            f = self._files[path]
+            for e in self._symbols(path):
+                if kw in e.name.lower():
+                    out.append(
+                        {
+                            "path": path,
+                            "language": f.language,
+                            "lines": f.lines,
+                            "symbol": e.name,
+                            "qualname": self._local(e),
+                            "kind": e.kind,
+                            "start_line": e.start_line,
+                            "end_line": e.end_line,
+                        }
+                    )
+        return out
+
+    def import_chain(
+        self, from_path: str, to_path: str, max_depth: int = 10
+    ) -> list[str] | None:
+        g = self.file_graph()
+        if from_path not in g or to_path not in g:
+            return None
+        try:
+            chain: list[str] = nx.shortest_path(g, from_path, to_path)
+        except nx.NetworkXNoPath:
+            return None
+        return chain if len(chain) - 1 <= max_depth else None
+
+    def symbols_of(self, relative_path: str) -> list[str]:
+        return [self._local(e) for e in self._symbols(relative_path)]
+
+    def symbol_details(self, relative_path: str) -> list[dict[str, Any]]:
+        return [
+            {
+                "qualname": self._local(e),
+                "kind": e.kind,
+                "start_line": e.start_line,
+                "end_line": e.end_line,
+            }
+            for e in self._symbols(relative_path)
+        ]
+
+    def _grouped(self, edges: list[tuple[EntityRow, EdgeRow]]) -> list[dict[str, Any]]:
+        grouped: dict[tuple[str, str | None, str], list[int]] = {}
+        for other, e in edges:
+            q = None if other.kind == "module" else self._local(other)
+            grouped.setdefault((other.path, q, e.resolution), []).append(e.line)
+        return [
+            {"path": p, "qualname": q, "lines": sorted(set(lines)), "resolution": r}
+            for (p, q, r), lines in sorted(
+                grouped.items(), key=lambda kv: (kv[0][0], kv[0][1] or "", kv[0][2])
+            )
+        ]
+
+    def callees_of(
+        self, relative_path: str, qualname: str | None = None
+    ) -> list[dict[str, Any]]:
+        node = self._node_for(relative_path, qualname)
+        if node is None:
+            return []
+        found = [
+            (self._units[e.dst_node_id], e)
+            for e in self._edges
+            if e.kind == "CALLS"
+            and e.src_node_id == node.node_id
+            and e.dst_node_id in self._units
+        ]
+        return self._grouped(found)
+
+    def callers_of(self, relative_path: str, qualname: str) -> list[dict[str, Any]]:
+        node = self._node_for(relative_path, qualname)
+        if node is None:
+            return []
+        found = [
+            (self._units[e.src_node_id], e)
+            for e in self._edges
+            if e.kind == "CALLS"
+            and e.dst_node_id == node.node_id
+            and e.src_node_id in self._units
+        ]
+        return self._grouped(found)
+
+    def cypher(
+        self, statement: str, params: dict[str, Any] | None = None
+    ) -> list[dict[str, Any]]:
+        """Read-only Cypher on the relate export (`la_graph_cypher`, the lenses)."""
+        if self._relate is None:
+            if self._legacy_dir is None:
+                raise NoIndex("no relate export for this query service")
+            from legacy_alchemy.graph import CodeGraph
+
+            graph = CodeGraph()
+            if not graph.load_readonly(self._legacy_dir):
+                raise NoIndex("the relate export has not been built")
+            self._relate = graph
+        rows: list[dict[str, Any]] = self._relate.cypher(statement, params or {})
+        return rows
+
+
+def _order(u: UnitRef) -> tuple[str, int, str]:
+    return (u.path, u.start_line, u.node_id)
+
+
+def load_query(legacy_dir: Path) -> QueryService:
+    """A query service for the project in *legacy_dir*; `close()` releases it."""
+    db = legacy_dir / STATE_DB
+    if not db.exists():
+        raise NoIndex(f"{db} does not exist; run `legacy-alchemy analyze` first")
+    store = open_store(db)
+    try:
+        project = store.projects.get_by_root(str(legacy_dir.parent.resolve()))
+        if project is None:
+            raise NoIndex("the project has not been analyzed yet")
+        return QueryService(store, project.id, legacy_dir=legacy_dir, owns_store=True)
+    except BaseException:
+        store.close()
+        raise
+
+
+@contextmanager
+def open_query(legacy_dir: Path) -> Iterator[QueryService]:
+    """`load_query` as a context manager."""
+    q = load_query(legacy_dir)
+    try:
+        yield q
+    finally:
+        q.close()

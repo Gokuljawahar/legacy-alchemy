@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from legacy_alchemy.graph import CodeGraph
+from legacy_alchemy.services.query import QueryService
 from legacy_alchemy.state import MigrationState
 
 
@@ -127,7 +127,7 @@ class RoleAgent(ABC):
     #: Brief description shown in `legacy-alchemy ask --list`
     description: str = ""
 
-    def __init__(self, graph: CodeGraph, state: MigrationState) -> None:
+    def __init__(self, graph: QueryService, state: MigrationState) -> None:
         self._graph = graph
         self._state = state
 

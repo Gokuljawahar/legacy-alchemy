@@ -20,6 +20,8 @@ from legacy_alchemy.store.models import (
     DataStoreRef,
     Decision,
     DecisionKind,
+    DependencyInput,
+    DependencyRow,
     EdgeInput,
     EdgeKind,
     EdgeRow,
@@ -462,6 +464,17 @@ class SqliteEdges(_Repo):
     ) -> list[EdgeRow]:
         return self._directed("d", project_id, node_id, kind)
 
+    def for_project(
+        self, project_id: int, kinds: Sequence[EdgeKind] = ()
+    ) -> list[EdgeRow]:
+        """Every edge of the project (optionally of *kinds*), in id order."""
+        sql = self._SELECT + "WHERE g.project_id = ?"
+        params: list[Any] = [project_id]
+        if kinds:
+            sql += " AND g.kind IN (" + ",".join("?" * len(kinds)) + ")"
+            params += list(kinds)
+        return [self._map(r) for r in self._all(sql + " ORDER BY g.id", params)]
+
     def accessing(self, project_id: int, store: DataStoreRef) -> list[EdgeRow]:
         """ACCESSES edges into *store*, in source order."""
         rows = self._all(
@@ -486,6 +499,69 @@ class SqliteEdges(_Repo):
             (project_id,),
         )
         return Counts({r["kind"]: r["n"] for r in rows})
+
+
+# -- dependencies ---------------------------------------------------------------
+
+
+class SqliteDependencies(_Repo):
+    def replace_all(self, project_id: int, deps: Sequence[DependencyInput]) -> None:
+        """Replace every dependency of the project (resolution is whole-project)."""
+        ids = {
+            r["path"]: r["id"]
+            for r in self._all(
+                "SELECT path, id FROM source_files WHERE project_id = ?", (project_id,)
+            )
+        }
+        rows: list[tuple[Any, ...]] = []
+        for d in deps:
+            if d.source_path not in ids:
+                raise StoreError(f"Dependency source {d.source_path!r} is not a file")
+            if d.target_path is not None and d.target_path not in ids:
+                raise StoreError(f"Dependency target {d.target_path!r} is not a file")
+            rows.append(
+                (
+                    project_id,
+                    ids[d.source_path],
+                    d.target,
+                    d.kind,
+                    ids[d.target_path] if d.target_path is not None else None,
+                    d.line,
+                    d.resolution,
+                )
+            )
+        self._conn.execute(
+            "DELETE FROM dependencies WHERE project_id = ?", (project_id,)
+        )
+        try:
+            self._conn.executemany(
+                "INSERT INTO dependencies (project_id, source_file_id, target, kind, "
+                "target_file_id, line, resolution) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                rows,
+            )
+        except sqlite3.IntegrityError as exc:
+            raise StoreError(f"Cannot store dependencies: {exc}") from exc
+
+    def for_project(self, project_id: int) -> list[DependencyRow]:
+        rows = self._all(
+            "SELECT s.path AS source_path, d.target, d.kind, t.path AS target_path, "
+            "d.line, d.resolution FROM dependencies d "
+            "JOIN source_files s ON s.id = d.source_file_id "
+            "LEFT JOIN source_files t ON t.id = d.target_file_id "
+            "WHERE d.project_id = ? ORDER BY s.path, d.line, d.id",
+            (project_id,),
+        )
+        return [
+            DependencyRow(
+                r["source_path"],
+                r["target"],
+                r["kind"],
+                r["target_path"],
+                r["line"],
+                r["resolution"],
+            )
+            for r in rows
+        ]
 
 
 # -- data stores ----------------------------------------------------------------

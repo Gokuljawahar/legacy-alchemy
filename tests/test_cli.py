@@ -240,14 +240,13 @@ None.
 
 
 def _open(project_root: Path):
-    from legacy_alchemy.graph import CodeGraph
+    from legacy_alchemy.services.query import load_query
     from legacy_alchemy.state import MigrationState
 
     ld = project_root / ".legacy-alchemy"
     state = MigrationState()
     state.load(ld)
-    graph = CodeGraph()
-    graph.load_readonly(ld)
+    graph = load_query(ld)
     return ld, state, graph
 
 

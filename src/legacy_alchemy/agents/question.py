@@ -18,13 +18,13 @@ from typing import Any
 from legacy_alchemy.agents.roles.base import Finding, partial_banner
 from legacy_alchemy.agents.roles.registry import REGISTRY
 from legacy_alchemy.agents.router import extract_topic, route
-from legacy_alchemy.graph import CodeGraph
+from legacy_alchemy.services.query import QueryService
 from legacy_alchemy.state import MigrationState
 
 
 def ask(
     question: str,
-    graph: CodeGraph,
+    graph: QueryService,
     state: MigrationState,
     *,
     max_roles: int = 5,
@@ -63,7 +63,7 @@ def ask(
 def ask_role(
     question: str,
     role_id: str,
-    graph: CodeGraph,
+    graph: QueryService,
     state: MigrationState,
 ) -> Finding | None:
     """Run a single role agent and return its Finding (also persisted to memory)."""
