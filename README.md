@@ -40,6 +40,8 @@ legacy-alchemy analyze ./src
 legacy-alchemy ask "how is interest calculated?"
 ```
 
+`legacy-alchemy run` then writes and reviews a spec for every module with your own Claude Code (read-only, it asks before starting), and `legacy-alchemy approve` approves the result.
+
 `ask` calls no model. It prints the files and graph facts that bear on the question, with the checklists of the matching lenses (security, QA, SRE and 14 more; `ask --list-roles` lists them, `ask --role qa_engineer` uses one). The lenses are Markdown files in `src/legacy_alchemy/resources/agents/lenses/`.
 
 To connect Kiro, run `legacy-alchemy install`, restart its MCP servers, and ask: *"Write the legacy-alchemy specs for this project."* The entry runs `legacy-alchemy-mcp` from `PATH`; if Kiro cannot see your virtual environment, use `legacy-alchemy install --absolute-path`. Other agents can run the `legacy-alchemy-mcp` command as a stdio MCP server. Built-in setup for them is planned.

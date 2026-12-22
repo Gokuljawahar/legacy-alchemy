@@ -278,6 +278,8 @@ index ─► estimate ─► [approve budget] ─► specs, wave by wave ─► 
 
 This was tested on Windows on 2026-12-22 with LangGraph 1.3.5 and stand-in agents: four parallel workers, one step failing once, and the process killed midway. The run resumed without repeating finished modules, then waited for approval.
 
+As built (task 17): `workflow/specs.py`, a graph of four steps. `plan` reads the index once: the modules, the file dependency graph condensed so a call cycle is one unit, and the waves, dependencies first. `dispatch` starts an `agent_runs` row for each ready module of the current wave, so the run id is in the checkpoint before the agent starts; a unit that depends on a module needing a human waits. `act` (one `Send` per module, `max_concurrency` = `--workers`) makes one agent call, validates it, hashes the module and every cited file on disk again, and saves the spec or review; a run that already finished is read back instead of repeated, so a kill between saving and checkpointing neither repeats the agent nor adds an attempt. `approve` pauses with `interrupt` until `legacy-alchemy approve` resumes it. Checkpoints live in `.legacy-alchemy/workflow.db` (`SqliteSaver`); `RetryPolicy` retries a busy database. Each step's writes take the write lock first (`Store.begin_write`), since in WAL mode a read-then-write transaction fails at once instead of waiting. `langgraph` is imported only when a run starts, and hosted tracing is forced off unless `LEGACY_ALCHEMY_TRACING=1`.
+
 **What we still write**, because it is specific to migration:
 
 - **Waves.** Modules are ordered by the code graph, dependencies first, and call cycles form one unit. A wave starts when the previous one is finished.

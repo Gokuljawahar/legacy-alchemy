@@ -3,6 +3,10 @@
 Notable changes for users. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Before 1.0, minor versions may contain breaking changes.
 
 ## Unreleased
+### Added
+- `legacy-alchemy run` writes and reviews a spec for every module with Claude Code: an Analyst and a Reviewer per module, read-only, up to `--workers` at once, dependencies first, a call cycle as one unit. A module with three invalid outputs or two rejected reviews needs a human, and the modules that depend on it wait; the others go on. A stopped or crashed run resumes without repeating finished modules. It asks before starting agents, because they use your subscription.
+- `legacy-alchemy approve --author NAME --reason "..."` (or `--reject`) answers the approval the run waits on. It is not an MCP tool.
+- New dependencies: `langgraph` and `langgraph-checkpoint-sqlite`. Hosted tracing stays off unless `LEGACY_ALCHEMY_TRACING=1`.
 
 ### Changed
 

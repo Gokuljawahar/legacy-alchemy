@@ -15,6 +15,8 @@ from typing import Any, Protocol
 from legacy_alchemy.store.models import (
     AgentRun,
     CachedFacts,
+    CitationInput,
+    CostRow,
     Counts,
     DataStoreRef,
     Decision,
@@ -29,8 +31,12 @@ from legacy_alchemy.store.models import (
     EntityRow,
     FileInput,
     Project,
+    ReviewRow,
+    RuleInput,
     RunStatus,
     SourceFile,
+    SpecRow,
+    SpecStatus,
     Task,
     TaskStatus,
 )
@@ -172,6 +178,46 @@ class DecisionRepo(Protocol):
     ) -> list[Decision]: ...
 
 
+class SpecRepo(Protocol):
+    def save(
+        self,
+        project_id: int,
+        module_path: str,
+        source_sha256: str,
+        run_id: int,
+        contract: str,
+        body: Any,
+        rules: Sequence[RuleInput],
+    ) -> SpecRow: ...
+    def get(self, spec_id: int) -> SpecRow | None: ...
+    def by_run(self, run_id: int) -> SpecRow | None: ...
+    def for_module(self, project_id: int, module_path: str) -> list[SpecRow]: ...
+    def for_project(
+        self, project_id: int, status: SpecStatus | None = None
+    ) -> list[SpecRow]: ...
+    def set_status(self, spec_id: int, status: SpecStatus) -> None: ...
+    def citations(self, spec_id: int) -> list[CitationInput]: ...
+    def save_review(
+        self, spec_id: int, run_id: int, verdict: str, contract: str, findings: Any
+    ) -> ReviewRow: ...
+    def review_by_run(self, run_id: int) -> ReviewRow | None: ...
+    def reviews(self, spec_id: int) -> list[ReviewRow]: ...
+    def add_cost(
+        self,
+        project_id: int,
+        run_id: int,
+        stage: str,
+        agent: str,
+        *,
+        module_path: str | None = None,
+        model: str | None = None,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
+        cost_usd: float | None = None,
+    ) -> CostRow: ...
+    def costs(self, project_id: int) -> list[CostRow]: ...
+
+
 class Store(Protocol):
     """A database session: repositories plus transaction control."""
 
@@ -196,6 +242,8 @@ class Store(Protocol):
     def runs(self) -> RunRepo: ...
     @property
     def decisions(self) -> DecisionRepo: ...
+    @property
+    def specs(self) -> SpecRepo: ...
 
     def __enter__(self) -> Store: ...
     def __exit__(
@@ -206,6 +254,7 @@ class Store(Protocol):
     ) -> None: ...
     def commit(self) -> None: ...
     def rollback(self) -> None: ...
+    def begin_write(self) -> None: ...
     def close(self) -> None: ...
     def transaction(self) -> AbstractContextManager[None]: ...
 
@@ -213,6 +262,7 @@ class Store(Protocol):
 __all__ = [
     "DataStoreRepo",
     "DecisionRepo",
+    "SpecRepo",
     "DependencyRepo",
     "GraphStateRepo",
     "EdgeRepo",

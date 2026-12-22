@@ -28,6 +28,7 @@ from legacy_alchemy.store.repos import (
     SqliteGraphState,
     SqliteProjects,
     SqliteRuns,
+    SqliteSpecs,
     SqliteTasks,
 )
 
@@ -89,6 +90,7 @@ class SqliteStore:
         self.tasks = SqliteTasks(conn, clock)
         self.runs = SqliteRuns(conn, clock)
         self.decisions = SqliteDecisions(conn, clock)
+        self.specs = SqliteSpecs(conn, clock)
 
     @classmethod
     def open(
@@ -151,6 +153,17 @@ class SqliteStore:
     def rollback(self) -> None:
         self._conn.execute("ROLLBACK")
         self._conn.execute("BEGIN")
+
+    def begin_write(self) -> None:
+        """Commit the session, then start one that holds the write lock now.
+
+        In WAL mode a session that read first and writes later fails at once
+        with "database is locked" when another connection committed in
+        between; it does not wait. Taking the lock first makes it wait (busy
+        timeout) instead. Use it before the writes of a step that runs beside
+        others."""
+        self._conn.execute("COMMIT")
+        self._conn.execute("BEGIN IMMEDIATE")
 
     def close(self) -> None:
         if self._closed:

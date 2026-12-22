@@ -15,11 +15,13 @@ Options:
 
 Commands:
   analyze   Parse SOURCE_DIR and build the code graph (deterministic, no LLM).
+  approve   Approve (or reject) the specs a run is waiting on.
   ask       Answer a question with graph facts and the matching lens...
   grammars  List and build the tree-sitter grammars used to parse legacy...
   info      Show project configuration and pipeline overview.
   init      Initialise a legacy-alchemy project (like git init).
   install   Install Legacy Alchemy as a Kiro MCP server in WORKSPACE_DIR.
+  run       Write and review a spec for every module with Claude Code.
   search    Full-text search over module summaries.
   spec      Browse and inspect generated Language-Agnostic Specs.
   status    Show migration progress for every tracked module.
@@ -43,6 +45,17 @@ Usage: main analyze [OPTIONS] SOURCE_DIR
 Options:
   -f, --force  Re-run even if pipeline already completed.
   --help       Show this message and exit.
+
+=== legacy-alchemy approve
+Usage: main approve [OPTIONS]
+
+  Approve (or reject) the specs a run is waiting on. Not an MCP tool.
+
+Options:
+  --author TEXT  Who decides.  [required]
+  --reason TEXT  Why, in a sentence.  [required]
+  --reject       Do not approve the specs.
+  --help         Show this message and exit.
 
 === legacy-alchemy ask
 Usage: main ask [OPTIONS] QUESTION
@@ -136,6 +149,24 @@ Options:
   --absolute-path  Point the MCP entry at this environment's absolute server
                    path instead of the legacy-alchemy-mcp command on PATH.
   --help           Show this message and exit.
+
+=== legacy-alchemy run
+Usage: main run [OPTIONS]
+
+  Write and review a spec for every module with Claude Code.
+
+  Each module gets an Analyst run and a Reviewer run, read-only, in your own
+  Claude Code with your subscription. A stopped run resumes where it was.
+
+Options:
+  -w, --workers INTEGER RANGE   Agents running at once.  [default: 2; 1<=x<=16]
+  --timeout INTEGER RANGE       Seconds one agent call may take before it is
+                                stopped.  [default: 600; 30<=x<=7200]
+  --max-budget-usd FLOAT RANGE  Spending limit for one agent call (passed to
+                                Claude Code).  [x>=0.01]
+  --model TEXT                  Claude Code model (default: its own).
+  --yes                         Start without asking first.
+  --help                        Show this message and exit.
 
 === legacy-alchemy search
 Usage: main search [OPTIONS] QUERY

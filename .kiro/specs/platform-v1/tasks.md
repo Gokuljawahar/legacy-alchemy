@@ -43,7 +43,7 @@ One task per branch and pull request. **Done** means: tests written first where 
   - _Requirements: 5.1, 6.4_
 - [x] 16. Runner interface with a fake runner and a Claude Code runner: output schema, limits, usage, least access
   - _Requirements: 6.8, 8.3_
-- [ ] 17. LangGraph workflow: waves, Analyst, validation, Reviewer, retries, `needs_human`. Test with the fake runner, including a killed process.
+- [x] 17. LangGraph workflow: waves, Analyst, validation, Reviewer, retries, `needs_human`. Test with the fake runner, including a killed process.
   - _Requirements: 6.1 to 6.6_
 - [ ] 18. `estimate`, `cost` and `--max-cost`
   - _Requirements: 8.2 to 8.4_
