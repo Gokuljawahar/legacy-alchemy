@@ -1,0 +1,466 @@
+{
+ "seed": 15,
+ "checked_by": "maintainer, all 50 rows",
+ "note": "PFC only; drawn after the on X fix (a98fc53)",
+ "projects": {
+  "pfc-2025": {
+   "correct": 49,
+   "wrong": 1,
+   "rows": [
+    {
+     "n": 1,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dssrv.sru:133",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dssrv.sru::PFC_N_CST_DSSRV.OF_GETCOLUMNDISPLAYNAMESTYLE",
+     "verdict": "correct"
+    },
+    {
+     "n": 2,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "super-call",
+     "source": "demoapp/peat.pbl/n_cst_peat.sru:40",
+     "target": "pfc libs/pfeapsrv.pbl/n_cst_appmanager.sru::N_CST_APPMANAGER.DESTROY",
+     "verdict": "correct"
+    },
+    {
+     "n": 3,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "examples/appexamp.pbl/w_dateserv.srw:151",
+     "target": "examples/appexamp.pbl/w_dateserv.srw::W_DATESERV.EM_1",
+     "verdict": "correct"
+    },
+    {
+     "n": 4,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_mru.sru:1256",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_mru.sru::PFC_N_CST_MRU.OF_FILTER",
+     "verdict": "correct"
+    },
+    {
+     "n": 5,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_rowselection.sru:286",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_rowselection.sru::PFC_N_CST_DWSRV_ROWSELECTION.OF_BUTTONUP",
+     "verdict": "correct"
+    },
+    {
+     "n": 6,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "inherited-member",
+     "source": "demoapp/peat.pbl/w_r_estimates.srw:95",
+     "target": "demoapp/peat.pbl/u_estimate_tab.sru::U_ESTIMATE_TAB.OF_CONSTRUCTTABS",
+     "verdict": "correct"
+    },
+    {
+     "n": 7,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "super-call",
+     "source": "examples/appexamp.pbl/w_linkagefilter.srw:40",
+     "target": "pfc libs/pfemain.pbl/w_main.srw::W_MAIN.CREATE",
+     "verdict": "correct"
+    },
+    {
+     "n": 8,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_luw.sru:1243",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_luw.sru::PFC_N_CST_LUW.OF_GETTYPE",
+     "verdict": "correct"
+    },
+    {
+     "n": 9,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "super-call",
+     "source": "pfc libs/pfeutil.pbl/w_debuglog.srw:16",
+     "target": "pfc libs/pfcutil.pbl/pfc_w_debuglog.srw::PFC_W_DEBUGLOG.DESTROY",
+     "verdict": "correct"
+    },
+    {
+     "n": 10,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_sort.sru:1447",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_sort.sru::PFC_N_CST_DWSRV_SORT.OF_GETINFO",
+     "verdict": "correct"
+    },
+    {
+     "n": 11,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "openid demo/openiddemo.pbl/w_openiddemo.srw:1721",
+     "target": "openid demo/openiddemo.pbl/w_openiddemo.srw::W_OPENIDDEMO.MLE_MAP",
+     "verdict": "correct"
+    },
+    {
+     "n": 12,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "inherited-member",
+     "source": "pfc libs/pfcutil.pbl/pfc_w_dwproperty.srw:185",
+     "target": "pfc libs/pfcutil.pbl/pfc_u_tab_dwproperty.sru::PFC_U_TAB_DWPROPERTY.PFC_PROPERTYAPPLY",
+     "verdict": "correct"
+    },
+    {
+     "n": 13,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_w_logon.srw:384",
+     "target": "pfc libs/pfemain.pbl/u_st.sru::U_ST",
+     "verdict": "correct"
+    },
+    {
+     "n": 14,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcwnsrv.pbl/pfc_w_toolbars.srw:592",
+     "target": "pfc libs/pfcwnsrv.pbl/pfc_w_toolbars.srw::PFC_W_TOOLBARS.PFC_APPLY",
+     "verdict": "correct"
+    },
+    {
+     "n": 15,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "pfc libs/pfcmain.pbl/pfc_u_dw.sru:3148",
+     "target": "pfc libs/pfedwsrv.pbl/n_cst_dwsrv_find.sru::N_CST_DWSRV_FIND",
+     "verdict": "correct"
+    },
+    {
+     "n": 16,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "smtp demo/smtpdemo.pbl/w_smtpdemo.srw:790",
+     "target": "smtp demo/smtpdemo.pbl/w_smtpdemo.srw::W_SMTPDEMO.SLE_HOST",
+     "verdict": "correct"
+    },
+    {
+     "n": 17,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcmain.pbl/pfc_n_ds.sru:728",
+     "target": "pfc libs/pfcmain.pbl/pfc_n_ds.sru::PFC_N_DS.OF_MESSAGEBOX",
+     "verdict": "correct"
+    },
+    {
+     "n": 18,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcwnsrv.pbl/pfc_m_master.srm:2370",
+     "target": "pfc libs/pfcwnsrv.pbl/pfc_m_master.srm::PFC_M_MASTER.OF_SENDMESSAGE",
+     "verdict": "wrong",
+     "note": "target correct, caller wrong: the old-style `on clicked` block is not recorded, so the call is credited to the menu instead of the item m_helptopics (issue draft 14)"
+    },
+    {
+     "n": 19,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_linkage.sru:1147",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_linkage.sru::PFC_N_CST_DWSRV_LINKAGE.OF_SAVE",
+     "verdict": "correct"
+    },
+    {
+     "n": 20,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_w_replace.srw:474",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_w_replace.srw::PFC_W_REPLACE.SLE_FINDWHAT",
+     "verdict": "correct"
+    },
+    {
+     "n": 21,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "pfc libs/pfcwnsrv.pbl/pfc_w_statusbar.srw:680",
+     "target": "pfc libs/pfcapsrv.pbl/f_setplatform.srf::F_SETPLATFORM",
+     "verdict": "correct",
+     "note": "correct; labelled create-object for a global function call (issue draft 12)"
+    },
+    {
+     "n": 22,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "pfc libs/pfcmain.pbl/pfc_w_master.srw:388",
+     "target": "pfc libs/pfeapsrv.pbl/n_cst_help.sru::N_CST_HELP",
+     "verdict": "correct"
+    },
+    {
+     "n": 23,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_linkage.sru:1292",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_linkage.sru::PFC_N_CST_DWSRV_LINKAGE.OF_ISROOT",
+     "verdict": "correct"
+    },
+    {
+     "n": 24,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcmain.pbl/pfc_u_tvs.sru:1897",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_tvs.sru::PFC_U_TVS.OF_ISUPDATEABLE",
+     "verdict": "correct"
+    },
+    {
+     "n": 25,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "smtp demo/smtpdemo.pbl/w_smtpdemo.srw:1010",
+     "target": "pfc libs/pfemain.pbl/u_sle.sru::U_SLE",
+     "verdict": "correct"
+    },
+    {
+     "n": 26,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "demoapp/peat.pbl/w_r_projectwizard.srw:33",
+     "target": "pfc libs/pfemain.pbl/w_response.srw::W_RESPONSE",
+     "verdict": "correct"
+    },
+    {
+     "n": 27,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_report.sru:3487",
+     "target": "pfc libs/pfcdwsrv.pbl/pfc_n_cst_dwsrv_report.sru::PFC_N_CST_DWSRV_REPORT.OF_ADDCOMPUTE",
+     "verdict": "correct"
+    },
+    {
+     "n": 28,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "examples/appexamp.pbl/w_trregserv.srw:210",
+     "target": "pfc libs/pfemain.pbl/u_cb.sru::U_CB",
+     "verdict": "correct"
+    },
+    {
+     "n": 29,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "demoapp/peat.pbl/w_r_estimates.srw:316",
+     "target": "pfc libs/pfemain.pbl/u_cb.sru::U_CB",
+     "verdict": "correct"
+    },
+    {
+     "n": 30,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "pfc libs/pfcutil.pbl/pfc_w_sqlspyinspect.srw:330",
+     "target": "pfc libs/pfemain.pbl/u_cb.sru::U_CB",
+     "verdict": "correct"
+    },
+    {
+     "n": 31,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "examples/appexamp.pbl/w_resizefind.srw:54",
+     "target": "examples/appexamp.pbl/w_resizefind.srw::W_RESIZEFIND.CB_STOP",
+     "verdict": "correct"
+    },
+    {
+     "n": 32,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_error.sru:7",
+     "target": "pfc libs/pfemain.pbl/n_base.sru::N_BASE",
+     "verdict": "correct"
+    },
+    {
+     "n": 33,
+     "kind": "CALLS",
+     "resolution": "heuristic",
+     "reason": "event-by-name",
+     "source": "pfc libs/pfeapsrv.pbl/n_cst_trregistration.sru:16",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_trregistration.sru::PFC_N_CST_TRREGISTRATION.DESTRUCTOR",
+     "verdict": "correct"
+    },
+    {
+     "n": 34,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "examples/appexamp.pbl/w_languageserv.srw:27",
+     "target": "pfc libs/pfemain.pbl/w_main.srw::W_MAIN",
+     "verdict": "correct"
+    },
+    {
+     "n": 35,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "pfc libs/pfcmain.pbl/pfc_w_response.srw:317",
+     "target": "pfc libs/pfcapsrv.pbl/f_setplatform.srf::F_SETPLATFORM",
+     "verdict": "correct",
+     "note": "correct; labelled create-object for a global function call (issue draft 12)"
+    },
+    {
+     "n": 36,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "examples/appexamp.pbl/w_securityorder.srw:180",
+     "target": "pfc libs/pfemain.pbl/u_cb.sru::U_CB",
+     "verdict": "correct"
+    },
+    {
+     "n": 37,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "tests/pfctests.pbl/n_cst_security_groups_tests.sru:361",
+     "target": "tests/pfctests.pbl/n_cst_security_groups_tests.sru::N_CST_SECURITY_GROUPS_TESTS.OF_EXEC",
+     "verdict": "correct"
+    },
+    {
+     "n": 38,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "examples/appexamp.pbl/w_progbarproperties.srw:47",
+     "target": "examples/appexamp.pbl/w_progbarproperties.srw::W_PROGBARPROPERTIES.CB_4",
+     "verdict": "correct"
+    },
+    {
+     "n": 39,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "pfc libs/pfcwnsrv.pbl/pfc_n_cst_winsrv_preference.sru:7",
+     "target": "pfc libs/pfewnsrv.pbl/n_cst_winsrv.sru::N_CST_WINSRV",
+     "verdict": "correct"
+    },
+    {
+     "n": 40,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "demoapp/peat.pbl/w_r_projectwizard.srw:705",
+     "target": "demoapp/peat.pbl/w_r_projectwizard.srw::W_R_PROJECTWIZARD.OF_DELETE",
+     "verdict": "correct"
+    },
+    {
+     "n": 41,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_w_find.srw:292",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_w_find.srw::PFC_W_FIND.CBX_WHOLEWORD",
+     "verdict": "correct"
+    },
+    {
+     "n": 42,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_language.sru:1303",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_language.sru::PFC_N_CST_LANGUAGE.OF_TRANSLATETEXT",
+     "verdict": "correct"
+    },
+    {
+     "n": 43,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_security.sru:3939",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_security.sru::PFC_N_CST_SECURITY.OF_APPLYDEFAULT",
+     "verdict": "correct"
+    },
+    {
+     "n": 44,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "inherited-member",
+     "source": "demoapp/peat.pbl/w_r_projectreport.srw:128",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_dw.sru::PFC_U_DW.OF_SETTRANSOBJECT",
+     "verdict": "correct"
+    },
+    {
+     "n": 45,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcmain.pbl/pfc_u_lv.sru:1713",
+     "target": "pfc libs/pfcmain.pbl/pfc_u_lv.sru::PFC_U_LV.OF_REFRESHITEM",
+     "verdict": "correct"
+    },
+    {
+     "n": 46,
+     "kind": "INHERITS",
+     "resolution": "exact",
+     "reason": "ancestor",
+     "source": "pfc libs/pfeapsrv.pbl/n_cst_sql.sru:7",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_sql.sru::PFC_N_CST_SQL",
+     "verdict": "correct"
+    },
+    {
+     "n": 47,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "pfc libs/pfcapsrv.pbl/pfc_n_cst_measureconversion.sru:263",
+     "target": "pfc libs/pfcapsrv.pbl/pfc_n_cst_measureconversion.sru::PFC_N_CST_MEASURECONVERSION.OF_DISTANCE_MILLIMETERSTOCENTIMETERS",
+     "verdict": "correct"
+    },
+    {
+     "n": 48,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "examples/appexamp.pbl/w_utilityserv.srw:777",
+     "target": "examples/appexamp.pbl/w_utilityserv.srw::W_UTILITYSERV.SLE_NUMBER",
+     "verdict": "correct"
+    },
+    {
+     "n": 49,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "create-object",
+     "source": "openid demo/openiddemo.pbl/w_openiddemo.srw:983",
+     "target": "openid demo/openiddemo.pbl/w_openiddemo.srw::W_OPENIDDEMO.SLE_TOKEN",
+     "verdict": "correct"
+    },
+    {
+     "n": 50,
+     "kind": "CALLS",
+     "resolution": "exact",
+     "reason": "own-member",
+     "source": "smtp demo/smtpdemo.pbl/w_smtpdemo.srw:880",
+     "target": "smtp demo/smtpdemo.pbl/w_smtpdemo.srw::W_SMTPDEMO.OF_SETBUSY",
+     "verdict": "correct"
+    }
+   ]
+  }
+ }
+}

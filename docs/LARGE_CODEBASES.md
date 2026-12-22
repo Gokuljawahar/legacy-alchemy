@@ -55,14 +55,15 @@ Two GnuCOBOL runs took 45 s on a day the machine was slower. The commit before t
 
 ## Accuracy
 
-50 connected edges per project, drawn with a fixed seed (`python scripts/large_codebases.py sample --seed N`) and checked by hand against the source. The verdicts, with locations only, are in `benchmarks/accuracy/seed-13.json` and `seed-14.json`. The samples themselves contain source lines and stay in the local cache.
+50 connected edges per project, drawn with a fixed seed (`python scripts/large_codebases.py sample --seed N`) and checked by hand against the source. The verdicts, with locations only, are in `benchmarks/accuracy/seed-13.json`, `seed-14.json` and `seed-15.json`. The samples themselves contain source lines and stay in the local cache.
 
 | Sample | PFC 2025 | GnuCOBOL | CardDemo | Bank-of-Z |
 |---|---|---|---|---|
 | Seed 13, before the fixes below | 45 of 50 | 50 of 50 | 50 of 50 | 50 of 50 |
 | Seed 14, after the overload fix | 49 of 50 | | | |
+| Seed 15, after the `on X` fix | 49 of 50 | | | |
 
-Every wrong edge was marked `exact`, and each one is now fixed:
+Every wrong edge in seeds 13 and 14 was marked `exact`, and each one is now fixed:
 
 | Sample | Call | Was | Now |
 |---|---|---|---|
@@ -70,6 +71,8 @@ Every wrong edge was marked `exact`, and each one is now fixed:
 | 13 #11, #35 | 5 and 4 arguments | first version (2 and 1 parameters) | the version with 5 and 4 parameters |
 | 13 #23 | a `date` argument | the `datetime` version | `ambiguous-overload`: argument types are not read |
 | 14 #16 | `Timer(...)` | the window's `timer` event | `not-in-project`: the system function Timer |
+
+In seed 15 all 50 targets are correct. #18 is counted wrong because of its caller: `on clicked;of_SendMessage ("pfc_help")` in `pfc libs/pfcwnsrv.pbl/pfc_m_master.srm:2370` is credited to the menu instead of the item `m_helptopics`, since old-style `on clicked` blocks are not recorded (issue drafted). #21 and #35 are correct but labelled `create-object` for a global function call (issue drafted).
 
 ## Recall
 
@@ -120,8 +123,8 @@ Why the 34 recorded calls are not connected:
 | `call ancestor::event` with a named ancestor | 304 PFC calls | Issue drafted |
 | PowerScript system functions are labelled `not-in-project` like missing code | 16,132 PFC calls; the documented list needs a decision on scope and licence | Issue drafted |
 | Calls not recorded: `super::of_x()`, `super::Event x()`, `Event x()` and `Post of_x()` with no object | 37 of 27,153 PFC invocations | Issue drafted |
-| `on m_x.create` for a menu item inherited from the ancestor menu: the owner is not declared in the file | 499 blocks in 15 PFC menus, 233 calls `owner-not-declared` | Reported as a warning; finding the item in the ancestor menu needs an issue |
-| Old-style `on clicked` event blocks are not recorded | 11 blocks, all in `pfc libs/pfcwnsrv.pbl/pfc_m_master.srm` | Not drafted yet |
+| `on m_x.create` for a menu item inherited from the ancestor menu: the owner is not declared in the file | 499 blocks in 15 PFC menus, 233 calls `owner-not-declared` | Reported as a warning; issue drafted (352 of the 499 have exactly one matching item up the ancestor chain) |
+| Old-style `on clicked` event blocks are not recorded | 11 blocks, all in `pfc libs/pfcwnsrv.pbl/pfc_m_master.srm` | Issue drafted (seed 15 #18) |
 | A call to a global function is labelled `create-object` (seed 13 #37, `f_setPlatform(...)`) | PFC | Issue drafted |
 
 ## What the test does
