@@ -10,8 +10,8 @@ as $STAND_IN_MODE says:
   exit      exit with code 3
   garbage   print text that is not JSON
   hang      sleep until killed
-  hang_child  start a child that sleeps, append both process ids to
-            $STAND_IN_PIDS, then sleep until killed
+  hang_child  start a child that sleeps, write both process ids to a file of
+            its own in the folder $STAND_IN_PIDS, then sleep until killed
 """
 
 from __future__ import annotations
@@ -76,6 +76,10 @@ elif mode == "hang":
     time.sleep(120)
 elif mode == "hang_child":
     child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
-    with open(os.environ["STAND_IN_PIDS"], "a", encoding="utf-8") as f:
-        f.write(f"{os.getpid()} {child.pid}\n")
+    # one file per agent: two processes appending to one file can lose a line
+    folder = os.environ["STAND_IN_PIDS"]
+    part = os.path.join(folder, f"{os.getpid()}.part")
+    with open(part, "w", encoding="utf-8") as f:
+        f.write(f"{os.getpid()} {child.pid}")
+    os.replace(part, os.path.join(folder, f"{os.getpid()}.pids"))
     time.sleep(60)

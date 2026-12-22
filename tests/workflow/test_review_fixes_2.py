@@ -156,28 +156,37 @@ def test_ctrl_c_stops_the_agents_and_starts_no_new_ones(tmp_path: Path) -> None:
     from legacy_alchemy.workflow.specs import run_specs
 
     legacy = make_project(tmp_path / "p", THREE)
-    pids = tmp_path / "pids.txt"
-    env = {**os.environ, "STAND_IN_MODE": "hang_child", "STAND_IN_PIDS": str(pids)}
+    folder = tmp_path / "pids"  # one file per started agent
+    folder.mkdir()
+    env = {**os.environ, "STAND_IN_MODE": "hang_child", "STAND_IN_PIDS": str(folder)}
     runner = ClaudeCodeRunner((sys.executable, str(STAND_IN)), env=env)
     opts, _ = options(legacy, never, workers=2)
-    opts = replace(opts, runner=runner, timeout_s=120.0)
+    # a stand-in that is not stopped would end at this time limit
+    opts = replace(opts, runner=runner, timeout_s=40.0)
+
+    def agents_started() -> list[str]:
+        return sorted(f.read_text("utf-8") for f in folder.glob("*.pids"))
+
+    pressed: list[float] = []
 
     def press_ctrl_c() -> None:
-        deadline = time.monotonic() + 60
+        deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
-            if pids.exists() and len(pids.read_text("utf-8").splitlines()) >= 2:
+            if len(agents_started()) >= 2:
+                pressed.append(time.monotonic())
                 _thread.interrupt_main()
                 return
             time.sleep(0.05)
 
     presser = threading.Thread(target=press_ctrl_c, daemon=True)
     presser.start()
-    started = time.monotonic()
     with pytest.raises(KeyboardInterrupt):
         run_specs(opts)
-    assert time.monotonic() - started < 30  # not after the agents' 60 s sleep
+    stopped = time.monotonic()
     presser.join()
-    lines = pids.read_text("utf-8").splitlines()
+    assert pressed, "the two agents did not start"
+    assert stopped - pressed[0] < 15  # not after the agents' time limit
+    lines = agents_started()
     assert len(lines) == 2  # the two running agents, and no new one
     left = [int(p) for line in lines for p in line.split()]
     deadline = time.monotonic() + 10
@@ -185,7 +194,7 @@ def test_ctrl_c_stops_the_agents_and_starts_no_new_ones(tmp_path: Path) -> None:
         time.sleep(0.2)
     assert [p for p in left if alive(p)] == []
     time.sleep(1)
-    assert len(pids.read_text("utf-8").splitlines()) == 2
+    assert len(agents_started()) == 2
 
     # a stopped call is neither a failure nor lost: the next run does it
     opts, fake = options(legacy, agents())
