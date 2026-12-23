@@ -1,0 +1,107 @@
+{
+ "path": "basic.frm",
+ "language": "vb6",
+ "lines": 21,
+ "sha256": "",
+ "entities": [
+  {
+   "kind": "module",
+   "name": "basic",
+   "qualified_name": "basic.frm",
+   "span": {
+    "path": "basic.frm",
+    "start_line": 1,
+    "end_line": 21
+   },
+   "parent": null,
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "form",
+   "name": "FRMMAIN",
+   "qualified_name": "FRMMAIN",
+   "span": {
+    "path": "basic.frm",
+    "start_line": 2,
+    "end_line": 5
+   },
+   "parent": "basic.frm",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "frmMain"
+  },
+  {
+   "kind": "procedure",
+   "name": "FORM_LOAD",
+   "qualified_name": "FORM_LOAD",
+   "span": {
+    "path": "basic.frm",
+    "start_line": 8,
+    "end_line": 13
+   },
+   "parent": "basic.frm",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "Form_Load"
+  },
+  {
+   "kind": "function",
+   "name": "COMPUTETOTAL",
+   "qualified_name": "COMPUTETOTAL",
+   "span": {
+    "path": "basic.frm",
+    "start_line": 14,
+    "end_line": 17
+   },
+   "parent": "basic.frm",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "ComputeTotal"
+  },
+  {
+   "kind": "property",
+   "name": "READY",
+   "qualified_name": "READY",
+   "span": {
+    "path": "basic.frm",
+    "start_line": 18,
+    "end_line": 21
+   },
+   "parent": "basic.frm",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "Ready"
+  }
+ ],
+ "imports": [],
+ "calls": [
+  {
+   "caller": "FORM_LOAD",
+   "callee_text": "INITCONTROLS",
+   "line": 9
+  },
+  {
+   "caller": "FORM_LOAD",
+   "callee_text": "LOGMESSAGE",
+   "line": 10,
+   "qualifier": "MODUTILS"
+  },
+  {
+   "caller": "FORM_LOAD",
+   "callee_text": "DOWORK",
+   "line": 11
+  }
+ ],
+ "diagnostics": []
+}
