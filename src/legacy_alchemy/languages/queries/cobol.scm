@@ -1,8 +1,8 @@
-﻿; COBOL (IBM Enterprise COBOL, CICS, DB2) — grammar: Spantree/tree-sitter-cobol-enterprise
+; COBOL (IBM Enterprise COBOL, CICS, DB2) — grammar: Spantree/tree-sitter-cobol-enterprise
 ; Capture conventions: see legacy_alchemy/parsing.py
 
 ; ---------------------------------------------------------------- identity
-(no_such_node_kind . (no_such_node_kind) @module.name)
+(no_such_node_kind . (_) @module.name)
 
 (program_definition
   (identification_division (program_id_paragraph . (_) @name))) @definition.program
