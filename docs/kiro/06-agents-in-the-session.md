@@ -2,6 +2,8 @@
 
 **Goal.** The user sees several agents working, can stop them, and approves the result without leaving the session.
 
+The screens "Agents at work" and "Review and approve" in `docs/design/README.md` show the result, also for a small window. Follow them.
+
 ## Steps
 
 1. A live block for a running workflow, updated in place:

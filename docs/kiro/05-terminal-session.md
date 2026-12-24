@@ -4,11 +4,11 @@
 
 **New dependency, approved:** `textual>=8.2,<9` (MIT). Check its current documentation before using an API; do not rely on memory.
 
-## Screen
+## The design is given
 
-- Top: one status line with project, languages and file count, specs done, cost so far, agent.
-- Middle: the conversation. User input, Markdown answers, tables and progress, newest at the bottom. It scrolls, and does not jump down while the user is reading further up.
-- Bottom: the input box, always focused.
+`docs/design/README.md` shows every screen and explains colour, signs, layout, words and keys. `docs/design/mockup.py` is a running Textual program that draws them. Take its two themes and its styles as your starting point, then replace its sample data with real widgets. Do not copy its structure: it is a drawing, not an architecture.
+
+This prompt builds the start screen, the conversation, the input and the key line, in both themes. Agents and review follow in 06.
 
 ## Steps
 
@@ -27,15 +27,17 @@
 - Text from source files and agents is untrusted. Show it so that Rich or Textual markup and terminal escape codes in it have no effect. Test it with `[bold red]` and an escape sequence in a file name.
 - Windows Terminal, PowerShell and the VS Code terminal must work. So must an 80-column window and a light background.
 - Colour is never the only sign of a state. Use a word or symbol too.
-- Rough edges in the first version are fine. Do not build themes, settings, tabs or mouse features.
+- Quality before quantity. Leave a feature out rather than ship it half finished. No tabs, no mouse-only features, no settings beyond theme and plain signs.
+- One theme file holds all colours. A test measures the contrast of every text colour on every background it is used on (at least 4.5 to 1), and another finds hex colours outside that file.
+- The answer to a slow action appears within 0.1 seconds, at least as "working". Typing never waits.
 
 ## Tests
 
-Textual's `run_test` with a fake session: send a line, see the answer; complete a command; Ctrl+C with and without agents; 80 columns; untrusted markup. No screenshots in tests.
+Textual's `run_test` with a fake session: send a line, see the answer; complete a command; Ctrl+C with and without agents; 80 columns; untrusted markup; `NO_COLOR`; every action by keyboard. No pixel comparison in tests; pictures go into the pull request.
 
 ## Line budget
 
-About 450 lines.
+About 450 lines, with the styles in one `.tcss` file.
 
 ## Try it yourself
 
