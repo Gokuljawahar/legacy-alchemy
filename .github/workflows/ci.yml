@@ -12,6 +12,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # grammars CI builds; a language with a query file that cannot parse fails
+  GRAMMARS: cobol powerbuilder
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -27,14 +31,43 @@ jobs:
       - run: ruff format --check src tests
       - run: mypy src
 
+  # `tree-sitter generate` for COBOL takes 20+ minutes and several GB of
+  # memory. Its output (parser.c) is the same on every system, so it runs
+  # once, here, and the test jobs only compile it. Cached until the catalog,
+  # which pins each grammar's commit, changes.
+  grammar-sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: sources
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.legacy-alchemy/grammars/*/generated-src
+          key: grammar-sources-${{ hashFiles('src/legacy_alchemy/languages/catalog.toml') }}
+          enableCrossOsArchive: true
+          lookup-only: true
+      - if: steps.sources.outputs.cache-hit != 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - if: steps.sources.outputs.cache-hit != 'true'
+        run: |
+          pip install -e .
+          legacy-alchemy grammars build $GRAMMARS
+
   test:
-    timeout-minutes: 20
+    needs: grammar-sources
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ["3.11", "3.13"]
     runs-on: ${{ matrix.os }}
+    env:
+      LEGACY_ALCHEMY_REQUIRE_GRAMMARS: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -42,4 +75,20 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
       - run: pip install -e ".[dev]"
+      # The compiled grammars, per system.
+      - id: built
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.legacy-alchemy/grammars
+          key: grammars-${{ runner.os }}-${{ hashFiles('src/legacy_alchemy/languages/catalog.toml') }}
+      - if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.legacy-alchemy/grammars/*/generated-src
+          key: grammar-sources-${{ hashFiles('src/legacy_alchemy/languages/catalog.toml') }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - if: steps.built.outputs.cache-hit != 'true'
+        shell: bash
+        run: legacy-alchemy grammars build $GRAMMARS
       - run: pytest
