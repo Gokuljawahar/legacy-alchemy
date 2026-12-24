@@ -63,4 +63,10 @@ Design: #[[file:docs/ARCHITECTURE.md]]. This spec replaces tasks T7 to T21 of `l
 3. The user SHALL be able to ask questions while a workflow runs.
 4. The Guide SHALL have read-only tools only, and SHALL NOT start work or approve; it may propose a command that the user confirms.
 5. The session engine SHALL NOT depend on a user interface.
-6. A spec SHALL have one record, in the store; every screen, command and MCP tool SHALL show that record.
+6. Screens SHALL follow `docs/design/`, work at 80 by 24 with the keyboard alone, and SHALL NOT use colour as the only sign.
+7. A spec SHALL have one record, in the store; every screen, command and MCP tool SHALL show that record.
+
+## R10 Plug-ins
+1. WHEN a language is added as a folder or an installed package, no kernel file SHALL need to change.
+2. The kernel SHALL NOT name a language or an agent.
+3. IF a plug-in fails to load, THEN it SHALL be skipped with a message, and the rest SHALL work.

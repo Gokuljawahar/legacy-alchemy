@@ -35,12 +35,19 @@ Python, Java and .NET are never source languages. Do not add support, samples or
 
 This project has too much code for what it does. So:
 
-- No new base class, protocol, registry, factory, manager or config option unless two real callers need it in this same pull request.
+- The program is a small kernel with four kinds of plug-ins: languages, agents, lenses, stages (section 3). Use those interfaces. Everywhere else: no new base class, protocol, registry, factory, manager or config option unless two real callers need it in this same pull request.
+- The kernel never names a plug-in, for example with `if language == "cobol"`.
 - No code "for later". The next prompt will add what it needs.
 - No wrapper that only passes its arguments on.
 - Stay near the line budget in the prompt (source lines, without tests). If you need much more, stop and tell me why.
 - When something is replaced, delete the old one in the same pull request.
 - Docstrings say what the reader cannot see. Do not retell the history of tasks.
+
+## Quality of what the user sees
+
+- `docs/design/README.md` decides how everything looks and reads: screens, printed output and error messages.
+- For every change to a screen, export pictures at 110 by 28 and at 80 by 24, dark and light, and put them in the pull request next to the ones in `docs/design/screens/`. Name every difference.
+- "It works" is not enough. If it looks worse than the design, it is not finished.
 
 ## Tests
 

@@ -102,6 +102,40 @@ The four parts to remember:
 3. **Session engine.** Takes commands, emits events. It knows nothing about the screen.
 4. **Screens.** The terminal UI, the scripted commands and the MCP server. They hold no logic.
 
+### A small kernel with plug-ins
+
+This is a **microkernel architecture**: a small core that rarely changes, and plug-ins around it that can be added, replaced or removed without touching the core. A phone works the same way: the system stays, apps come and go.
+
+```
+      languages               agents                 stages              lenses
+  COBOL · PowerBuilder   Kiro · Claude Code     specs · capabilities   security · database
+  PL/SQL · VB6 · JCL     Codex · Gemini         design · plan · migrate     ...
+          │                    │                      │                    │
+══════════▼════════════════════▼══════════════════════▼════════════════════▼═══════
+   KERNEL   code model · index and graph · store · workflow engine · session
+═══════════════════════════════════▲═══════════════════════════════════════════════
+                                   │ commands in, events out
+                       terminal · scripts · MCP server
+```
+
+| Plug-in | To add one | What it must provide | From outside this repository |
+|---|---|---|---|
+| Language | one folder `languages/<id>/` | `language.toml`, `query.scm`, and `resolver.py` only if the language has its own binding rules | yes, entry point `legacy_alchemy.languages` |
+| Agent | one entry in `agents.toml` | the command that starts it in ACP mode | yes, in the user's `config.toml` |
+| Lens | one Markdown file | title, keywords, checklist | yes, a file in the project |
+| Stage | one module in `workflow/stages/` | items, contracts, checks, gate | no, not before 1.0 |
+
+Rules:
+
+- **The kernel never names a plug-in.** No `if language == "cobol"` outside `languages/cobol/`. A test searches for this.
+- **A plug-in imports the kernel's public types, never another plug-in.**
+- **A broken plug-in does not break the program.** It is skipped, and the session says which one and why.
+- Python's own entry points find outside plug-ins (`importlib.metadata`). We write no plug-in framework.
+- These four are the only plug-in kinds. A new kind needs two real examples first.
+- A language or agent plug-in from outside is code that runs on the user's machine. Installing a package is the user's consent; a project folder can never load one by itself.
+
+**Design principles, in the form we use them.** One reason to change per module (S). New languages and agents are added, not edited in (O). Every plug-in of a kind passes the same contract tests, so they are interchangeable (L). Plug-in interfaces have one or two methods (I). The kernel defines the interfaces and the plug-ins depend on them (D). A pattern is used when it removes code or a dependency, never for its name.
+
 Dependency rules, enforced by a test:
 
 - `interfaces (tui, cli, mcp_server) → session → workflow → services → adapters → core`. The MCP server may skip `session` and call `services`.
@@ -117,7 +151,7 @@ Existing packages keep their names; renaming them is work without a benefit.
 
 ```
 src/legacy_alchemy/
-  core/  contracts/  parsers/  languages/  graph/  store/  cypher/     as today
+  core/  contracts/  parsers/  languages/  graph/  store/  cypher/     as today, except languages/
   services/      indexing.py  query.py  specs.py  estimate.py
   workflow/      stages/ (specs, then capabilities, design, plan, migrate)
                  runners/ (claude, acp, fake)  events.py  context.py  lock.py
@@ -125,6 +159,10 @@ src/legacy_alchemy/
   tui/           app.py  widgets/
   resources/     agents/*.md  agents/lenses/*.md
   cli.py  mcp_server.py  init.py  install.py
+
+plug-in folder:  languages/cobol/     language.toml  query.scm  resolver.py
+                 languages/plsql/     language.toml  query.scm
+                 replaces catalog.toml, queries/ and graph/resolver/<language>.py
 
 removed:         agents/orchestrator.py  agents/archaeologist.py  agents/spec_writer.py
                  agents/lenses.py (the Markdown lenses stay)  store/progress.py
@@ -444,6 +482,8 @@ These live in the session (section 10). A web view may follow after 1.0.
 | `/lens <name>`, `/agent`, `/model` | how the Guide works |
 | `/help`, `/quit` | |
 
+How it looks is decided in [`docs/design/`](design/README.md), with pictures. The drawing above shows only what is on the screen.
+
 Rules:
 
 - The user can keep asking questions while agents work.
@@ -565,6 +605,8 @@ COBOL proves the quality, because public samples exist. PowerBuilder is where th
 | A14 | Code orchestrates, agents reason. No Orchestrator agent | ordering, retries and limits must be predictable | less flexible than a model that plans |
 | A15 | Only legacy languages are parsed. Python support is removed | it is not legacy, and it costs about 1,200 lines and shapes the design | tests need other samples, and CI must build grammars |
 | A16 | One protocol (ACP) to talk to agents, instead of a runner for each | far less code of our own; Kiro is supported natively | a young protocol; read-only access must be proven per agent. The Claude Code runner stays until then |
+| A17 | **Microkernel**: languages, agents, lenses and stages are plug-ins around a small core | add a language or an agent without changing the core; contributors work in one folder | the interfaces must stay stable |
+| A18 | The look is designed first and written down in [`docs/design/`](design/README.md) | a professional and accessible product, not a side effect | screens are checked against it |
 | A8 | COBOL first, then PowerBuilder | COBOL has public sample applications to measure against; PowerBuilder is where fewest others are | other languages wait |
 
 ## 14. Main risks
