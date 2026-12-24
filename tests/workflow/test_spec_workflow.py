@@ -174,6 +174,7 @@ def test_approval_resumes_the_paused_run(tmp_path: Path) -> None:
         "reason": "looks right",
         "decided": ["p.py"],
         "stale": [],
+        "write_errors": [],
     }
     with open_store(legacy / "state.db", backup=False) as store:
         assert [s.status for s in store.specs.for_project(1)] == ["approved"]

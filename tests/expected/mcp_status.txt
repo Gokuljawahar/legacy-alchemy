@@ -1,35 +1,42 @@
 {
  "completed_at": "<TS>",
+ "counts": {
+  "accepted": 0,
+  "in progress": 0,
+  "missing": 3,
+  "needs a human": 0,
+  "rejected": 0,
+  "stale": 0,
+  "waiting": 0,
+  "waiting for approval": 0
+ },
  "modules": [
   {
-   "business_rules": [],
-   "has_spec": false,
+   "findings": [],
    "language": "python",
    "path": "models.py",
+   "reason": "",
    "rules_count": 0,
    "spec_path": "",
-   "status": "analyzed",
-   "summary_first_line": "[HUB] models.py (python, 6 lines)"
+   "state": "missing"
   },
   {
-   "business_rules": [],
-   "has_spec": false,
+   "findings": [],
    "language": "python",
    "path": "service.py",
+   "reason": "",
    "rules_count": 0,
    "spec_path": "",
-   "status": "analyzed",
-   "summary_first_line": "[SERVICE] service.py (python, 8 lines)"
+   "state": "missing"
   },
   {
-   "business_rules": [],
-   "has_spec": false,
+   "findings": [],
    "language": "python",
    "path": "test_models.py",
+   "reason": "",
    "rules_count": 0,
    "spec_path": "",
-   "status": "analyzed",
-   "summary_first_line": "[TEST] test_models.py (python, 3 lines)"
+   "state": "missing"
   }
  ],
  "pipeline_status": "completed",

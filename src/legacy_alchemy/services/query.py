@@ -321,6 +321,10 @@ class QueryService:
         return self._pid
 
     @property
+    def store(self) -> Store:
+        return self._store
+
+    @property
     def source_root(self) -> Path:
         """The folder the index's paths are relative to."""
         project = self._store.projects.get(self._pid)

@@ -71,10 +71,13 @@ from legacy_alchemy.contracts.specs import (
     validate_review,
     validate_spec,
 )
+from legacy_alchemy.services import specs as spec_views
 from legacy_alchemy.services.indexing import index_project
 from legacy_alchemy.services.query import STATE_DB, QueryService, load_query
 from legacy_alchemy.store import Store, open_store
 from legacy_alchemy.store.checkpoints import (
+    CHECKPOINT_DB,
+    THREAD_PREFIX,
     CallBudget,
     TransientStoreError,
     checkpoint_connection,
@@ -90,8 +93,6 @@ from legacy_alchemy.workflow.runners import (
     Usage,
 )
 
-CHECKPOINT_DB = "workflow.db"
-THREAD_PREFIX = "specs-"
 #: three invalid outputs, two rejected reviews, or three changes of the source
 #: while an agent worked, and a module needs a human (R6.6)
 MAX_INVALID = 3
@@ -268,7 +269,7 @@ def _plan(options: Options) -> Callable[[SpecRunState], SpecRunState]:
         graph = load_query(options.legacy_dir)
         try:
             pid = graph.project_id
-            mods = ctx.modules(graph)
+            mods = spec_views.modules(graph)
             fg = graph.file_graph().subgraph(mods).copy()
         finally:
             graph.close()
@@ -794,7 +795,19 @@ def _approve(options: Options) -> Callable[[SpecRunState], SpecRunState]:
             store.commit()
         finally:
             store.close()
-        return {"approval": {**answer, "decided": decided, "stale": stale}}
+        # after the commit: a file that cannot be written leaves the approval
+        written = answer.get("approve") and decided
+        errors = (
+            spec_views.write_approved(options.legacy_dir, decided) if written else []
+        )
+        return {
+            "approval": {
+                **answer,
+                "decided": decided,
+                "stale": stale,
+                "write_errors": errors,
+            }
+        }
 
     return approve
 

@@ -28,6 +28,7 @@ from __future__ import annotations
 import contextlib
 import json
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +39,7 @@ from legacy_alchemy.agents import spec_writer
 from legacy_alchemy.init import LEGACY_DIR, is_initialized, run_init
 from legacy_alchemy.scanner import source_lines
 from legacy_alchemy.services.query import NoIndex, QueryService, load_query
+from legacy_alchemy.services.specs import SpecViews
 from legacy_alchemy.store.progress import DB_FILE, MigrationState
 
 mcp = MCPServer(
@@ -167,10 +169,23 @@ def la_analyze(
     )
 
 
+@contextlib.contextmanager
+def _specs(directory: str) -> Iterator[SpecViews | None]:
+    """The project's specs; None before analyze."""
+    graph = _load_graph(directory)
+    if graph is None:
+        yield None
+        return
+    try:
+        yield SpecViews(graph, _legacy_dir(directory))
+    finally:
+        graph.close()
+
+
 @mcp.tool(
     description=(
-        "Return migration progress as structured JSON. "
-        "Shows per-module status, inferred business rules, and spec locations."
+        "Return the spec of every module as JSON: its state (accepted, waiting "
+        "for approval, needs a human, stale, missing), rules and review findings."
     )
 )
 def la_status(directory: str) -> str:
@@ -178,26 +193,24 @@ def la_status(directory: str) -> str:
     directory: Absolute path to the initialised project root.
     """
     state = _load_state(directory)
-    if state is None:
-        return json.dumps({"error": "No pipeline state found. Run la_analyze first."})
-
-    modules = []
-    for rel, mod in state.modules.items():
-        modules.append(
+    with _specs(directory) as views:
+        if state is None or views is None:
+            return json.dumps(
+                {"error": "No pipeline state found. Run la_analyze first."}
+            )
+        modules = [
             {
-                "path": rel,
-                "language": mod.language,
-                "status": mod.status.value,
-                "rules_count": len(mod.business_rules),
-                "business_rules": mod.business_rules,
-                "has_spec": bool(mod.spec_path),
-                "spec_path": mod.spec_path,
-                "summary_first_line": mod.summary.splitlines()[0]
-                if mod.summary
-                else "",
+                "path": s.module_path,
+                "language": s.language,
+                "state": s.state,
+                "rules_count": s.rules,
+                "findings": list(s.findings),
+                "reason": s.reason,
+                "spec_path": s.location,
             }
-        )
-
+            for s in views.overview()
+        ]
+        counts = views.counts()
     return json.dumps(
         {
             "pipeline_status": state.pipeline_status.value,
@@ -205,52 +218,50 @@ def la_status(directory: str) -> str:
             "started_at": state.started_at,
             "completed_at": state.completed_at,
             "progress": state.progress(),
+            "counts": counts,
             "modules": modules,
         },
         indent=2,
     )
 
 
-@mcp.tool(description="List all generated Language-Agnostic Spec files.")
+@mcp.tool(description="List the current spec of every module that has one.")
 def la_spec_list(directory: str) -> str:
     """Args:
     directory: Absolute path to the initialised project root.
     """
-    specs_dir = _legacy_dir(directory) / "specs"
-    if not specs_dir.exists():
+    with _specs(directory) as views:
+        specs = [
+            {"module": s.module_path, "state": s.state, "rules": s.rules}
+            for s in (views.overview() if views else [])
+            if s.spec_id
+        ]
+    if not specs:
         return json.dumps({"error": "No specs generated yet. Run la_analyze first."})
-
-    specs = [
-        {"name": f.name, "size_bytes": f.stat().st_size}
-        for f in sorted(specs_dir.glob("*.md"))
-    ]
-    return json.dumps(
-        {"specs_dir": str(specs_dir), "count": len(specs), "specs": specs}, indent=2
-    )
+    return json.dumps({"count": len(specs), "specs": specs}, indent=2)
 
 
 @mcp.tool(
     description=(
-        "Read the full content of a specific Language-Agnostic Spec. "
-        "Get the spec name from la_spec_list."
+        "Read the current spec of a module as Markdown, with every rule's id, "
+        "statement, confidence and path:start-end citations. Get the module "
+        "from la_spec_list."
     )
 )
 def la_spec_read(directory: str, spec_name: str) -> str:
     """Args:
     directory: Absolute path to the initialised project root.
-    spec_name: Filename from la_spec_list (with or without .md).
+    spec_name: Module path from la_spec_list, or its file name.
     """
-    specs_dir = _legacy_dir(directory) / "specs"
-    name = spec_name if spec_name.endswith(".md") else spec_name + ".md"
-    path = specs_dir / name
-
-    if not path.exists():
-        available = (
-            [f.name for f in specs_dir.glob("*.md")] if specs_dir.exists() else []
-        )
-        return f"Spec '{name}' not found. Available: {available}"
-
-    return path.read_text(encoding="utf-8")
+    with _specs(directory) as views:
+        if views is None:
+            return f"Spec '{spec_name}' not found. Available: []"
+        module = views.find(spec_name)
+        spec = views.current(module) if module else None
+        if spec is None:
+            available = [s.module_path for s in views.overview() if s.spec_id]
+            return f"Spec '{spec_name}' not found. Available: {available}"
+        return str(views.render(spec))
 
 
 @mcp.tool(

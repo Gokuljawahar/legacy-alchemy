@@ -30,6 +30,7 @@ def make_project(root: Path, files: Mapping[str, str] = FILES) -> Path:
     src = root / "src"
     src.mkdir(parents=True)
     for name, text in files.items():
+        (src / name).parent.mkdir(parents=True, exist_ok=True)
         (src / name).write_text(text, encoding="utf-8", newline="\n")
     cwd = os.getcwd()
     os.chdir(root)

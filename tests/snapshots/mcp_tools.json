@@ -295,7 +295,7 @@
   "name": "la_spec_context"
  },
  {
-  "description": "List all generated Language-Agnostic Spec files.",
+  "description": "List the current spec of every module that has one.",
   "input_schema": {
    "properties": {
     "directory": {
@@ -329,7 +329,7 @@
   "name": "la_spec_next"
  },
  {
-  "description": "Read the full content of a specific Language-Agnostic Spec. Get the spec name from la_spec_list.",
+  "description": "Read the current spec of a module as Markdown, with every rule's id, statement, confidence and path:start-end citations. Get the module from la_spec_list.",
   "input_schema": {
    "properties": {
     "directory": {
@@ -371,7 +371,7 @@
   "name": "la_spec_write"
  },
  {
-  "description": "Return migration progress as structured JSON. Shows per-module status, inferred business rules, and spec locations.",
+  "description": "Return the spec of every module as JSON: its state (accepted, waiting for approval, needs a human, stale, missing), rules and review findings.",
   "input_schema": {
    "properties": {
     "directory": {

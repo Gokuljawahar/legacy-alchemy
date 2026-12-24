@@ -138,9 +138,7 @@ def test_spec_list_before_any_spec_is_written(tmp_path: Path) -> None:
     assert json.loads(m.la_spec_list(d)) == {
         "error": "No specs generated yet. Run la_analyze first."
     }
-    assert (
-        m.la_spec_read(d, "models.py") == "Spec 'models.py.md' not found. Available: []"
-    )
+    assert m.la_spec_read(d, "models.py") == "Spec 'models.py' not found. Available: []"
 
 
 def test_spec_next_queues_every_analysed_module(tmp_path: Path) -> None:
@@ -152,19 +150,15 @@ def test_spec_next_queues_every_analysed_module(tmp_path: Path) -> None:
     assert data["next"].index("models.py") < data["next"].index("service.py")
 
 
-def test_spec_list_and_read_a_spec_on_disk(tmp_path: Path) -> None:
+def test_spec_list_and_read_ignore_a_spec_file_on_disk(tmp_path: Path) -> None:
+    """They read the specs tables (tests/workflow/test_spec_views.py); a
+    Markdown file is output only."""
     d = _analysed(tmp_path)
     specs = tmp_path / ".legacy-alchemy" / "specs"
     specs.mkdir(exist_ok=True)
     (specs / "models.py.md").write_text("# models\n")
-    listing = json.loads(m.la_spec_list(d))
-    assert listing["count"] == 1
-    assert [s["name"] for s in listing["specs"]] == ["models.py.md"]
-    assert m.la_spec_read(d, "models.py") == m.la_spec_read(d, "models.py.md")
-    assert m.la_spec_read(d, "models.py").startswith("# models")
-    out = m.la_spec_read(d, "nope")
-    assert out.startswith("Spec 'nope.md' not found. Available:")
-    assert "models.py.md" in out
+    assert "error" in json.loads(m.la_spec_list(d))
+    assert m.la_spec_read(d, "models.py.md").startswith("Spec 'models.py.md' not")
 
 
 # --- graph tools -------------------------------------------------------------

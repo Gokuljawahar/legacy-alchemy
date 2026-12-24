@@ -402,11 +402,12 @@ def test_status_before_analyze(tmp_path: Path) -> None:
 
 
 def test_status_after_analyze(tmp_path: Path) -> None:
+    """Status reads the specs tables; a file of the old spec system counts as
+    no spec (the workflow tests check the other states)."""
     project_root = _with_one_spec(tmp_path)
     result = _run(project_root, ["status"])
-    assert "spec_ready" in result.output
-    assert "analyzed" in result.output
-    assert "completed" in result.output
+    assert "0 of 2 modules accepted" in result.output
+    assert "models.py" in result.output and "missing" in result.output
 
 
 # ---------------------------------------------------------------------------
@@ -421,24 +422,16 @@ def test_spec_list_before_analyze(tmp_path: Path) -> None:
     assert "No specs generated yet" in result.output
 
 
-def test_spec_list_after_write(tmp_path: Path) -> None:
+def test_spec_views_do_not_read_old_spec_files(tmp_path: Path) -> None:
+    """`spec list/show/export` read the specs tables; the Markdown files are
+    output only (tests/workflow/test_spec_views.py checks them with specs)."""
     project_root = _with_one_spec(tmp_path)
-    result = _run(project_root, ["spec", "list"])
-    assert "models.py.md" in result.output
-
-
-def test_spec_show(tmp_path: Path) -> None:
-    project_root = _with_one_spec(tmp_path)
-    result = _run(project_root, ["spec", "show", "models.py"])
-    assert "Defines the User entity" in result.output
-
-
-def test_spec_export(tmp_path: Path) -> None:
-    project_root = _with_one_spec(tmp_path)
+    assert "No specs generated yet" in _run(project_root, ["spec", "list"]).output
+    shown = _run(project_root, ["spec", "show", "models.py"])
+    assert shown.exit_code == 1 and "Spec not found" in shown.output
     export_dir = tmp_path / "exported"
     result = _run(project_root, ["spec", "export", str(export_dir)])
-    assert result.exit_code == 0
-    assert len(list(export_dir.glob("*.md"))) == 1
+    assert result.exit_code == 0 and "No specs to export" in result.output
 
 
 def test_reanalyze_drops_deleted_files(tmp_path: Path) -> None:

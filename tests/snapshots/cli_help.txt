@@ -23,8 +23,8 @@ Commands:
   install   Install Legacy Alchemy as a Kiro MCP server in WORKSPACE_DIR.
   run       Write and review a spec for every module with Claude Code.
   search    Full-text search over module summaries.
-  spec      Browse and inspect generated Language-Agnostic Specs.
-  status    Show migration progress for every tracked module.
+  spec      Browse and export the specs the agents wrote.
+  status    Show the state of every module's spec.
 
 === legacy-alchemy analyze
 Usage: main analyze [OPTIONS] SOURCE_DIR
@@ -191,20 +191,20 @@ Options:
 === legacy-alchemy spec
 Usage: main spec [OPTIONS] COMMAND [ARGS]...
 
-  Browse and inspect generated Language-Agnostic Specs.
+  Browse and export the specs the agents wrote.
 
 Options:
   --help  Show this message and exit.
 
 Commands:
-  export  Copy all specs to OUTPUT_DIR.
-  list    List all generated specs.
-  show    Print the content of a spec file.
+  export  Write the current spec of every module to OUTPUT_DIR as Markdown.
+  list    List the current spec of every module that has one.
+  show    Print the current spec of a module.
 
 === legacy-alchemy spec export
 Usage: main spec export [OPTIONS] OUTPUT_DIR
 
-  Copy all specs to OUTPUT_DIR.
+  Write the current spec of every module to OUTPUT_DIR as Markdown.
 
 Options:
   --help  Show this message and exit.
@@ -212,7 +212,7 @@ Options:
 === legacy-alchemy spec list
 Usage: main spec list [OPTIONS]
 
-  List all generated specs.
+  List the current spec of every module that has one.
 
 Options:
   --help  Show this message and exit.
@@ -220,9 +220,9 @@ Options:
 === legacy-alchemy spec show
 Usage: main spec show [OPTIONS] SPEC_NAME
 
-  Print the content of a spec file.
+  Print the current spec of a module.
 
-  SPEC_NAME is the filename (with or without .md) from `spec list`.
+  SPEC_NAME is the module path from `spec list`, or its file name.
 
 Options:
   --help  Show this message and exit.
@@ -230,7 +230,7 @@ Options:
 === legacy-alchemy status
 Usage: main status [OPTIONS]
 
-  Show migration progress for every tracked module.
+  Show the state of every module's spec.
 
 Options:
   --help  Show this message and exit.
