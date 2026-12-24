@@ -26,6 +26,7 @@ from legacy_alchemy.store.repos import (
     SqliteEntities,
     SqliteFiles,
     SqliteGraphState,
+    SqliteMemory,
     SqliteProjects,
     SqliteRuns,
     SqliteSpecs,
@@ -91,6 +92,7 @@ class SqliteStore:
         self.runs = SqliteRuns(conn, clock)
         self.decisions = SqliteDecisions(conn, clock)
         self.specs = SqliteSpecs(conn, clock)
+        self.memory = SqliteMemory(conn, clock)
 
     @classmethod
     def open(

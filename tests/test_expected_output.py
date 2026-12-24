@@ -73,23 +73,6 @@ CASES: dict[str, Callable[[CliRunner, Path], str]] = {
     "cli_search_miss": lambda r, p: cli(r, "search", "zzzqq"),
     "cli_spec_list": lambda r, p: cli(r, "spec", "list"),
     "cli_spec_show_models": lambda r, p: cli(r, "spec", "show", "models.py"),
-    "cli_ask_multi_agent": lambda r, p: cli(
-        r, "ask", "How do I modernise the payment module?", "--no-save"
-    ),
-    "cli_ask_max_roles": lambda r, p: cli(
-        r,
-        "ask",
-        "api database security deployment testing",
-        "--max-roles",
-        "2",
-        "--no-save",
-    ),
-    "cli_ask_single_role": lambda r, p: cli(
-        r, "ask", "how is auth tested", "--role", "qa_engineer"
-    ),
-    "cli_ask_user_lookup": lambda r, p: cli(
-        r, "ask", "who calls get_user?", "--role", "backend_engineer"
-    ),
     "mcp_status": lambda r, p: mcp_json(m.la_status(str(p))),
     "mcp_graph_stats": lambda r, p: mcp_json(m.la_graph_stats(str(p))),
     "mcp_graph_query_service": lambda r, p: mcp_json(

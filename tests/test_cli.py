@@ -186,15 +186,21 @@ def test_analyze_builds_the_index_and_cypher_builds_the_export(tmp_path: Path) -
     assert (legacy / "code.rl").exists()
 
 
-def test_analyze_leaves_modules_ready_for_llm(tmp_path: Path) -> None:
-    from legacy_alchemy.store.progress import MigrationState, ModuleStatus
-
+def test_index_prints_what_it_found(tmp_path: Path) -> None:
     project_root, src_dir = _setup_project(tmp_path)
-    _run(project_root, ["analyze", str(src_dir)])
-    with MigrationState() as state:
-        state.load(project_root / ".legacy-alchemy")
-        statuses = {m.status for m in state.modules.values()}
-    assert statuses == {ModuleStatus.ANALYZED}
+    out = " ".join(_run(project_root, ["index", str(src_dir)]).output.split())
+    assert "2 files: python 2" in out
+    assert "2 parsed, 0 unchanged, 0 removed" in out
+    assert "3 units" in out
+    assert "calls connected" in out and "not connected" in out
+    again = " ".join(_run(project_root, ["index", str(src_dir)]).output.split())
+    assert "0 parsed, 2 unchanged" in again
+
+
+def test_analyze_is_another_name_for_index(tmp_path: Path) -> None:
+    project_root, src_dir = _setup_project(tmp_path)
+    out = _run(project_root, ["analyze", str(src_dir)]).output
+    assert "2 files" in out and "units" in out
 
 
 def test_analyze_writes_no_specs(tmp_path: Path) -> None:
@@ -202,11 +208,6 @@ def test_analyze_writes_no_specs(tmp_path: Path) -> None:
     _run(project_root, ["analyze", str(src_dir)])
     specs_dir = project_root / ".legacy-alchemy" / "specs"
     assert not specs_dir.exists() or not list(specs_dir.glob("*.md"))
-
-
-# ---------------------------------------------------------------------------
-# LLM spec loop (spec_writer): context -> LLM writes -> validate -> save
-# ---------------------------------------------------------------------------
 
 
 def _run(project_root: Path, args: list[str]):
@@ -219,46 +220,23 @@ def _run(project_root: Path, args: list[str]):
         os.chdir(orig)
 
 
-GOOD_SPEC = """# Spec: `models.py`
-
-## Purpose
-Defines the User entity.
-
-## Responsibilities
-- `User.authenticate` checks a password.
-
-## Business Rules
-- Authentication currently always succeeds. (L2-L3)
-
-## Inputs and Outputs
-A password string in, a boolean out.
-
-## Dependencies
-Used by service.py.
-
-## Data Access
-None.
-
-## Error Handling
-None.
-
-## Migration Notes
-Replace the stub with real verification.
-
-## Open Questions
-None.
-"""
-
-
-def _open(project_root: Path):
-    from legacy_alchemy.services.query import load_query
-    from legacy_alchemy.store.progress import MigrationState
-
-    ld = project_root / ".legacy-alchemy"
-    state = MigrationState()
-    state.load(ld)
-    graph = load_query(ld)
-    return ld, state, graph
+#: a spec of models.py as a coding agent writes it through la_spec_write
+GOOD_SPEC = {
+    "purpose": "Defines the User entity.",
+    "responsibilities": ["User.authenticate checks a password."],
+    "rules": [
+        {
+            "id": "BR-MODELS-001",
+            "title": "Authentication",
+            "statement": "Authentication currently always succeeds.",
+            "citations": [{"path": "models.py", "start_line": 2, "end_line": 3}],
+            "confidence": "high",
+        }
+    ],
+    "inputs_outputs": "A password string in, a boolean out.",
+    "error_handling": "None.",
+    "migration_notes": "Replace the stub with real verification.",
+}
 
 
 def _analyzed(tmp_path: Path):
@@ -267,125 +245,15 @@ def _analyzed(tmp_path: Path):
     return project_root, src_dir
 
 
-def test_pending_modules_dependencies_first(tmp_path: Path) -> None:
-    from legacy_alchemy.agents import spec_writer
-
-    project_root, _ = _analyzed(tmp_path)
-    ld, state, graph = _open(project_root)
-    try:
-        assert spec_writer.pending_modules(graph, state, ld) == [
-            "models.py",
-            "service.py",
-        ]
-    finally:
-        graph.close()
-
-
-def test_context_has_graph_facts_and_numbered_source(tmp_path: Path) -> None:
-    from legacy_alchemy.agents import spec_writer
-
-    project_root, _ = _analyzed(tmp_path)
-    ld, state, graph = _open(project_root)
-    try:
-        ctx = spec_writer.build_context(graph, state, ld, "service.py")
-    finally:
-        graph.close()
-    assert ctx["context"]["imports"] == ["models.py"]
-    assert [s["qualname"] for s in ctx["context"]["symbols"]] == ["get_user"]
-    assert ctx["source"].startswith("L1: from models import User")
-    assert "## Business Rules" in ctx["template"]
-
-
-def test_validate_rejects_missing_sections_and_bad_citations() -> None:
-    from legacy_alchemy.agents import spec_writer
-
-    errors = spec_writer.validate_spec("## Purpose\nx\n## Business Rules\n- rule\n", 3)
-    assert any("Missing sections" in e for e in errors)
-    assert any("no source citation" in e for e in errors)
-    errors = spec_writer.validate_spec(GOOD_SPEC.replace("(L2-L3)", "(L2-L99)"), 3)
-    assert any("outside the file" in e for e in errors)
-    assert spec_writer.validate_spec(GOOD_SPEC, 3) == []
-
-
-def test_save_spec_marks_ready_and_feeds_dependents(tmp_path: Path) -> None:
-    from legacy_alchemy.agents import spec_writer
-    from legacy_alchemy.store.progress import ModuleStatus
-
-    project_root, _ = _analyzed(tmp_path)
-    ld, state, graph = _open(project_root)
-    try:
-        errors, path = spec_writer.save_spec(graph, state, ld, "models.py", GOOD_SPEC)
-        assert errors == [] and path is not None and path.exists()
-        mod = state.modules["models.py"]
-        assert mod.status == ModuleStatus.SPEC_READY
-        assert mod.business_rules == [
-            "Authentication currently always succeeds. (L2-L3)"
-        ]
-        assert spec_writer.pending_modules(graph, state, ld) == ["service.py"]
-        ctx = spec_writer.build_context(graph, state, ld, "service.py")
-        assert (
-            ctx["context"]["dependency_specs"][0]["purpose"]
-            == "Defines the User entity."
-        )
-    finally:
-        graph.close()
-
-
-def test_invalid_spec_is_not_saved(tmp_path: Path) -> None:
-    from legacy_alchemy.agents import spec_writer
-
-    project_root, _ = _analyzed(tmp_path)
-    ld, state, graph = _open(project_root)
-    try:
-        errors, path = spec_writer.save_spec(graph, state, ld, "models.py", "# nothing")
-    finally:
-        graph.close()
-    assert errors and path is None
-    assert not spec_writer.spec_path(ld, "models.py").exists()
-
-
-def test_reanalyze_keeps_unchanged_specs_and_requeues_changed(tmp_path: Path) -> None:
-    from legacy_alchemy.agents import spec_writer
-    from legacy_alchemy.store.progress import ModuleStatus
-
-    project_root, src_dir = _analyzed(tmp_path)
-    ld, state, graph = _open(project_root)
-    try:
-        spec_writer.save_spec(graph, state, ld, "models.py", GOOD_SPEC)
-    finally:
-        graph.close()
-        state.close()
-
-    _run(project_root, ["analyze", str(src_dir), "--force"])
-    ld, state, graph = _open(project_root)
-    try:
-        assert state.modules["models.py"].status == ModuleStatus.SPEC_READY
-        assert state.modules["models.py"].business_rules
-    finally:
-        graph.close()
-        state.close()
-
-    (src_dir / "models.py").write_text("class User:\n    pass\n")
-    _run(project_root, ["analyze", str(src_dir), "--force"])
-    ld, state, graph = _open(project_root)
-    try:
-        assert state.modules["models.py"].status == ModuleStatus.ANALYZED
-        assert "models.py" in spec_writer.pending_modules(graph, state, ld)
-        assert state.modules["models.py"].spec_path == ""
-    finally:
-        graph.close()
-
-
 def _with_one_spec(tmp_path: Path) -> Path:
-    from legacy_alchemy.agents import spec_writer
+    """models.py has a draft spec, written through the MCP tools."""
+    from legacy_alchemy import mcp_server as m
 
     project_root, _ = _analyzed(tmp_path)
-    ld, state, graph = _open(project_root)
-    try:
-        spec_writer.save_spec(graph, state, ld, "models.py", GOOD_SPEC)
-    finally:
-        graph.close()
-        state.close()
+    d = str(project_root)
+    m.la_spec_context(d, "models.py")
+    saved = json.loads(m.la_spec_write(d, "models.py", json.dumps(GOOD_SPEC)))
+    assert saved["saved"] is True, saved
     return project_root
 
 
@@ -402,12 +270,10 @@ def test_status_before_analyze(tmp_path: Path) -> None:
 
 
 def test_status_after_analyze(tmp_path: Path) -> None:
-    """Status reads the specs tables; a file of the old spec system counts as
-    no spec (the workflow tests check the other states)."""
     project_root = _with_one_spec(tmp_path)
-    result = _run(project_root, ["status"])
-    assert "0 of 2 modules accepted" in result.output
-    assert "models.py" in result.output and "missing" in result.output
+    out = _run(project_root, ["status"]).output
+    assert "0 of 2 modules accepted" in out
+    assert "in progress" in out and "missing" in out
 
 
 # ---------------------------------------------------------------------------
@@ -422,24 +288,44 @@ def test_spec_list_before_analyze(tmp_path: Path) -> None:
     assert "No specs generated yet" in result.output
 
 
-def test_spec_views_do_not_read_old_spec_files(tmp_path: Path) -> None:
-    """`spec list/show/export` read the specs tables; the Markdown files are
-    output only (tests/workflow/test_spec_views.py checks them with specs)."""
+def test_spec_list_after_write(tmp_path: Path) -> None:
     project_root = _with_one_spec(tmp_path)
+    out = _run(project_root, ["spec", "list"]).output
+    assert "models.py" in out and "service.py" not in out
+
+
+def test_spec_show(tmp_path: Path) -> None:
+    project_root = _with_one_spec(tmp_path)
+    result = _run(project_root, ["spec", "show", "models.py"])
+    assert "Defines the User entity" in result.output
+    assert "BR-MODELS-001" in result.output and "models.py:2-3" in result.output
+
+
+def test_spec_export(tmp_path: Path) -> None:
+    project_root = _with_one_spec(tmp_path)
+    export_dir = tmp_path / "exported"
+    result = _run(project_root, ["spec", "export", str(export_dir)])
+    assert result.exit_code == 0
+    assert [p.name for p in export_dir.glob("*.md")] == ["models.py.md"]
+
+
+def test_spec_views_do_not_read_old_spec_files(tmp_path: Path) -> None:
+    """The Markdown files are output only; a file of the old spec system is
+    not shown."""
+    project_root, _ = _analyzed(tmp_path)
+    specs = project_root / ".legacy-alchemy" / "specs"
+    specs.mkdir(exist_ok=True)
+    (specs / "models.py.md").write_text("# old\n", encoding="utf-8")
     assert "No specs generated yet" in _run(project_root, ["spec", "list"]).output
     shown = _run(project_root, ["spec", "show", "models.py"])
     assert shown.exit_code == 1 and "Spec not found" in shown.output
-    export_dir = tmp_path / "exported"
-    result = _run(project_root, ["spec", "export", str(export_dir)])
-    assert result.exit_code == 0 and "No specs to export" in result.output
 
 
 def test_reanalyze_drops_deleted_files(tmp_path: Path) -> None:
-    from legacy_alchemy.store.progress import MigrationState
+    from legacy_alchemy.services.query import open_query
 
     project_root, src_dir = _analyzed(tmp_path)
     (src_dir / "service.py").unlink()
-    _run(project_root, ["analyze", str(src_dir), "--force"])
-    with MigrationState() as state:
-        state.load(project_root / ".legacy-alchemy")
-        assert set(state.modules) == {"models.py"}
+    _run(project_root, ["analyze", str(src_dir)])
+    with open_query(project_root / ".legacy-alchemy") as graph:
+        assert [f["relative_path"] for f in graph.all_files()] == ["models.py"]

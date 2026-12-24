@@ -1200,3 +1200,21 @@ class SqliteSpecs(_Repo):
             (project_id,),
         )
         return [self._cost(r) for r in rows]
+
+
+class SqliteMemory(_Repo):
+    """Notes a coding agent keeps across sessions (`la_memory_set`), in the
+    `agent_memory` table. Values are stored as JSON."""
+
+    def set(self, key: str, value: Any, agent: str = "") -> None:
+        self._conn.execute(
+            "INSERT INTO agent_memory (key, value, agent, updated_at) "
+            "VALUES (?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET "
+            "value = excluded.value, agent = excluded.agent, "
+            "updated_at = excluded.updated_at",
+            (key, json.dumps(value), agent, self._clock()),
+        )
+
+    def get(self, key: str, default: Any = None) -> Any:
+        row = self._one("SELECT value FROM agent_memory WHERE key = ?", (key,))
+        return default if row is None else json.loads(row["value"])

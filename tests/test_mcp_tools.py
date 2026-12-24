@@ -70,12 +70,9 @@ def test_init_then_analyze_then_status(tmp_path: Path) -> None:
     assert (tmp_path / ".legacy-alchemy" / "config.toml").exists()
     m.la_analyze(d, source=str(tmp_path / "src"))
     status = json.loads(m.la_status(d))
-    assert status["pipeline_status"] == "completed"
-    assert status["progress"]["total"] == 3
-    # Since the merge of origin/main, analyze stops at "analyzed": specs are
-    # written by the coding agent's model through la_spec_write.
-    assert status["progress"]["analyzed"] == 3
-    assert status["progress"]["spec_ready"] == 0
+    # analyze writes no spec; the agents do
+    assert status["counts"]["missing"] == 3
+    assert status["counts"]["accepted"] == 0
     assert {mod["path"] for mod in status["modules"]} == {
         "models.py",
         "service.py",
@@ -83,11 +80,12 @@ def test_init_then_analyze_then_status(tmp_path: Path) -> None:
     }
 
 
-def test_analyze_twice_without_force_keeps_completed_state(tmp_path: Path) -> None:
+def test_analyze_twice_parses_only_what_changed(tmp_path: Path) -> None:
     d = _analysed(tmp_path)
-    out = m.la_analyze(d, source=str(tmp_path / "src"))
-    assert "Error" not in out
-    assert json.loads(m.la_status(d))["pipeline_status"] == "completed"
+    out = json.loads(m.la_analyze(d, source=str(tmp_path / "src")))
+    assert (out["parsed"], out["unchanged"]) == (0, 3)
+    forced = json.loads(m.la_analyze(d, source=str(tmp_path / "src"), force=True))
+    assert forced["parsed"] == 3
 
 
 def test_analyze_resolves_relative_source_against_directory(
@@ -120,7 +118,7 @@ def test_analyze_accepts_absolute_source(
     m.la_init(d)
     monkeypatch.chdir(tmp_path.parent)
     m.la_analyze(d, source=str(tmp_path / "src"))
-    assert json.loads(m.la_status(d))["progress"]["total"] == 3
+    assert len(json.loads(m.la_status(d))["modules"]) == 3
 
 
 def test_analyze_without_source_uses_directory(tmp_path: Path) -> None:
@@ -261,13 +259,9 @@ def test_graph_cypher_params(tmp_path: Path) -> None:
 
 def test_search(tmp_path: Path) -> None:
     d = _analysed(tmp_path)
-    data = json.loads(m.la_search(d, "models"))
-    assert data["query"] == "models" and data["count"] == 3
-    assert {r["relative_path"] for r in data["results"]} == {
-        "models.py",
-        "service.py",
-        "test_models.py",
-    }
+    data = json.loads(m.la_search(d, "user"))
+    assert data["query"] == "user"
+    assert {r["match"] for r in data["results"]} == {"models.User", "service.get_user"}
     assert json.loads(m.la_search(d, "zzzqq"))["count"] == 0
 
 

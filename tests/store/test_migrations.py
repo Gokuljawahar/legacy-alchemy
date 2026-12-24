@@ -293,40 +293,26 @@ def test_lagging_v1_database_gets_its_missing_v2_objects(tmp_path: Path) -> None
     assert dump(db) == before
 
 
-def test_legacy_api_works_on_a_migrated_database(tmp_path: Path) -> None:
-    from legacy_alchemy.store.progress import MigrationState, ModuleStatus
+def test_an_old_project_still_opens_and_keeps_its_data(tmp_path: Path) -> None:
+    """The old tables stay, unused; agent memory is still read, and the
+    project can be indexed and its specs listed."""
+    from legacy_alchemy.services.indexing import index_project
+    from legacy_alchemy.services.specs import open_specs
 
     db = copy_fixture("legacy_v2_used.db", tmp_path)
-    open_store(db).close()
-    state = MigrationState()
-    state.load(db.parent)
-    try:
-        assert state.progress()["total"] == 3
-        assert state.modules["app/models.py"].business_rules == [
-            "Users have unique emails",
-            "Orders need a user",
-        ]
-        assert state.memory_get("qa_engineer:payment") == {
+    tables = names(db, "table")
+    with open_store(db) as store:
+        assert store.memory.get("qa_engineer:payment") == {
             "files": ["app/service.py"],
             "n": 1,
         }
-        assert [r["relative_path"] for r in state.search_summaries("payment")] == [
-            "app/service.py"
-        ]
-        state.set_module_status("app/service.py", ModuleStatus.SPEC_READY)
-    finally:
-        state.close()
-
-
-def test_opening_through_the_legacy_class_migrates_too(tmp_path: Path) -> None:
-    """MigrationState delegates its schema to the store migrator: one authority."""
-    from legacy_alchemy.store.progress import MigrationState
-
-    db = copy_fixture("legacy_v2_used.db", tmp_path)
-    MigrationState().open(db.parent).close()
-    assert [v for v, _, _ in recorded(db)] == [1, 2, 3, 4, 5, 6, 7, 8]
-    assert V3_TABLES <= names(db, "table")
-    assert db.with_name("state.db.bak-v2").exists()
+        src = tmp_path / "src"
+        src.mkdir()
+        (src / "a.py").write_text("def a():\n    return 1\n", encoding="utf-8")
+        index_project(store, src, project_root=tmp_path)
+    assert tables <= names(db, "table")  # nothing dropped
+    with open_specs(db.parent) as views:
+        assert [s.state for s in views.overview()] == ["missing"]
 
 
 # --- failures ----------------------------------------------------------------

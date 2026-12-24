@@ -8,9 +8,8 @@
 Graph algorithms (paths, cycles, components, ordering) come from NetworkX.
 
 The second half of the class answers the questions the older relate-backed
-`CodeGraph` answered, with the same names and result shapes, so the CLI, the
-MCP tools, the archaeologist, the spec writer and the role lenses switch by
-being handed this object. Python symbols keep their old file-relative names
+`CodeGraph` answered, with the same names and result shapes, for the CLI,
+the MCP tools and the workflow. Python symbols keep their old file-relative names
 there (`User`, not `models.User`). Call results also carry each edge's
 `resolution`, so a heuristic edge is never shown as fact.
 
@@ -28,7 +27,9 @@ from typing import Any
 
 import networkx as nx
 
+from legacy_alchemy.core.model import Diagnostic
 from legacy_alchemy.cypher import relate_export
+from legacy_alchemy.services.indexing import parse_problem
 from legacy_alchemy.store import Store, open_store
 from legacy_alchemy.store.models import EdgeRow, EntityRow, SourceFile
 
@@ -402,6 +403,15 @@ class QueryService:
             ),
             "parse_status": f.parse_status,
         }
+
+    def partial_files(self) -> dict[str, str]:
+        """Files not fully parsed -> why. Their units are unknown, not absent."""
+        out = {}
+        for path, f in sorted(self._files.items()):
+            why = parse_problem([Diagnostic.from_dict(d) for d in f.diagnostics])
+            if why:
+                out[path] = why
+        return out
 
     def all_files(self) -> list[dict[str, Any]]:
         return [self._meta(f) for _, f in sorted(self._files.items())]

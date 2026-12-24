@@ -171,3 +171,16 @@ def test_approval_holds_when_the_file_cannot_be_written(
     assert any("disk full" in e for e in report.approval["write_errors"])
     with open_store(legacy / "state.db", backup=False) as store:
         assert {s.status for s in store.specs.for_project(1)} == {"approved"}
+
+
+def test_search_finds_spec_purposes_and_rule_statements(tmp_path: Path) -> None:
+    legacy = _approved(tmp_path)
+    with views.open_specs(legacy) as v:
+        hits = v.search("first line is code")
+        assert {(h["kind"], h["where"]) for h in hits} == {
+            ("rule", "a.py BR-A-001"),
+            ("rule", "base.py BR-BASE-001"),
+        }
+        assert [h["where"] for h in v.search("what base.py does")] == ["base.py"]
+    out = " ".join(_cli(tmp_path, "search", "first line").split())
+    assert "a.py BR-A-001" in out

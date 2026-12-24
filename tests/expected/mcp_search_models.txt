@@ -1,18 +1,31 @@
 {
- "count": 3,
+ "count": 5,
  "query": "models",
  "results": [
   {
-   "relative_path": "models.py",
-   "snippet": "[HUB] [models].py (python, 6 lines)\n  Symbols  : User, Order\n  Imports…"
+   "kind": "module",
+   "match": "models",
+   "where": "models.py:1-6"
   },
   {
-   "relative_path": "test_models.py",
-   "snippet": "[TEST] test_[models].py (python, 3 lines)\n  Symbols  : test_x…"
+   "kind": "class",
+   "match": "models.User",
+   "where": "models.py:1-2"
   },
   {
-   "relative_path": "service.py",
-   "snippet": "…user, charge_payment\n  Imports  : [models]\n  Used by  : none\n  Tier     : service"
+   "kind": "module",
+   "match": "test_models",
+   "where": "test_models.py:1-3"
+  },
+  {
+   "kind": "class",
+   "match": "models.Order",
+   "where": "models.py:4-5"
+  },
+  {
+   "kind": "function",
+   "match": "test_models.test_x",
+   "where": "test_models.py:1-2"
   }
  ]
 }

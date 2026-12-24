@@ -11,9 +11,7 @@ from typing import Any
 
 import click
 from rich.console import Console
-from rich.panel import Panel
 from rich.table import Table
-from rich.text import Text
 
 from legacy_alchemy import __version__
 from legacy_alchemy.init import CONFIG_FILE, LEGACY_DIR, is_initialized, run_init
@@ -65,9 +63,10 @@ def main() -> None:
     \b
     Workflow:
       1. legacy-alchemy init            initialise project
-      2. legacy-alchemy analyze <src>   run the multi-agent pipeline
-      3. legacy-alchemy status          check progress
-      4. legacy-alchemy spec list       browse generated specs
+      2. legacy-alchemy index <src>     parse the code into the graph
+      3. legacy-alchemy run             agents write and review the specs
+      4. legacy-alchemy approve         accept them, or reject with a reason
+      5. legacy-alchemy status          the state of every module's spec
     """
     use_replacement_for_unencodable_output()
 
@@ -100,7 +99,9 @@ def init(
 
 @main.command()
 def info() -> None:
-    """Show project configuration and pipeline overview."""
+    """Show project configuration and what the index holds."""
+    from legacy_alchemy.services.query import NoIndex, open_query
+
     cwd = Path.cwd()
     legacy_dir = _require_init(cwd)
 
@@ -117,19 +118,13 @@ def info() -> None:
     table.add_row("Created", project.get("created_at", "—"))
     table.add_row("Version", f"legacy-alchemy {__version__}")
     table.add_row("Config", str(legacy_dir / CONFIG_FILE))
-
-    # Show pipeline state if DB exists
-    from legacy_alchemy.store.progress import DB_FILE, MigrationState
-
-    if (legacy_dir / DB_FILE).exists():
-        state = MigrationState()
-        state.load(legacy_dir)
-        prog = state.progress()
-        table.add_row(
-            "Pipeline",
-            f"{state.pipeline_status.value}  ({prog['total']} modules tracked)",
-        )
-        table.add_row("Source root", state.source_root or "—")
+    try:
+        with open_query(legacy_dir) as graph:
+            stats = graph.stats()
+            table.add_row("Index", f"{stats['files']} files, {stats['symbols']} units")
+            table.add_row("Source root", str(graph.source_root))
+    except NoIndex:
+        pass
 
     console.print()
     console.print("  [bold green]legacy-alchemy[/] project")
@@ -139,11 +134,11 @@ def info() -> None:
 
 
 # ---------------------------------------------------------------------------
-# analyze
+# index (analyze is its old name)
 # ---------------------------------------------------------------------------
 
 
-@main.command()
+@main.command(name="index")
 @click.argument(
     "source",
     required=False,
@@ -151,42 +146,62 @@ def info() -> None:
     metavar="SOURCE_DIR",
     type=click.Path(exists=True, file_okay=False, path_type=Path),
 )
-@click.option(
-    "--force", "-f", is_flag=True, help="Re-run even if pipeline already completed."
-)
-def analyze(source: Path | None, force: bool) -> None:
-    """Parse SOURCE_DIR and build the code graph (deterministic, no LLM).
+@click.option("--force", "-f", is_flag=True, help="Parse every file again.")
+def index_cmd(source: Path | None, force: bool) -> None:
+    """Parse SOURCE_DIR into the code graph (deterministic, no model).
 
-    SOURCE_DIR defaults to the current directory.
-
-    \b
-    Stages:
-      Scan / Parse   files, symbols, imports, calls
-      Graph          stored in .legacy-alchemy/state.db
-      Archaeologist  file boundaries and architectural tiers
-      Reconcile      keeps specs whose source is unchanged
-
-    Specs are then written by your coding agent's LLM (e.g. Kiro)
-    through the la_spec_next / la_spec_context / la_spec_write MCP tools.
+    SOURCE_DIR defaults to the current directory. Unchanged files are not
+    parsed again. Then `legacy-alchemy run` writes the specs.
     """
-    from legacy_alchemy.agents.orchestrator import run_pipeline
+    from legacy_alchemy.services.indexing import index_project
+    from legacy_alchemy.services.query import STATE_DB, open_query
+    from legacy_alchemy.store import open_store
 
-    cwd = Path.cwd()
-    legacy_dir = _require_init(cwd)
-    source_root = source or cwd
-
+    legacy_dir = _require_init(Path.cwd())
+    root = (source or Path.cwd()).resolve()
+    with open_store(legacy_dir / STATE_DB) as store:
+        report = index_project(store, root, project_root=legacy_dir.parent, force=force)
+    with open_query(legacy_dir) as graph:
+        stats = graph.stats()
+        partial = graph.partial_files()
+    console.print()
+    console.print(f"  Indexed {root}")
+    if not stats["files"]:
+        console.print("  [yellow]No supported source files found.[/]\n")
+        return
+    languages = ", ".join(f"{k} {v}" for k, v in stats["languages"].items())
+    unconnected = stats["calls_seen"] - stats["calls_resolved"]
+    console.print(f"  {stats['files']:>6} files: {languages}")
     console.print(
-        Panel(
-            Text.from_markup(
-                f"[bold cyan]Source[/] : {source_root}\n"
-                f"[bold cyan]State  [/] : {legacy_dir}\n"
-            ),
-            title="[bold]Legacy Alchemy — analyze[/]",
-            border_style="cyan",
+        f"  {'':>6} {len(report.parsed)} parsed, {len(report.reused)} unchanged, "
+        f"{len(report.removed)} removed"
+    )
+    console.print(f"  {stats['symbols']:>6} units")
+    console.print(
+        f"  {stats['calls_resolved']:>6} calls connected, {unconnected} not connected"
+    )
+    if partial:
+        console.print(
+            f"\n  [yellow]{len(partial)} file(s) not fully parsed.[/] Their units "
+            "are unknown, not absent:"
         )
+        for path, why in partial.items():
+            console.print(f"    {path}  [dim]{why}[/]")
+    console.print(
+        "\n  Next: [bold cyan]legacy-alchemy run[/] writes and reviews a spec "
+        "for every module.\n"
     )
 
-    run_pipeline(source_root, legacy_dir, force=force)
+
+main.add_command(
+    click.Command(
+        "analyze",
+        callback=index_cmd.callback,
+        params=index_cmd.params,
+        help="Another name for `index`.",
+        short_help="Another name for `index`.",
+    )
+)
 
 
 # ---------------------------------------------------------------------------
@@ -440,7 +455,7 @@ def grammars_build(names: tuple[str, ...], build_all: bool, force: bool) -> None
 
 
 # ---------------------------------------------------------------------------
-# search  — FTS5 full-text search over module summaries
+# search  — unit names, spec purposes and rule statements
 # ---------------------------------------------------------------------------
 
 
@@ -450,47 +465,30 @@ def grammars_build(names: tuple[str, ...], build_all: bool, force: bool) -> None
     "--limit", "-n", default=20, show_default=True, help="Maximum number of results."
 )
 def search(query: str, limit: int) -> None:
-    """Full-text search over module summaries.
+    """Find units by name, and specs by purpose or rule statement.
 
-    QUERY uses FTS5 syntax: words, AND, OR, NOT, phrase "exact match".
+    QUERY is plain text; case does not matter.
 
     \b
     Examples:
       legacy-alchemy search payment
-      legacy-alchemy search "auth OR login"
-      legacy-alchemy search "NOT test"
+      legacy-alchemy search CALC-INTEREST
     """
-    from rich.table import Table as RichTable
-
-    from legacy_alchemy.store.progress import DB_FILE, MigrationState
-
-    cwd = Path.cwd()
-    legacy_dir = _require_init(cwd)
-
-    if not (legacy_dir / DB_FILE).exists():
-        console.print(
-            "[yellow]No pipeline state found.[/] Run [bold cyan]legacy-alchemy "
-            "analyze[/] first."
-        )
-        return
-
-    state = MigrationState()
-    state.load(legacy_dir)
-    results = state.search_summaries(query, limit=limit)
+    with _specs() as views:
+        if views is None:
+            return
+        results = views.search(query, limit)
 
     if not results:
-        console.print(f"[yellow]No modules matched[/] [bold]{query!r}[/]")
+        console.print(f"[yellow]Nothing matched[/] [bold]{query!r}[/]")
         return
 
-    table = RichTable(title=f"Search: {query!r}", header_style="bold cyan")
-    table.add_column("Module", no_wrap=False, max_width=55)
-    table.add_column("Snippet")
-
+    table = Table(title=f"Search: {query!r}", header_style="bold cyan")
+    table.add_column("Kind", style="dim")
+    table.add_column("Where", no_wrap=False, max_width=55)
+    table.add_column("Match")
     for r in results:
-        table.add_row(
-            f"[green]{r['relative_path']}[/]",
-            r.get("snippet", ""),
-        )
+        table.add_row(r["kind"], f"[green]{r['where']}[/]", r["match"])
 
     console.print()
     console.print(table)
@@ -545,131 +543,6 @@ def install(workspace: Path | None, force: bool, absolute_path: bool) -> None:
         )
     except InstallError as exc:
         raise click.ClickException(str(exc)) from exc
-
-
-# ---------------------------------------------------------------------------
-# ask  — multi-agent Q&A on the analysed codebase
-# ---------------------------------------------------------------------------
-
-
-@main.command()
-@click.argument("question")
-@click.option(
-    "--role",
-    "-r",
-    default=None,
-    help="Use one lens (e.g. qa_engineer, sre, security_engineer).",
-)
-@click.option(
-    "--max-roles",
-    "-n",
-    default=5,
-    show_default=True,
-    help="Maximum number of lenses in one answer.",
-)
-@click.option("--list-roles", "-l", is_flag=True, help="List all lenses and exit.")
-@click.option(
-    "--no-save", is_flag=True, help="Print the answer but do not write a spec file."
-)
-def ask(
-    question: str, role: str | None, max_roles: int, list_roles: bool, no_save: bool
-) -> None:
-    """Answer a question with graph facts and the matching lens checklists.
-
-    Each lens (security, QA, SRE and so on) lists the files and graph facts
-    that bear on it, then its checks and recommendations. No model is called.
-
-    \b
-    Examples:
-      legacy-alchemy ask "How do I modernise the payment module?"
-      legacy-alchemy ask "What is the test coverage story for auth?"
-      legacy-alchemy ask "How is this service deployed?" --role devops_engineer
-      legacy-alchemy ask "List roles" --list-roles
-    """
-    from rich.markdown import Markdown as RichMarkdown
-
-    from legacy_alchemy.agents import lenses
-    from legacy_alchemy.services.query import NoIndex, load_query
-    from legacy_alchemy.store.progress import DB_FILE, MigrationState
-
-    if list_roles:
-        table = Table(title="Available Lenses", header_style="bold cyan")
-        table.add_column("ID", style="cyan", no_wrap=True)
-        table.add_column("Label", style="bold")
-        table.add_column("Description", style="dim")
-        table.add_column("Keywords", style="dim", max_width=50)
-        for item in lenses.load_lenses().values():
-            table.add_row(
-                item.id,
-                item.label,
-                item.description,
-                ", ".join(item.keywords[:6]) + "…",
-            )
-        console.print(table)
-        return
-
-    cwd = Path.cwd()
-    legacy_dir = _require_init(cwd)
-
-    if not (legacy_dir / DB_FILE).exists():
-        console.print(
-            "[yellow]No pipeline state found.[/] Run [bold cyan]legacy-alchemy "
-            "analyze[/] first."
-        )
-        return
-
-    try:
-        graph = load_query(legacy_dir)
-    except NoIndex:
-        console.print(
-            "[yellow]No graph found.[/] Run [bold cyan]legacy-alchemy analyze[/] first."
-        )
-        return
-
-    state = MigrationState()
-    state.load(legacy_dir)
-
-    if role:
-        lens = lenses.load_lenses().get(role)
-        if lens is None:
-            console.print(
-                f"[red]Unknown role:[/] {role!r}. Use --list-roles to see available "
-                f"roles."
-            )
-            graph.close()
-            state.close()
-            raise click.exceptions.Exit(1)
-        console.print(f"\n  [cyan]Agent:[/] {lens.label}")
-        console.print(f"  [dim]Question:[/] {question}\n")
-        answer = lenses.run_lens(role, question, graph, state)
-        if answer:
-            partial = state.partial_files()
-            md = "\n".join(
-                lenses.partial_banner(partial)
-                + [lenses.render_section(answer, graph, partial)]
-            )
-            console.print(RichMarkdown(md))
-    else:
-        console.print(
-            f"\n  [bold cyan]Routing[/]  {lenses.describe_routing(question)}\n"
-        )
-        answer_md = lenses.ask(
-            question,
-            graph,
-            state,
-            max_lenses=max_roles,
-            legacy_dir=None if no_save else legacy_dir,
-        )
-        console.print(RichMarkdown(answer_md))
-        if not no_save:
-            import re as _re
-
-            topic = lenses.extract_topic(question)
-            safe = _re.sub(r"[^a-z0-9]+", "-", topic.lower()).strip("-")
-            console.print(f"\n  [dim]Spec saved:[/] .legacy-alchemy/specs/{safe}.md\n")
-
-    graph.close()
-    state.close()
 
 
 # ---------------------------------------------------------------------------

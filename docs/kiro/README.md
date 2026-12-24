@@ -25,7 +25,7 @@ The screens are designed already: [`docs/design/`](../design/README.md). Look at
 | Done | Prompt | What you get | Needs |
 |---|---|---|---|
 | [x] | [01 One spec system](01-one-spec-system.md) | `run` results show up in `status` and `spec list` | – |
-| [ ] | [02 Remove the old pipeline](02-remove-old-pipeline.md) | about 1,500 fewer lines, one way to do each thing | 01 |
+| [x] | [02 Remove the old pipeline](02-remove-old-pipeline.md) | about 1,500 fewer lines, one way to do each thing | 01 |
 | [ ] | [02b Only legacy languages](02b-legacy-only.md) | Python removed, JCL added, CI tests the real parsers | 02 |
 | [ ] | [02c Languages as plug-ins](02c-language-plugins.md) | a language is one folder; the core never changes for it | 02b |
 | [ ] | [03 Workflow events](03-workflow-events.md) | the multi-agent run reports live what it does | 02c |

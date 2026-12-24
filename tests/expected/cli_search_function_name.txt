@@ -1,14 +1,11 @@
 $ legacy-alchemy search charge_payment
 [exit 0]
 
-      Search: 'charge_payment'
-┏━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┓
-┃ Module     ┃ Snippet             ┃
-┡━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━┩
-│ service.py │ …get_user,          │
-│            │   Imports  : models │
-│            │   Used by  : none   │
-│            │   Tier…             │
-└────────────┴─────────────────────┘
+               Search: 'charge_payment'
+┏━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Kind     ┃ Where          ┃ Match                  ┃
+┡━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ function │ service.py:6-7 │ service.charge_payment │
+└──────────┴────────────────┴────────────────────────┘
 
   1 result(s)

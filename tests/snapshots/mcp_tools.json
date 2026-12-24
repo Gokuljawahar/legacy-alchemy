@@ -1,6 +1,6 @@
 [
  {
-  "description": "Parse a source tree and build the code graph (deterministic, no LLM). Stages: Scan → Graph → Archaeologist → Reconcile existing specs. Afterwards, write specs with la_spec_next / la_spec_context / la_spec_write.",
+  "description": "Parse a source tree into the code graph (deterministic, no model). Unchanged files are not parsed again. Afterwards, write specs with la_spec_next / la_spec_context / la_spec_write.",
   "input_schema": {
    "properties": {
     "directory": {
@@ -195,7 +195,7 @@
   "name": "la_memory_get"
  },
  {
-  "description": "Store a cross-session agent memory entry. Use this to persist facts, decisions, or notes across pipeline runs.",
+  "description": "Store a cross-session agent memory entry. Use this to persist facts, decisions, or notes across sessions.",
   "input_schema": {
    "properties": {
     "agent": {
@@ -253,7 +253,7 @@
   "name": "la_read_source"
  },
  {
-  "description": "Full-text search over module summaries using FTS5. Find all modules related to a concept like 'payment', 'auth', or 'queue'.",
+  "description": "Search unit names, spec purposes and rule statements for plain text (case does not matter), e.g. 'payment' or 'CALC-INTEREST'.",
   "input_schema": {
    "properties": {
     "directory": {
@@ -276,7 +276,7 @@
   "name": "la_search"
  },
  {
-  "description": "Get everything needed to write the spec for one module: symbols with line ranges, calls and callers, imports and dependents, specs of its dependencies, line-numbered source, the spec template and writing rules. Write the spec yourself from this context, then save it with la_spec_write.",
+  "description": "Get the input for writing one module's spec, the same one `legacy-alchemy run` gives its Analyst: the files you may cite with their hashes and line counts, units with line ranges, calls and callers, dependencies, the specs of its dependencies and line-numbered source. Write the spec as JSON matching `output_schema`, then save it with la_spec_write.",
   "input_schema": {
    "properties": {
     "directory": {
@@ -310,7 +310,7 @@
   "name": "la_spec_list"
  },
  {
-  "description": "List modules that still need a spec (never written, or source changed since), ordered so dependencies come first. Work through them with la_spec_context and la_spec_write.",
+  "description": "List modules that still need a spec (none yet, stale, rejected, or needing a human), dependencies first. A module a running `legacy-alchemy run` works on is left out. Work through them with la_spec_context and la_spec_write.",
   "input_schema": {
    "properties": {
     "directory": {
@@ -348,7 +348,7 @@
   "name": "la_spec_read"
  },
  {
-  "description": "Save a spec you wrote for a module. It is checked first: all template sections must be present and every business rule must cite real source lines as (L<n>) or (L<start>-L<end>). On errors nothing is saved; fix them and call again.",
+  "description": "Save the spec you wrote for a module, as JSON matching the `output_schema` of la_spec_context. It is checked against that input first: every rule cites lines of a file it was given. On errors nothing is saved and each error names its field; fix them and call again. A saved spec is a draft until `legacy-alchemy run` has it reviewed.",
   "input_schema": {
    "properties": {
     "content": {

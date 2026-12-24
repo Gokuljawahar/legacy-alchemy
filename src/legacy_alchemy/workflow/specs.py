@@ -106,6 +106,8 @@ MAX_CALLS_PER_MODULE = (
     (MAX_STALE - 1) + (MAX_INVALID - 1) + (MAX_REJECTED - 1) + MAX_REJECTED + 1
 )
 PROMPTS = Path(__file__).resolve().parents[1] / "resources" / "agents"
+#: the agent of runs a coding agent makes through la_spec_context / la_spec_write
+HOST_AGENT = "host-analyst"
 
 Status = Literal["todo", "review", "accepted", "needs_human", "waiting"]
 FINISHED = frozenset({"accepted", "needs_human", "waiting"})
@@ -248,6 +250,8 @@ def _carried(
     current = _is_current(store, root, latest)
     if latest.status in ("accepted", "approved") and current:
         return _new_progress(status="accepted", spec_id=latest.id)
+    if latest.status == "draft" and current:  # written through la_spec_write
+        return _new_progress(status="review", spec_id=latest.id)
     if latest.status != "rejected" and not current:
         store.specs.set_status(latest.id, "stale")
         return _new_progress(feedback=["the source changed since the last spec"])
@@ -431,6 +435,33 @@ def _analyst_data(
     return data
 
 
+def start_host_run(graph: QueryService, store: Store, module: str) -> AnalystInput:
+    """An Analyst input for the coding agent that calls `la_spec_context`,
+    built as a run builds it: the module's call cycle is its unit, and the
+    purposes of its dependencies' current specs come along. Its run is
+    started for `la_spec_write` (agent HOST_AGENT, so a `run` never reuses
+    it). In an open write transaction."""
+    import networkx as nx
+
+    mods = spec_views.modules(graph)
+    if module not in mods:
+        raise KeyError(f"not a module: {module}")
+    fg = graph.file_graph().subgraph(mods).copy()
+    fg.add_nodes_from(mods)
+    unit = sorted(next(c for c in nx.strongly_connected_components(fg) if module in c))
+    deps: dict[str, str] = {}
+    for dep in sorted({d for m in unit for d in fg.successors(m)} - set(unit)):
+        specs = store.specs.for_module(graph.project_id, dep)
+        if specs:
+            deps[dep] = str(specs[-1].body.get("purpose", ""))
+    data = ctx.analyst_input(
+        graph, 1, module, unit=unit, dependency_specs=deps
+    ).model_dump(mode="json")
+    data.pop("run_id")
+    run = store.runs.start(graph.project_id, HOST_AGENT, ANALYST_INPUT, data)
+    return AnalystInput.model_validate({**data, "run_id": run.id})
+
+
 def _reviewer_data(store: Store, spec_id: int) -> dict[str, Any]:
     spec = store.specs.get(spec_id)
     assert spec is not None
@@ -571,6 +602,22 @@ def _analyse(
             {"outcome": "invalid", "errors": list(exc.errors)},
             str(exc),
         )
+    outcome = save_spec(store, run, root, module, spec, given)
+    if outcome["outcome"] == "saved" and options.after_save is not None:
+        options.after_save(module, run.id)
+    return outcome
+
+
+def save_spec(
+    store: Store,
+    run: Any,
+    root: Path,
+    module: str,
+    spec: AnalystOutput,
+    given: AnalystInput,
+) -> dict[str, Any]:
+    """Save a valid spec as a draft and finish its run, unless a file it was
+    given changed on disk or is gone. In an open write transaction."""
     # every file the agent was given, cited or not, hashed on disk again
     # (not the echo)
     hashes = {f.path: f.sha256 for f in given.files}
@@ -613,11 +660,9 @@ def _analyse(
         spec.model_dump(mode="json"),
         rules,
     )
-    outcome = {"outcome": "saved", "spec_id": saved.id}
-    _finish(store, run.id, "succeeded", outcome)
-    if options.after_save is not None:
-        options.after_save(module, run.id)
-    return outcome
+    return _finish(
+        store, run.id, "succeeded", {"outcome": "saved", "spec_id": saved.id}
+    )
 
 
 def _review(

@@ -89,7 +89,7 @@ def _lines(values: Any) -> list[str]:
 
 class SpecViews:
     def __init__(self, graph: QueryService, legacy_dir: Path) -> None:
-        self._graph = graph
+        self.graph = graph
         self._store = graph.store
         self._pid = graph.project_id
         self.legacy_dir = legacy_dir
@@ -102,8 +102,8 @@ class SpecViews:
     def overview(self) -> list[SpecSummary]:
         """Every module with its current spec, or none."""
         out = []
-        for path in modules(self._graph):
-            meta = self._graph.file_meta(path) or {}
+        for path in modules(self.graph):
+            meta = self.graph.file_meta(path) or {}
             spec = self.current(path)
             progress = self._progress.get(path, {})
             state = STATES[spec.status] if spec else "missing"
@@ -141,13 +141,37 @@ class SpecViews:
     def find(self, name: str) -> str | None:
         """The module named by its path, its file name, or a file name that
         only one module has."""
-        mods = modules(self._graph)
+        mods = modules(self.graph)
         name = name.replace("\\", "/")
         if name in mods:
             return name
         hits = [m for m in mods if name in (file_name(m), file_name(m)[:-3])]
         hits = hits or [m for m in mods if Path(m).name == name]
         return hits[0] if len(hits) == 1 else None
+
+    def search(self, text: str, limit: int = 20) -> list[dict[str, str]]:
+        """Units whose name contains *text*, then current specs whose purpose
+        or rule statements do. Case does not matter."""
+        hits = [
+            {"kind": u.kind, "where": u.location, "match": u.qualified_name}
+            for u in self.graph.find_units(text, limit=limit)
+        ]
+        needle = text.lower()
+        for path in modules(self.graph):
+            spec = self.current(path)
+            if spec is None:
+                continue
+            if needle in spec.body["purpose"].lower():
+                hits.append(
+                    {"kind": "spec", "where": path, "match": spec.body["purpose"]}
+                )
+            for r in spec.body.get("rules", []):
+                if needle in r["statement"].lower():
+                    where = f"{path} {r['id']}"
+                    hits.append(
+                        {"kind": "rule", "where": where, "match": r["statement"]}
+                    )
+        return hits[:limit]
 
     def render(self, spec: SpecRow) -> str:
         """The spec as Markdown: every rule with its id, statement,
