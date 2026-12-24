@@ -81,17 +81,19 @@ def test_help_snapshot_covers_every_command(runner: CliRunner) -> None:
 
 
 def test_expected_top_level_commands_exist() -> None:
-    """Requirement R8.1: these commands must keep working."""
+    """Requirement R8.1: these commands must keep working. `ask` was removed
+    by prompt 02; the session replaces it (prompt 07)."""
     assert {
         "init",
         "info",
+        "index",
         "analyze",
         "status",
         "spec",
         "search",
         "install",
-        "ask",
     } <= set(main.commands)
+    assert "ask" not in main.commands
 
 
 def test_greet_is_gone() -> None:

@@ -1,7 +1,7 @@
 """The relate export: the SQLite index as a Cypher graph (decision A3).
 
 SQLite is the source of truth. This file is a derived copy that exists only so
-`la_graph_cypher` (and, until task 14, the role lenses) can run Cypher. It is
+`la_graph_cypher` can run Cypher. It is
 rebuilt whenever the index generation it was made from is behind the store's,
 so it can be deleted at any time.
 

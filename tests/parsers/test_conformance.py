@@ -31,17 +31,33 @@ FIXTURES = Path(__file__).parent / "fixtures"
 PARSERS = all_parsers()
 
 
+#: CI sets this: a language with a query file whose parser cannot run fails the
+#: suite instead of being skipped, so a broken query or grammar is never green.
+REQUIRE_GRAMMARS = os.environ.get("LEGACY_ALCHEMY_REQUIRE_GRAMMARS") == "1"
+
+
 def _param(parser: LanguageParser) -> Any:
     # A query-driven parser needs its tree-sitter grammar built on this machine
-    # (`legacy-alchemy grammars build <lang>`); CI does not build them yet.
+    # (`legacy-alchemy grammars build <lang>`).
     available = getattr(parser, "available", True)
     return pytest.param(
         parser,
         id=parser.language,
         marks=pytest.mark.skipif(
-            not available,
+            not available and not REQUIRE_GRAMMARS,
             reason=f"{parser.language}: {getattr(parser, 'load_error', '')}",
         ),
+    )
+
+
+@pytest.mark.parametrize("parser", PARSERS, ids=[p.language for p in PARSERS])
+def test_every_parser_can_run_when_grammars_are_required(
+    parser: LanguageParser,
+) -> None:
+    if not REQUIRE_GRAMMARS:
+        pytest.skip("set LEGACY_ALCHEMY_REQUIRE_GRAMMARS=1 (CI does)")
+    assert getattr(parser, "available", True), (
+        f"{parser.language} cannot parse: {getattr(parser, 'load_error', '')}"
     )
 
 

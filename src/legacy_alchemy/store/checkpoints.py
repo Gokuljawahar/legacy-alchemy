@@ -15,8 +15,13 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from legacy_alchemy.store.sqlite import BUSY_TIMEOUT_MS
+
+CHECKPOINT_DB = "workflow.db"
+#: each `legacy-alchemy run` that starts anew is thread specs-1, specs-2, ...
+THREAD_PREFIX = "specs-"
 
 #: A store error worth retrying: the database was busy or locked.
 TransientStoreError = sqlite3.OperationalError
@@ -35,6 +40,33 @@ def checkpoint_connection(path: Path) -> sqlite3.Connection:
     conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
     conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
     return conn
+
+
+def latest_modules(legacy_dir: Path) -> dict[str, dict[str, Any]]:
+    """Each module's progress in the newest workflow run: {} before the first
+    run. Reads the last checkpoint and takes no lock, so it never waits for a
+    run that is working."""
+    path = legacy_dir / CHECKPOINT_DB
+    if not path.exists():
+        return {}
+    from langgraph.checkpoint.sqlite import SqliteSaver
+
+    conn = checkpoint_connection(path)
+    try:
+        saver = SqliteSaver(conn)
+        newest: Any = None
+        n = 1
+        while True:
+            config: Any = {"configurable": {"thread_id": f"{THREAD_PREFIX}{n}"}}
+            checkpoint = saver.get(config)
+            if checkpoint is None:
+                break
+            newest, n = checkpoint, n + 1
+    finally:
+        conn.close()
+    if newest is None:
+        return {}
+    return dict(newest.get("channel_values", {}).get("modules", {}))
 
 
 @dataclass(frozen=True)

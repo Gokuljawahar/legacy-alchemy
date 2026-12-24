@@ -1,6 +1,7 @@
-"""Characterization tests for `legacy-alchemy search`.
+"""`legacy-alchemy search`: unit names, spec purposes and rule statements.
 
-They pin current behaviour, including quirks, so later refactors are visible.
+Spec purposes and rule statements are checked with written specs in
+tests/workflow/test_spec_views.py.
 """
 
 from __future__ import annotations
@@ -27,34 +28,31 @@ def test_search_before_analyze(initialised_project: Path, runner: CliRunner) -> 
     assert "No pipeline state found" in result.output
 
 
-def test_search_hit_lists_matching_modules(
-    analysed_project: Path, runner: CliRunner
-) -> None:
-    result = runner.invoke(main, ["search", "models"])
+def test_search_finds_units_by_name(analysed_project: Path, runner: CliRunner) -> None:
+    result = runner.invoke(main, ["search", "user"])
     assert result.exit_code == 0
-    assert "models.py" in result.output
-    assert "test_models.py" in result.output
-    assert "result(s)" in result.output
+    out = " ".join(result.output.split())
+    assert "models.py:1-2" in out and "User" in out  # class User
+    assert "get_user" in out
+    assert "result(s)" in out
 
 
 def test_search_miss(analysed_project: Path, runner: CliRunner) -> None:
     result = runner.invoke(main, ["search", "zzzqq"])
     assert result.exit_code == 0
-    assert "No modules matched" in result.output
+    assert "Nothing matched" in result.output
 
 
 def test_search_limit(analysed_project: Path, runner: CliRunner) -> None:
-    result = runner.invoke(main, ["search", "models", "--limit", "1"])
+    result = runner.invoke(main, ["search", "user", "--limit", "1"])
     assert result.exit_code == 0
     assert "1 result(s)" in result.output
 
 
-def test_search_invalid_fts_syntax_is_reported_as_no_match(
+def test_search_text_is_not_a_query_language(
     analysed_project: Path, runner: CliRunner
 ) -> None:
-    """QUIRK: an unbalanced FTS5 phrase does not raise or explain. It prints
-    "No modules matched". The error is swallowed somewhere in
-    `MigrationState.search_summaries`."""
+    """Plain text: an unbalanced quote is just a character."""
     result = runner.invoke(main, ["search", '"unclosed'])
     assert result.exit_code == 0
-    assert "No modules matched" in result.output
+    assert "Nothing matched" in result.output

@@ -36,6 +36,9 @@ from tree_sitter import Language, Parser
 CATALOG_PATH = Path(__file__).parent / "languages" / "catalog.toml"
 QUERIES_DIR = Path(__file__).parent / "languages" / "queries"
 TREE_SITTER_CLI_VERSION = "0.25.10"
+#: beside a built grammar: the `src/` folder `tree-sitter generate` made, kept
+#: so a build on another system only compiles it
+GENERATED_DIR = "generated-src"
 
 _LIB_SUFFIX = {"win32": ".dll", "darwin": ".dylib"}.get(sys.platform, ".so")
 
@@ -233,8 +236,14 @@ def build(
 
     gdir = work / spec.path
     src = gdir / "src"
+    generated = out_dir / GENERATED_DIR
 
-    # 2. tree-sitter generate, only if the repo doesn't ship parser.c
+    # 2. tree-sitter generate, only if the repo doesn't ship parser.c. Its
+    # output is the same on every system, so a copy saved by an earlier
+    # build (another machine's, in CI) is used instead of generating again.
+    if not (src / "parser.c").exists() and (generated / "parser.c").exists():
+        log(f"{spec.id}: using the parser.c generated before")
+        shutil.copytree(generated, src, dirs_exist_ok=True)
     if not (src / "parser.c").exists():
         log(
             f"{spec.id}: generating parser.c (tree-sitter generate — can take many "
@@ -248,6 +257,7 @@ def build(
             )
         else:
             _run([*_tree_sitter_cli(), "generate"], cwd=gdir, timeout=7200)
+        shutil.copytree(src, generated, dirs_exist_ok=True)
 
     # 3. zig cc: compile to a shared library
     sources = [src / "parser.c"]

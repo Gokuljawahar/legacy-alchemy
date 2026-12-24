@@ -1,7 +1,7 @@
 """Dependency rules between layers (ARCHITECTURE.md section 3).
 
     interfaces (cli, mcp_server, install, init)
-        -> agents -> services -> adapters (parsers, graph, store, cypher ...)
+        -> workflow -> services -> adapters (parsers, graph, store, cypher ...)
             -> core
 
 A module may import its own layer and the layers below it, never above. `core`
@@ -27,7 +27,6 @@ LAYERS = {
     "cypher": 1,
     "contracts": 1,  # Pydantic models; core stays standard library only
     "services": 2,
-    "agents": 3,
     "workflow": 3,  # runners and the LangGraph workflow
     "cli": 4,
     "mcp_server": 4,

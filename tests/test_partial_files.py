@@ -1,25 +1,23 @@
-"""A file that did not parse must not look empty in `ask`.
-
-Interim behaviour until T8 stores `parse_status` with the file and T17 rewrites
-`ask`. The wording of the note matches what T17 specified, so T17 only has to
-generalise it.
-"""
+"""A file that did not parse fully must not look empty: its units are
+unknown, not absent. The index keeps why (its diagnostics); `index` and
+`la_analyze` report it, and fixing or deleting the file clears it."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
 
+from legacy_alchemy import mcp_server as m
 from legacy_alchemy.cli import main
 from legacy_alchemy.parsers.project import parse_project
 from legacy_alchemy.services.indexing import parse_problem
-from legacy_alchemy.store.progress import MigrationState
+from legacy_alchemy.services.query import open_query
 from tests.conftest import MODELS_PY, SERVICE_PY
 
 BROKEN = "import os\n\ndef broken(:\n    pass\n"
-NOTE = "(partial: SyntaxError at line 3, symbols may be missing)"
 
 
 @pytest.fixture
@@ -33,9 +31,14 @@ def project_with_broken_file(
     (src / "test_broken.py").write_text(BROKEN)
     monkeypatch.chdir(tmp_path)
     assert runner.invoke(main, ["init", "--name", "demo"]).exit_code == 0
-    result = runner.invoke(main, ["analyze", "src"])
+    result = runner.invoke(main, ["index", "src"])
     assert result.exit_code == 0, result.output
     return tmp_path
+
+
+def _partial(root: Path) -> dict[str, str]:
+    with open_query(root / ".legacy-alchemy") as graph:
+        return graph.partial_files()
 
 
 def test_the_project_parser_reports_the_parse_problem(tmp_path: Path) -> None:
@@ -48,120 +51,52 @@ def test_the_project_parser_reports_the_parse_problem(tmp_path: Path) -> None:
     assert parse_problem(files["good.py"].diagnostics) == ""
 
 
-def test_recorded_problems_are_replaced_not_accumulated(tmp_path: Path) -> None:
-    state = MigrationState()
-    state.open(tmp_path)
-    try:
-        state.memory_set("qa_engineer:topic", {"keep": True}, agent="qa_engineer")
-        state.set_partial_files({"a.py": "SyntaxError at line 1", "b.py": "x"})
-        state.set_partial_files({"b.py": "SyntaxError at line 9"})
-        assert state.partial_files() == {"b.py": "SyntaxError at line 9"}
-        assert state.memory_get("qa_engineer:topic") == {"keep": True}
-    finally:
-        state.close()
+def test_index_records_the_partial_file(project_with_broken_file: Path) -> None:
+    assert _partial(project_with_broken_file) == {
+        "test_broken.py": "SyntaxError at line 3"
+    }
 
 
-def test_analyze_records_the_partial_file(project_with_broken_file: Path) -> None:
-    state = MigrationState()
-    state.load(project_with_broken_file / ".legacy-alchemy")
-    try:
-        assert state.partial_files() == {"test_broken.py": "SyntaxError at line 3"}
-    finally:
-        state.close()
-
-
-def test_single_role_answer_marks_the_file_and_warns(
-    project_with_broken_file: Path, runner: CliRunner
+def test_index_says_the_units_are_unknown_not_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, runner: CliRunner
 ) -> None:
-    result = runner.invoke(
-        main, ["ask", "how is this tested?", "--role", "qa_engineer"]
-    )
-    assert result.exit_code == 0
-    out = " ".join(result.output.split())
-    assert "Partial files" in out
-    assert "symbols are unknown, not absent" in out
-    # once in the banner and once next to the file in "Relevant files"
-    assert out.count(f"test_broken.py {NOTE}") == 2
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "test_broken.py").write_text(BROKEN)
+    monkeypatch.chdir(tmp_path)
+    runner.invoke(main, ["init"])
+    out = " ".join(runner.invoke(main, ["index", "src"]).output.split())
+    assert "1 file(s) not fully parsed" in out
+    assert "unknown, not absent" in out
+    assert "test_broken.py SyntaxError at line 3" in out
 
 
-def test_multi_agent_answer_has_the_banner_and_the_note(
-    project_with_broken_file: Path, runner: CliRunner
-) -> None:
-    result = runner.invoke(
-        main, ["ask", "how is testing covered?", "--no-save", "--max-roles", "5"]
-    )
-    assert result.exit_code == 0
-    out = " ".join(result.output.split())
-    assert "Partial files" in out and "1 file(s) did not parse" in out
-    assert out.count(f"test_broken.py {NOTE}") >= 2  # banner and a findings list
+def test_la_analyze_reports_the_partial_file(project_with_broken_file: Path) -> None:
+    out = json.loads(m.la_analyze(str(project_with_broken_file), source="src"))
+    assert out["not_fully_parsed"] == {"test_broken.py": "SyntaxError at line 3"}
 
 
-def test_saved_spec_carries_the_banner(
-    project_with_broken_file: Path, runner: CliRunner
-) -> None:
-    runner.invoke(main, ["ask", "how is testing covered?"])
-    saved = (
-        project_with_broken_file / ".legacy-alchemy" / "specs" / "testing-covered.md"
-    )
-    text = saved.read_text()
-    assert "Partial files" in text
-    assert f"\n> - `test_broken.py` {NOTE}" in text  # banner
-    assert f"\n- `test_broken.py` {NOTE}" in text  # the file in a findings list
-
-
-def test_a_clean_project_gets_no_banner_and_no_note(
+def test_a_clean_project_reports_none(
     analysed_project: Path, runner: CliRunner
 ) -> None:
-    for args in (
-        ["ask", "how is auth tested", "--role", "qa_engineer"],
-        ["ask", "payment module", "--no-save"],
-    ):
-        out = runner.invoke(main, args).output
-        assert "artial" not in out and "did not parse" not in out, args
+    assert _partial(analysed_project) == {}
+    out = runner.invoke(main, ["index", "src"]).output
+    assert "not fully parsed" not in out
 
 
-def test_the_note_goes_away_once_the_file_is_fixed_and_reanalysed(
+def test_the_problem_goes_away_once_the_file_is_fixed(
     project_with_broken_file: Path, runner: CliRunner
 ) -> None:
     (project_with_broken_file / "src" / "test_broken.py").write_text(
         "def test_ok():\n    assert True\n"
     )
-    assert runner.invoke(main, ["analyze", "src", "--force"]).exit_code == 0
-    state = MigrationState()
-    state.load(project_with_broken_file / ".legacy-alchemy")
-    try:
-        assert state.partial_files() == {}
-    finally:
-        state.close()
-    out = runner.invoke(
-        main, ["ask", "how is this tested?", "--role", "qa_engineer"]
-    ).output
-    assert "Partial files" not in out and "partial:" not in out
+    assert runner.invoke(main, ["index", "src"]).exit_code == 0
+    assert _partial(project_with_broken_file) == {}
 
 
-def test_a_deleted_broken_file_loses_its_warning(
+def test_a_deleted_broken_file_loses_its_problem(
     project_with_broken_file: Path, runner: CliRunner
 ) -> None:
     (project_with_broken_file / "src" / "test_broken.py").unlink()
-    assert runner.invoke(main, ["analyze", "src", "--force"]).exit_code == 0
-    state = MigrationState()
-    state.load(project_with_broken_file / ".legacy-alchemy")
-    try:
-        assert state.partial_files() == {}
-    finally:
-        state.close()
-
-
-def test_the_parse_note_is_not_mistaken_for_an_agent_finding(
-    project_with_broken_file: Path, runner: CliRunner
-) -> None:
-    """The note lives in agent_memory. `findings_for_topic` must not pick it up."""
-    from legacy_alchemy.agents.lenses import findings_for_topic
-
-    state = MigrationState()
-    state.load(project_with_broken_file / ".legacy-alchemy")
-    try:
-        assert findings_for_topic("test_broken.py", state) == []
-        assert findings_for_topic("broken", state) == []
-    finally:
-        state.close()
+    assert runner.invoke(main, ["index", "src"]).exit_code == 0
+    assert _partial(project_with_broken_file) == {}

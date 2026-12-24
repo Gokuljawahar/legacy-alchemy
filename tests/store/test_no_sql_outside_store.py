@@ -34,7 +34,7 @@ def _modules() -> list[tuple[str, ast.Module]]:
         rel = path.relative_to(SRC).as_posix()
         if rel.startswith("store/"):
             continue
-        out.append((rel, ast.parse(path.read_text())))
+        out.append((rel, ast.parse(path.read_text(encoding="utf-8"))))
     return out
 
 

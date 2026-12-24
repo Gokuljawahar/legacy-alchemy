@@ -1,22 +1,23 @@
-"""Legacy Alchemy MCP Server.
+"""Legacy Alchemy MCP server.
 
-Exposes the full pipeline as MCP tools so Kiro agents can call them
-directly from chat without leaving the IDE.
+Exposes the index and the specs as MCP tools so a coding agent can call them
+from chat without leaving the IDE.
 
 Tools exposed:
   la_init          — initialise a legacy-alchemy project in a directory
-  la_analyze       — run the full multi-agent pipeline on a source tree
-  la_status        — return migration progress as structured JSON
-  la_spec_list     — list all generated spec files
-  la_spec_read     — read a specific spec by name
-  la_graph_stats   — return graph statistics (file count, language breakdown, hubs)
-  la_graph_query   — query the graph (dependencies/dependents of a file)
+  la_analyze       — index a source tree into the code graph
+  la_status        — the state of every module's spec, as JSON
+  la_spec_list     — the current spec of every module that has one
+  la_spec_read     — one spec as Markdown
   la_spec_next     — modules that still need a spec, dependencies first
-  la_spec_context  — graph context + numbered source + template for one module
-  la_spec_write    — validate and save a spec written by the calling agent's LLM
+  la_spec_context  — the Analyst input for one module, as a run gives it
+  la_spec_write    — validate and save a spec written by the calling agent
+  la_graph_*       — reads of the code graph
+  la_search        — unit names, spec purposes and rule statements
+  la_memory_*      — notes the agent keeps across sessions
 
-Specs are written by the LLM of the agent calling these tools; this server
-never calls an LLM. Parsing, the graph and validation are plain Python.
+Specs are written by the model of the agent calling these tools; this server
+never calls a model. Parsing, the graph and validation are plain Python.
 
 Usage:
   Started automatically by Kiro via .kiro/settings/mcp.json.
@@ -27,18 +28,28 @@ from __future__ import annotations
 
 import contextlib
 import json
-import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
 from legacy_alchemy import __version__
-from legacy_alchemy.agents import spec_writer
+from legacy_alchemy.contracts.specs import (
+    AnalystContent,
+    AnalystInput,
+    ContractError,
+    validate_spec,
+)
 from legacy_alchemy.init import LEGACY_DIR, is_initialized, run_init
 from legacy_alchemy.scanner import source_lines
-from legacy_alchemy.services.query import NoIndex, QueryService, load_query
-from legacy_alchemy.store.progress import DB_FILE, MigrationState
+from legacy_alchemy.services.indexing import index_project
+from legacy_alchemy.services.query import STATE_DB, NoIndex, QueryService, load_query
+from legacy_alchemy.services.specs import SpecViews
+from legacy_alchemy.store import open_store
+from legacy_alchemy.store.checkpoints import latest_modules
+from legacy_alchemy.workflow.lock import RunLocked, project_lock
+from legacy_alchemy.workflow.specs import HOST_AGENT, save_spec, start_host_run
 
 mcp = MCPServer(
     name="legacy-alchemy",
@@ -47,9 +58,11 @@ mcp = MCPServer(
         "Legacy Alchemy analyses legacy source code and produces "
         "Language-Agnostic Specs (LAS). "
         "Call la_init to set up a project, then la_analyze to parse the code and "
-        "build the graph. You (the calling agent) write the specs: loop over "
-        "la_spec_next, la_spec_context for each module, write the spec from that "
-        "context, and save it with la_spec_write. Use la_spec_read to inspect output."
+        "build the graph. You (the calling agent) may write specs: loop over "
+        "la_spec_next, la_spec_context for each module, write the spec as JSON "
+        "from that input, and save it with la_spec_write. A saved spec is a "
+        "draft; `legacy-alchemy run` has it reviewed. Use la_spec_read to read "
+        "specs."
     ),
 )
 
@@ -63,21 +76,42 @@ def _legacy_dir(directory: str) -> Path:
     return Path(directory).resolve() / LEGACY_DIR
 
 
-def _load_state(directory: str) -> MigrationState | None:
-    ld = _legacy_dir(directory)
-    if not (ld / DB_FILE).exists():
-        return None
-    state = MigrationState()
-    state.load(ld)
-    return state
-
-
 def _load_graph(directory: str) -> QueryService | None:
     """Reads for the analyzed project, from SQLite; None before `analyze`."""
     try:
         return load_query(_legacy_dir(directory))
     except NoIndex:
         return None
+
+
+@contextlib.contextmanager
+def _specs(directory: str) -> Iterator[SpecViews | None]:
+    """The project's specs; None before analyze."""
+    graph = _load_graph(directory)
+    if graph is None:
+        yield None
+        return
+    try:
+        yield SpecViews(graph, _legacy_dir(directory))
+    finally:
+        graph.close()
+
+
+def _busy(legacy_dir: Path) -> set[str]:
+    """Modules a `run` that is working now has still to do."""
+    try:
+        with project_lock(legacy_dir):
+            return set()
+    except RunLocked:
+        return {
+            m
+            for m, p in latest_modules(legacy_dir).items()
+            if p.get("status") in ("todo", "review")
+        }
+
+
+#: states of a module that still needs a spec from someone
+_TO_WRITE = ("missing", "stale", "rejected", "needs a human", "waiting")
 
 
 # ---------------------------------------------------------------------------
@@ -104,7 +138,6 @@ def la_init(
     force:       Re-initialise even if already set up.
     """
     try:
-        import contextlib
         import io
 
         # run_init uses Rich console output; suppress it in MCP context
@@ -124,9 +157,9 @@ def la_init(
 
 @mcp.tool(
     description=(
-        "Parse a source tree and build the code graph (deterministic, no LLM). "
-        "Stages: Scan → Graph → Archaeologist → Reconcile existing specs. "
-        "Afterwards, write specs with la_spec_next / la_spec_context / la_spec_write."
+        "Parse a source tree into the code graph (deterministic, no model). "
+        "Unchanged files are not parsed again. Afterwards, write specs with "
+        "la_spec_next / la_spec_context / la_spec_write."
     )
 )
 def la_analyze(
@@ -137,7 +170,7 @@ def la_analyze(
     """Args:
     directory: Absolute path to the initialised project root.
     source:    Sub-directory containing legacy source code (defaults to directory).
-    force:     Re-run even if the pipeline already completed.
+    force:     Parse every file again.
     """
     cwd = Path(directory).resolve()
     if not is_initialized(cwd):
@@ -147,21 +180,27 @@ def la_analyze(
     # A relative `source` is relative to the project directory, not to the
     # server process's working directory. An absolute `source` is used as is.
     source_root = (cwd / source).resolve() if source else cwd
-
-    from legacy_alchemy.agents.orchestrator import run_pipeline
-
-    # stdout is the MCP stdio channel: the pipeline's console output (progress,
-    # summary table) goes to stderr, which MCP servers may use for logging.
-    with contextlib.redirect_stdout(sys.stderr):
-        state = run_pipeline(source_root, legacy_dir, force=force)
-
-    prog = state.progress()
+    with open_store(legacy_dir / STATE_DB) as store:
+        report = index_project(store, source_root, project_root=cwd, force=force)
+    graph = load_query(legacy_dir)
+    try:
+        stats = graph.stats()
+        partial = graph.partial_files()
+    finally:
+        graph.close()
     return json.dumps(
         {
-            "pipeline_status": state.pipeline_status.value,
             "source_root": str(source_root),
-            "progress": prog,
-            "specs_dir": str(legacy_dir / "specs"),
+            "files": stats["files"],
+            "languages": stats["languages"],
+            "parsed": len(report.parsed),
+            "unchanged": len(report.reused),
+            "removed": len(report.removed),
+            "units": stats["symbols"],
+            "calls_connected": stats["calls_resolved"],
+            "calls_not_connected": stats["calls_seen"] - stats["calls_resolved"],
+            # their units are unknown, not absent
+            "not_fully_parsed": partial,
         },
         indent=2,
     )
@@ -169,95 +208,83 @@ def la_analyze(
 
 @mcp.tool(
     description=(
-        "Return migration progress as structured JSON. "
-        "Shows per-module status, inferred business rules, and spec locations."
+        "Return the spec of every module as JSON: its state (accepted, waiting "
+        "for approval, needs a human, stale, missing), rules and review findings."
     )
 )
 def la_status(directory: str) -> str:
     """Args:
     directory: Absolute path to the initialised project root.
     """
-    state = _load_state(directory)
-    if state is None:
-        return json.dumps({"error": "No pipeline state found. Run la_analyze first."})
-
-    modules = []
-    for rel, mod in state.modules.items():
-        modules.append(
+    with _specs(directory) as views:
+        if views is None:
+            return json.dumps(
+                {"error": "No pipeline state found. Run la_analyze first."}
+            )
+        modules = [
             {
-                "path": rel,
-                "language": mod.language,
-                "status": mod.status.value,
-                "rules_count": len(mod.business_rules),
-                "business_rules": mod.business_rules,
-                "has_spec": bool(mod.spec_path),
-                "spec_path": mod.spec_path,
-                "summary_first_line": mod.summary.splitlines()[0]
-                if mod.summary
-                else "",
+                "path": s.module_path,
+                "language": s.language,
+                "state": s.state,
+                "rules_count": s.rules,
+                "findings": list(s.findings),
+                "reason": s.reason,
+                "spec_path": s.location,
             }
-        )
-
+            for s in views.overview()
+        ]
+        counts = views.counts()
+        root = str(views.graph.source_root)
     return json.dumps(
-        {
-            "pipeline_status": state.pipeline_status.value,
-            "source_root": state.source_root,
-            "started_at": state.started_at,
-            "completed_at": state.completed_at,
-            "progress": state.progress(),
-            "modules": modules,
-        },
-        indent=2,
+        {"source_root": root, "counts": counts, "modules": modules}, indent=2
     )
 
 
-@mcp.tool(description="List all generated Language-Agnostic Spec files.")
+@mcp.tool(description="List the current spec of every module that has one.")
 def la_spec_list(directory: str) -> str:
     """Args:
     directory: Absolute path to the initialised project root.
     """
-    specs_dir = _legacy_dir(directory) / "specs"
-    if not specs_dir.exists():
+    with _specs(directory) as views:
+        specs = [
+            {"module": s.module_path, "state": s.state, "rules": s.rules}
+            for s in (views.overview() if views else [])
+            if s.spec_id
+        ]
+    if not specs:
         return json.dumps({"error": "No specs generated yet. Run la_analyze first."})
-
-    specs = [
-        {"name": f.name, "size_bytes": f.stat().st_size}
-        for f in sorted(specs_dir.glob("*.md"))
-    ]
-    return json.dumps(
-        {"specs_dir": str(specs_dir), "count": len(specs), "specs": specs}, indent=2
-    )
+    return json.dumps({"count": len(specs), "specs": specs}, indent=2)
 
 
 @mcp.tool(
     description=(
-        "Read the full content of a specific Language-Agnostic Spec. "
-        "Get the spec name from la_spec_list."
+        "Read the current spec of a module as Markdown, with every rule's id, "
+        "statement, confidence and path:start-end citations. Get the module "
+        "from la_spec_list."
     )
 )
 def la_spec_read(directory: str, spec_name: str) -> str:
     """Args:
     directory: Absolute path to the initialised project root.
-    spec_name: Filename from la_spec_list (with or without .md).
+    spec_name: Module path from la_spec_list, or its file name.
     """
-    specs_dir = _legacy_dir(directory) / "specs"
-    name = spec_name if spec_name.endswith(".md") else spec_name + ".md"
-    path = specs_dir / name
-
-    if not path.exists():
-        available = (
-            [f.name for f in specs_dir.glob("*.md")] if specs_dir.exists() else []
-        )
-        return f"Spec '{name}' not found. Available: {available}"
-
-    return path.read_text(encoding="utf-8")
+    with _specs(directory) as views:
+        if views is None:
+            return f"Spec '{spec_name}' not found. Available: []"
+        module = views.find(spec_name)
+        spec = views.current(module) if module else None
+        if spec is None:
+            available = [s.module_path for s in views.overview() if s.spec_id]
+            return f"Spec '{spec_name}' not found. Available: {available}"
+        return str(views.render(spec))
 
 
 @mcp.tool(
     description=(
-        "List modules that still need a spec (never written, or source changed since), "
-        "ordered so dependencies come first. Work through them with la_spec_context "
-        "and la_spec_write."
+        "List modules that still need a spec (none yet, stale, rejected, or "
+        "needing a human), dependencies first. A module a running "
+        "`legacy-alchemy run` works on is left out. Work through them with "
+        "la_spec_context and la_spec_write."
     )
 )
 def la_spec_next(directory: str, limit: int = 10) -> str:
@@ -265,30 +292,30 @@ def la_spec_next(directory: str, limit: int = 10) -> str:
     directory: Absolute path to the initialised project root.
     limit:     Maximum modules to return (default 10).
     """
-    state = _load_state(directory)
-    graph = _load_graph(directory)
-    if state is None or graph is None:
-        return json.dumps({"error": "No analysis found. Run la_analyze first."})
-    try:
-        todo = spec_writer.pending_modules(graph, state, _legacy_dir(directory))
-        return json.dumps(
-            {
-                "remaining": len(todo),
-                "next": todo[: max(limit, 1)],
-                "progress": state.progress(),
-            },
-            indent=2,
-        )
-    finally:
-        graph.close()
+    with _specs(directory) as views:
+        if views is None:
+            return json.dumps({"error": "No analysis found. Run la_analyze first."})
+        busy = _busy(views.legacy_dir)
+        todo = [
+            s.module_path
+            for s in views.overview()
+            if s.state in _TO_WRITE and s.module_path not in busy
+        ]
+        todo = views.graph.dependency_order(todo)
+        counts = views.counts()
+    return json.dumps(
+        {"remaining": len(todo), "next": todo[: max(limit, 1)], "counts": counts},
+        indent=2,
+    )
 
 
 @mcp.tool(
     description=(
-        "Get everything needed to write the spec for one module: symbols with line "
-        "ranges, calls and callers, imports and dependents, specs of its dependencies, "
-        "line-numbered source, the spec template and writing rules. Write the spec "
-        "yourself from this context, then save it with la_spec_write."
+        "Get the input for writing one module's spec, the same one `legacy-alchemy "
+        "run` gives its Analyst: the files you may cite with their hashes and "
+        "line counts, units with line ranges, calls and callers, dependencies, "
+        "the specs of its dependencies and line-numbered source. Write the spec "
+        "as JSON matching `output_schema`, then save it with la_spec_write."
     )
 )
 def la_spec_context(directory: str, relative_path: str) -> str:
@@ -296,56 +323,83 @@ def la_spec_context(directory: str, relative_path: str) -> str:
     directory:     Absolute path to the initialised project root.
     relative_path: Module path from la_spec_next.
     """
-    state = _load_state(directory)
-    graph = _load_graph(directory)
-    if state is None or graph is None:
-        return json.dumps({"error": "No analysis found. Run la_analyze first."})
-    try:
-        ctx = spec_writer.build_context(
-            graph, state, _legacy_dir(directory), relative_path
-        )
-        return json.dumps(ctx, indent=2)
-    except (KeyError, FileNotFoundError) as exc:
-        return json.dumps({"error": str(exc)})
-    finally:
-        graph.close()
+    with _specs(directory) as views:
+        if views is None:
+            return json.dumps({"error": "No analysis found. Run la_analyze first."})
+        store = views.graph.store
+        try:
+            store.begin_write()
+            given = start_host_run(views.graph, store, relative_path)
+            store.commit()
+        except (KeyError, FileNotFoundError) as exc:
+            store.rollback()
+            return json.dumps({"error": str(exc).strip("'\"")})
+    return json.dumps(
+        {
+            "input": given.model_dump(mode="json"),
+            "output_schema": AnalystContent.model_json_schema(),
+        },
+        indent=2,
+    )
 
 
 @mcp.tool(
     description=(
-        "Save a spec you wrote for a module. It is checked first: all template "
-        "sections must be present and every business rule must cite real source "
-        "lines as (L<n>) or (L<start>-L<end>). On errors nothing is saved; fix them "
-        "and call again."
+        "Save the spec you wrote for a module, as JSON matching the "
+        "`output_schema` of la_spec_context. It is checked against that input "
+        "first: every rule cites lines of a file it was given. On errors nothing "
+        "is saved and each error names its field; fix them and call again. A "
+        "saved spec is a draft until `legacy-alchemy run` has it reviewed."
     )
 )
 def la_spec_write(directory: str, relative_path: str, content: str) -> str:
     """Args:
     directory:     Absolute path to the initialised project root.
     relative_path: Module path the spec describes.
-    content:       Full spec Markdown following the template from la_spec_context.
+    content:       The spec as JSON (AnalystContent).
     """
-    state = _load_state(directory)
-    graph = _load_graph(directory)
-    if state is None or graph is None:
-        return json.dumps({"error": "No analysis found. Run la_analyze first."})
-    try:
-        ld = _legacy_dir(directory)
-        errors, path = spec_writer.save_spec(graph, state, ld, relative_path, content)
-        if errors:
-            return json.dumps({"saved": False, "errors": errors}, indent=2)
-        remaining = len(spec_writer.pending_modules(graph, state, ld))
-        return json.dumps(
-            {
-                "saved": True,
-                "spec": str(path),
-                "business_rules": len(spec_writer.business_rules(content)),
-                "remaining": remaining,
-            },
-            indent=2,
-        )
-    finally:
-        graph.close()
+    with _specs(directory) as views:
+        if views is None:
+            return json.dumps({"error": "No analysis found. Run la_analyze first."})
+        graph, store = views.graph, views.graph.store
+        runs = [
+            r
+            for r in store.runs.for_project(
+                graph.project_id, agent=HOST_AGENT, status="started"
+            )
+            if isinstance(r.input, dict) and r.input.get("module_path") == relative_path
+        ]
+        if not runs:
+            return json.dumps(
+                {"error": f"Call la_spec_context for {relative_path} first."}
+            )
+        run = runs[-1]
+        given = AnalystInput.model_validate({**run.input, "run_id": run.id})
+        try:
+            spec = validate_spec(content, given)
+        except ContractError as exc:
+            return json.dumps({"saved": False, "errors": list(exc.errors)}, indent=2)
+        store.begin_write()
+        outcome = save_spec(store, run, graph.source_root, relative_path, spec, given)
+        if outcome["outcome"] != "saved":
+            return json.dumps(
+                {
+                    "saved": False,
+                    "errors": outcome["errors"]
+                    + ["Call la_spec_context again for a new input."],
+                },
+                indent=2,
+            )
+        remaining = sum(1 for s in views.overview() if s.state in _TO_WRITE)
+    return json.dumps(
+        {
+            "saved": True,
+            "spec_id": outcome["spec_id"],
+            "rules": len(spec.rules),
+            "remaining": remaining,
+        },
+        indent=2,
+    )
 
 
 @mcp.tool(
@@ -401,20 +455,22 @@ def la_graph_query(
 
 @mcp.tool(
     description=(
-        "Full-text search over module summaries using FTS5. "
-        "Find all modules related to a concept like 'payment', 'auth', or 'queue'."
+        "Search unit names, spec purposes and rule statements for plain text "
+        "(case does not matter), e.g. 'payment' or 'CALC-INTEREST'."
     )
 )
 def la_search(directory: str, query: str, limit: int = 20) -> str:
     """Args:
     directory: Absolute path to the initialised project root.
-    query:     FTS5 search query (e.g. 'payment', 'auth OR login').
+    query:     Text to find.
     limit:     Maximum results to return (default 20).
     """
-    state = _load_state(directory)
-    if state is None:
-        return json.dumps({"error": "No pipeline state found. Run la_analyze first."})
-    results = state.search_summaries(query, limit=limit)
+    with _specs(directory) as views:
+        if views is None:
+            return json.dumps(
+                {"error": "No pipeline state found. Run la_analyze first."}
+            )
+        results = views.search(query, limit)
     return json.dumps(
         {"query": query, "count": len(results), "results": results}, indent=2
     )
@@ -423,7 +479,7 @@ def la_search(directory: str, query: str, limit: int = 20) -> str:
 @mcp.tool(
     description=(
         "Store a cross-session agent memory entry. "
-        "Use this to persist facts, decisions, or notes across pipeline runs."
+        "Use this to persist facts, decisions, or notes across sessions."
     )
 )
 def la_memory_set(directory: str, key: str, value: str, agent: str = "") -> str:
@@ -433,10 +489,12 @@ def la_memory_set(directory: str, key: str, value: str, agent: str = "") -> str:
     value:     Value to store (any string or JSON).
     agent:     Optional agent name for attribution.
     """
-    state = _load_state(directory)
-    if state is None:
+    db = _legacy_dir(directory) / STATE_DB
+    if not db.exists():
         return "Error: No pipeline state found. Run la_analyze first."
-    state.memory_set(key, value, agent=agent)
+    with open_store(db, backup=False) as store:
+        store.memory.set(key, value, agent=agent)
+        store.commit()
     return f"Memory stored: {key}"
 
 
@@ -446,10 +504,11 @@ def la_memory_get(directory: str, key: str) -> str:
     directory: Absolute path to the initialised project root.
     key:       Memory key to retrieve.
     """
-    state = _load_state(directory)
-    if state is None:
+    db = _legacy_dir(directory) / STATE_DB
+    if not db.exists():
         return "Error: No pipeline state found."
-    value = state.memory_get(key)
+    with open_store(db, backup=False) as store:
+        value = store.memory.get(key)
     return json.dumps({"key": key, "value": value}, indent=2)
 
 
@@ -569,32 +628,21 @@ def la_read_source(
     end_line:      Last line to return (inclusive). 0 = to the end.
     symbol:        Qualified symbol name, e.g. 'Pipeline.run'. Overrides the line range.
     """
-    state = _load_state(directory)
-    if state is None or not state.source_root:
+    graph = _load_graph(directory)
+    if graph is None:
         return json.dumps({"error": "No pipeline state found. Run la_analyze first."})
-
-    root = spec_writer.source_root(state, Path(directory).resolve())
+    root = graph.source_root.resolve()
     target = (root / relative_path).resolve()
-    if not target.is_relative_to(root):
-        return json.dumps({"error": "Path escapes the source root."})
-    if not target.is_file():
-        return json.dumps({"error": f"File not found: {relative_path}"})
-
+    try:
+        if not target.is_relative_to(root):
+            return json.dumps({"error": "Path escapes the source root."})
+        if not target.is_file():
+            return json.dumps({"error": f"File not found: {relative_path}"})
+        details = graph.symbol_details(relative_path) if symbol else []
+    finally:
+        graph.close()
     if symbol:
-        graph = _load_graph(directory)
-        if graph is None:
-            return json.dumps({"error": "No graph found. Run la_analyze first."})
-        try:
-            match = next(
-                (
-                    s
-                    for s in graph.symbol_details(relative_path)
-                    if s["qualname"] == symbol
-                ),
-                None,
-            )
-        finally:
-            graph.close()
+        match = next((s for s in details if s["qualname"] == symbol), None)
         if match is None:
             return json.dumps(
                 {"error": f"Symbol '{symbol}' not found in {relative_path}."}

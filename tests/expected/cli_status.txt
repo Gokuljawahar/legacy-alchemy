@@ -1,24 +1,14 @@
 $ legacy-alchemy status
 [exit 0]
 
-                 Pipeline Status
-┏━━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━┓
-┃ Status     ┃     Count ┃ Bar                  ┃
-┡━━━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━┩
-│ pending    │         0 │                      │
-│ analyzing  │         0 │                      │
-│ analyzed   │         3 │ ████████████████████ │
-│ spec_ready │         0 │                      │
-│ error      │         0 │                      │
-│ total      │         3 │                      │
-│ pipeline   │ completed │                      │
-└────────────┴───────────┴──────────────────────┘
+  0 of 3 modules accepted
+      3  ○ missing
 
-                         Module Detail
-┏━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━┓
-┃ Module         ┃ Lang       ┃ Status       ┃  Rules ┃ Spec   ┃
-┡━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━┩
-│ models.py      │ python     │ analyzed     │      0 │ —      │
-│ service.py     │ python     │ analyzed     │      0 │ —      │
-│ test_models.py │ python     │ analyzed     │      0 │ —      │
-└────────────────┴────────────┴──────────────┴────────┴────────┘
+                         Modules
+┏━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━┳━━━━━┓
+┃ Module         ┃ Lang       ┃ Spec      ┃  Rules ┃ Why ┃
+┡━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━╇━━━━━┩
+│ models.py      │ python     │ ○ missing │      0 │     │
+│ service.py     │ python     │ ○ missing │      0 │     │
+│ test_models.py │ python     │ ○ missing │      0 │     │
+└────────────────┴────────────┴───────────┴────────┴─────┘

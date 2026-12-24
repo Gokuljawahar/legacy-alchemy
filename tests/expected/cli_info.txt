@@ -8,5 +8,5 @@ $ legacy-alchemy info
   Created           <TS>
   Version           legacy-alchemy 0.1.0
   Config            <ROOT>/.legacy-alchemy/config.toml
-  Pipeline          completed  (3 modules tracked)
+  Index             3 files, 5 units
   Source root       <ROOT>/src

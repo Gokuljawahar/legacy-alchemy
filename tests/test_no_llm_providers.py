@@ -80,7 +80,7 @@ def test_detector_flags_each_import_style() -> None:
 def test_no_provider_imports_in_src() -> None:
     offenders: dict[str, list[str]] = {}
     for path in sorted((ROOT / "src").rglob("*.py")):
-        hits = banned_imports(path.read_text())
+        hits = banned_imports(path.read_text(encoding="utf-8"))
         if hits:
             offenders[str(path.relative_to(ROOT))] = hits
     assert offenders == {}

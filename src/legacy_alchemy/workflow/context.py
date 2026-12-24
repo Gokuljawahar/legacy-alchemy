@@ -17,8 +17,6 @@ from typing import Any
 from legacy_alchemy.contracts.specs import AnalystInput, ContextFile, module_key
 from legacy_alchemy.services.query import QueryService
 
-#: Languages whose files are only included by others (context, not modules).
-INCLUDE_ONLY = frozenset({"copybook"})
 #: Longer files are cut in the prompt; the agent reads the rest with its tools.
 MAX_SOURCE_LINES = 800
 
@@ -31,16 +29,6 @@ def read_file(root: Path, relative_path: str) -> tuple[str, int, str]:
     raw = target.read_bytes()
     text = raw.decode("utf-8", errors="replace")
     return hashlib.sha256(raw).hexdigest(), text.count("\n") + 1, text
-
-
-def modules(graph: QueryService) -> list[str]:
-    """Files that get a spec: not include-only, with at least one unit the
-    index found (an unparsed JCL file or an empty `__init__.py` has none)."""
-    return sorted(
-        f["relative_path"]
-        for f in graph.all_files()
-        if f["language"] not in INCLUDE_ONLY and f["symbols"]
-    )
 
 
 def numbered(text: str, limit: int = MAX_SOURCE_LINES) -> str:

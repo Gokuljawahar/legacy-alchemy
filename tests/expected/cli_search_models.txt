@@ -2,18 +2,14 @@ $ legacy-alchemy search models
 [exit 0]
 
                    Search: 'models'
-┏━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ Module         ┃ Snippet                           ┃
-┡━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
-│ models.py      │ [HUB] .py (python, 6 lines)       │
-│                │   Symbols  : User, Order          │
-│                │   Imports…                        │
-│ test_models.py │ [TEST] test_.py (python, 3 lines) │
-│                │   Symbols  : test_x…              │
-│ service.py     │ …user, charge_payment             │
-│                │   Imports  :                      │
-│                │   Used by  : none                 │
-│                │   Tier     : service              │
-└────────────────┴───────────────────────────────────┘
+┏━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━┓
+┃ Kind     ┃ Where              ┃ Match              ┃
+┡━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━┩
+│ module   │ models.py:1-6      │ models             │
+│ class    │ models.py:1-2      │ models.User        │
+│ module   │ test_models.py:1-3 │ test_models        │
+│ class    │ models.py:4-5      │ models.Order       │
+│ function │ test_models.py:1-2 │ test_models.test_x │
+└──────────┴────────────────────┴────────────────────┘
 
-  3 result(s)
+  5 result(s)

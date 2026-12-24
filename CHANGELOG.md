@@ -1,4 +1,4 @@
-# Changelog
+﻿# Changelog
 
 Notable changes for users. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Before 1.0, minor versions may contain breaking changes.
 
@@ -13,7 +13,15 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 - A `run` after an approval plans again: unchanged specs are kept without calling an agent, changed and new modules are done, needs-human modules are tried again, and rejected specs are redone with the reason as feedback.
 - New dependencies: `langgraph` and `langgraph-checkpoint-sqlite`. Hosted tracing stays off unless `LEGACY_ALCHEMY_TRACING=1`.
 
+### Removed
+- `ask` is gone. The interactive session replaces it: ask in plain language and get answers with their sources (work order prompt 07). The lens files in `resources/agents/lenses/` stay for it.
+- The old pipeline: the Archaeologist (it guessed a tier from file names), the second spec system behind `la_spec_write`, and the progress table. The old tables stay in the database, unused.
+
 ### Changed
+- `legacy-alchemy index` (`analyze` is another name for it) indexes directly and reports files, languages, units, connected and unconnected calls, and the files not fully parsed with the reason. Unchanged files are not parsed again; `--force` parses every file.
+- `status`, `spec list`, `spec show`, `spec export` and the MCP tools `la_status`, `la_spec_list` and `la_spec_read` show the specs `run` wrote, with their state: accepted, waiting for approval, needs a human, stale or missing. An approved spec is also written as Markdown to `.legacy-alchemy/specs/`; an older file with the same name is moved to `specs/old/`.
+- `la_spec_context` returns the input `run` gives its Analyst, and `la_spec_write` takes the spec as JSON, checks it against that input and saves it as a draft that the next `run` has reviewed. Errors name the field. A module that a working `run` is on is not offered by `la_spec_next`.
+- `search` and `la_search` look through unit names, spec purposes and rule statements, as plain text.
 
 - The state database is upgraded on first open (schemas 4 to 6), so it can hold COBOL and PowerBuilder units, `COPY` includes, data access, cached parse results, and the specs, reviews and run costs the coming workflow writes. The previous file is kept as `state.db.bak-v<old version>`.
 

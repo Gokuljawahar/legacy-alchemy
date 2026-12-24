@@ -5,45 +5,35 @@ Usage: main [OPTIONS] COMMAND [ARGS]...
 
   Workflow:
     1. legacy-alchemy init            initialise project
-    2. legacy-alchemy analyze <src>   run the multi-agent pipeline
-    3. legacy-alchemy status          check progress
-    4. legacy-alchemy spec list       browse generated specs
+    2. legacy-alchemy index <src>     parse the code into the graph
+    3. legacy-alchemy run             agents write and review the specs
+    4. legacy-alchemy approve         accept them, or reject with a reason
+    5. legacy-alchemy status          the state of every module's spec
 
 Options:
   --version  Show the version and exit.
   --help     Show this message and exit.
 
 Commands:
-  analyze   Parse SOURCE_DIR and build the code graph (deterministic, no LLM).
+  analyze   Another name for `index`.
   approve   Approve (or reject) the specs a run is waiting on.
-  ask       Answer a question with graph facts and the matching lens...
   grammars  List and build the tree-sitter grammars used to parse legacy...
-  info      Show project configuration and pipeline overview.
+  index     Parse SOURCE_DIR into the code graph (deterministic, no model).
+  info      Show project configuration and what the index holds.
   init      Initialise a legacy-alchemy project (like git init).
   install   Install Legacy Alchemy as a Kiro MCP server in WORKSPACE_DIR.
   run       Write and review a spec for every module with Claude Code.
-  search    Full-text search over module summaries.
-  spec      Browse and inspect generated Language-Agnostic Specs.
-  status    Show migration progress for every tracked module.
+  search    Find units by name, and specs by purpose or rule statement.
+  spec      Browse and export the specs the agents wrote.
+  status    Show the state of every module's spec.
 
 === legacy-alchemy analyze
 Usage: main analyze [OPTIONS] SOURCE_DIR
 
-  Parse SOURCE_DIR and build the code graph (deterministic, no LLM).
-
-  SOURCE_DIR defaults to the current directory.
-
-  Stages:
-    Scan / Parse   files, symbols, imports, calls
-    Graph          stored in .legacy-alchemy/state.db
-    Archaeologist  file boundaries and architectural tiers
-    Reconcile      keeps specs whose source is unchanged
-
-  Specs are then written by your coding agent's LLM (e.g. Kiro) through the
-  la_spec_next / la_spec_context / la_spec_write MCP tools.
+  Another name for `index`.
 
 Options:
-  -f, --force  Re-run even if pipeline already completed.
+  -f, --force  Parse every file again.
   --help       Show this message and exit.
 
 === legacy-alchemy approve
@@ -56,28 +46,6 @@ Options:
   --reason TEXT  Why, in a sentence.  [required]
   --reject       Do not approve the specs.
   --help         Show this message and exit.
-
-=== legacy-alchemy ask
-Usage: main ask [OPTIONS] QUESTION
-
-  Answer a question with graph facts and the matching lens checklists.
-
-  Each lens (security, QA, SRE and so on) lists the files and graph facts that
-  bear on it, then its checks and recommendations. No model is called.
-
-  Examples:
-    legacy-alchemy ask "How do I modernise the payment module?"
-    legacy-alchemy ask "What is the test coverage story for auth?"
-    legacy-alchemy ask "How is this service deployed?" --role devops_engineer
-    legacy-alchemy ask "List roles" --list-roles
-
-Options:
-  -r, --role TEXT          Use one lens (e.g. qa_engineer, sre,
-                           security_engineer).
-  -n, --max-roles INTEGER  Maximum number of lenses in one answer.  [default: 5]
-  -l, --list-roles         List all lenses and exit.
-  --no-save                Print the answer but do not write a spec file.
-  --help                   Show this message and exit.
 
 === legacy-alchemy grammars
 Usage: main grammars [OPTIONS] COMMAND [ARGS]...
@@ -110,10 +78,22 @@ Usage: main grammars list [OPTIONS]
 Options:
   --help  Show this message and exit.
 
+=== legacy-alchemy index
+Usage: main index [OPTIONS] SOURCE_DIR
+
+  Parse SOURCE_DIR into the code graph (deterministic, no model).
+
+  SOURCE_DIR defaults to the current directory. Unchanged files are not parsed
+  again. Then `legacy-alchemy run` writes the specs.
+
+Options:
+  -f, --force  Parse every file again.
+  --help       Show this message and exit.
+
 === legacy-alchemy info
 Usage: main info [OPTIONS]
 
-  Show project configuration and pipeline overview.
+  Show project configuration and what the index holds.
 
 Options:
   --help  Show this message and exit.
@@ -175,14 +155,13 @@ Options:
 === legacy-alchemy search
 Usage: main search [OPTIONS] QUERY
 
-  Full-text search over module summaries.
+  Find units by name, and specs by purpose or rule statement.
 
-  QUERY uses FTS5 syntax: words, AND, OR, NOT, phrase "exact match".
+  QUERY is plain text; case does not matter.
 
   Examples:
     legacy-alchemy search payment
-    legacy-alchemy search "auth OR login"
-    legacy-alchemy search "NOT test"
+    legacy-alchemy search CALC-INTEREST
 
 Options:
   -n, --limit INTEGER  Maximum number of results.  [default: 20]
@@ -191,20 +170,20 @@ Options:
 === legacy-alchemy spec
 Usage: main spec [OPTIONS] COMMAND [ARGS]...
 
-  Browse and inspect generated Language-Agnostic Specs.
+  Browse and export the specs the agents wrote.
 
 Options:
   --help  Show this message and exit.
 
 Commands:
-  export  Copy all specs to OUTPUT_DIR.
-  list    List all generated specs.
-  show    Print the content of a spec file.
+  export  Write the current spec of every module to OUTPUT_DIR as Markdown.
+  list    List the current spec of every module that has one.
+  show    Print the current spec of a module.
 
 === legacy-alchemy spec export
 Usage: main spec export [OPTIONS] OUTPUT_DIR
 
-  Copy all specs to OUTPUT_DIR.
+  Write the current spec of every module to OUTPUT_DIR as Markdown.
 
 Options:
   --help  Show this message and exit.
@@ -212,7 +191,7 @@ Options:
 === legacy-alchemy spec list
 Usage: main spec list [OPTIONS]
 
-  List all generated specs.
+  List the current spec of every module that has one.
 
 Options:
   --help  Show this message and exit.
@@ -220,9 +199,9 @@ Options:
 === legacy-alchemy spec show
 Usage: main spec show [OPTIONS] SPEC_NAME
 
-  Print the content of a spec file.
+  Print the current spec of a module.
 
-  SPEC_NAME is the filename (with or without .md) from `spec list`.
+  SPEC_NAME is the module path from `spec list`, or its file name.
 
 Options:
   --help  Show this message and exit.
@@ -230,7 +209,7 @@ Options:
 === legacy-alchemy status
 Usage: main status [OPTIONS]
 
-  Show migration progress for every tracked module.
+  Show the state of every module's spec.
 
 Options:
   --help  Show this message and exit.

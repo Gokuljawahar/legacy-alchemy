@@ -65,19 +65,20 @@ def index_project(
     name: str | None = None,
     registry: ParserRegistry | None = None,
     on_stage: Callable[[str], None] | None = None,
+    force: bool = False,
 ) -> IndexReport:
     """Index the source tree *root* into *store* and commit.
 
     The project is identified by *project_root* (the folder holding
     `.legacy-alchemy/`), or by *root* when it is not given. Paths in the index
-    are relative to *root*.
+    are relative to *root*. With *force* every file is parsed again.
     """
     reg = registry or default_registry()
     root = root.resolve()
     owner = (project_root or root).resolve()
     stage = on_stage or (lambda _s: None)
     project = store.projects.ensure(name or owner.name, str(owner), str(root))
-    cache = store.files.cached_facts(project.id)
+    cache = {} if force else store.files.cached_facts(project.id)
 
     files: list[ParsedFile] = []
     sizes: dict[str, int] = {}
