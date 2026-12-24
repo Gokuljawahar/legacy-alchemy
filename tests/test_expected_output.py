@@ -72,20 +72,17 @@ CASES: dict[str, Callable[[CliRunner, Path], str]] = {
     "cli_search_function_name": lambda r, p: cli(r, "search", "charge_payment"),
     "cli_search_miss": lambda r, p: cli(r, "search", "zzzqq"),
     "cli_spec_list": lambda r, p: cli(r, "spec", "list"),
-    "cli_spec_show_models": lambda r, p: cli(r, "spec", "show", "models.py"),
+    "cli_spec_show_models": lambda r, p: cli(r, "spec", "show", "models.tl"),
     "mcp_status": lambda r, p: mcp_json(m.la_status(str(p))),
     "mcp_graph_stats": lambda r, p: mcp_json(m.la_graph_stats(str(p))),
     "mcp_graph_query_service": lambda r, p: mcp_json(
-        m.la_graph_query(str(p), "service.py")
+        m.la_graph_query(str(p), "service.tl")
     ),
     "mcp_graph_query_models": lambda r, p: mcp_json(
-        m.la_graph_query(str(p), "models.py")
+        m.la_graph_query(str(p), "models.tl")
     ),
     "mcp_find_feature_user": lambda r, p: mcp_json(
         m.la_graph_find_feature(str(p), "user")
-    ),
-    "mcp_import_chain": lambda r, p: mcp_json(
-        m.la_graph_import_chain(str(p), "service.py", "models.py")
     ),
     "mcp_search_models": lambda r, p: mcp_json(m.la_search(str(p), "models")),
     "mcp_cypher_files": lambda r, p: mcp_json(

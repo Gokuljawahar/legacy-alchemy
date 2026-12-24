@@ -125,16 +125,8 @@ def _setup_project(tmp_path: Path) -> tuple[Path, Path]:
     """Init a project and create a minimal src tree. Returns (project_root, src_dir)."""
     src_dir = tmp_path / "src"
     src_dir.mkdir()
-    (src_dir / "models.py").write_text(
-        "class User:\n"
-        "    def authenticate(self, password: str) -> bool:\n"
-        "        return True\n"
-    )
-    (src_dir / "service.py").write_text(
-        "from models import User\n\n"
-        "def get_user(uid: int) -> User:\n"
-        "    return User()\n"
-    )
+    (src_dir / "models.tl").write_text("def User\ndef authenticate\n")
+    (src_dir / "service.tl").write_text("def get_user\ncall User\n")
     runner = CliRunner()
     runner.invoke(main, ["init", str(tmp_path)])
     return tmp_path, src_dir
@@ -189,7 +181,7 @@ def test_analyze_builds_the_index_and_cypher_builds_the_export(tmp_path: Path) -
 def test_index_prints_what_it_found(tmp_path: Path) -> None:
     project_root, src_dir = _setup_project(tmp_path)
     out = " ".join(_run(project_root, ["index", str(src_dir)]).output.split())
-    assert "2 files: python 2" in out
+    assert "2 files: testlang 2" in out
     assert "2 parsed, 0 unchanged, 0 removed" in out
     assert "3 units" in out
     assert "calls connected" in out and "not connected" in out
@@ -220,7 +212,7 @@ def _run(project_root: Path, args: list[str]):
         os.chdir(orig)
 
 
-#: a spec of models.py as a coding agent writes it through la_spec_write
+#: a spec of models.tl as a coding agent writes it through la_spec_write
 GOOD_SPEC = {
     "purpose": "Defines the User entity.",
     "responsibilities": ["User.authenticate checks a password."],
@@ -229,7 +221,7 @@ GOOD_SPEC = {
             "id": "BR-MODELS-001",
             "title": "Authentication",
             "statement": "Authentication currently always succeeds.",
-            "citations": [{"path": "models.py", "start_line": 2, "end_line": 3}],
+            "citations": [{"path": "models.tl", "start_line": 2, "end_line": 3}],
             "confidence": "high",
         }
     ],
@@ -246,13 +238,13 @@ def _analyzed(tmp_path: Path):
 
 
 def _with_one_spec(tmp_path: Path) -> Path:
-    """models.py has a draft spec, written through the MCP tools."""
+    """models.tl has a draft spec, written through the MCP tools."""
     from legacy_alchemy import mcp_server as m
 
     project_root, _ = _analyzed(tmp_path)
     d = str(project_root)
-    m.la_spec_context(d, "models.py")
-    saved = json.loads(m.la_spec_write(d, "models.py", json.dumps(GOOD_SPEC)))
+    m.la_spec_context(d, "models.tl")
+    saved = json.loads(m.la_spec_write(d, "models.tl", json.dumps(GOOD_SPEC)))
     assert saved["saved"] is True, saved
     return project_root
 
@@ -291,14 +283,14 @@ def test_spec_list_before_analyze(tmp_path: Path) -> None:
 def test_spec_list_after_write(tmp_path: Path) -> None:
     project_root = _with_one_spec(tmp_path)
     out = _run(project_root, ["spec", "list"]).output
-    assert "models.py" in out and "service.py" not in out
+    assert "models.tl" in out and "service.tl" not in out
 
 
 def test_spec_show(tmp_path: Path) -> None:
     project_root = _with_one_spec(tmp_path)
-    result = _run(project_root, ["spec", "show", "models.py"])
+    result = _run(project_root, ["spec", "show", "models.tl"])
     assert "Defines the User entity" in result.output
-    assert "BR-MODELS-001" in result.output and "models.py:2-3" in result.output
+    assert "BR-MODELS-001" in result.output and "models.tl:2-3" in result.output
 
 
 def test_spec_export(tmp_path: Path) -> None:
@@ -306,7 +298,7 @@ def test_spec_export(tmp_path: Path) -> None:
     export_dir = tmp_path / "exported"
     result = _run(project_root, ["spec", "export", str(export_dir)])
     assert result.exit_code == 0
-    assert [p.name for p in export_dir.glob("*.md")] == ["models.py.md"]
+    assert [p.name for p in export_dir.glob("*.md")] == ["models.tl.md"]
 
 
 def test_spec_views_do_not_read_old_spec_files(tmp_path: Path) -> None:
@@ -315,9 +307,9 @@ def test_spec_views_do_not_read_old_spec_files(tmp_path: Path) -> None:
     project_root, _ = _analyzed(tmp_path)
     specs = project_root / ".legacy-alchemy" / "specs"
     specs.mkdir(exist_ok=True)
-    (specs / "models.py.md").write_text("# old\n", encoding="utf-8")
+    (specs / "models.tl.md").write_text("# old\n", encoding="utf-8")
     assert "No specs generated yet" in _run(project_root, ["spec", "list"]).output
-    shown = _run(project_root, ["spec", "show", "models.py"])
+    shown = _run(project_root, ["spec", "show", "models.tl"])
     assert shown.exit_code == 1 and "Spec not found" in shown.output
 
 
@@ -325,7 +317,7 @@ def test_reanalyze_drops_deleted_files(tmp_path: Path) -> None:
     from legacy_alchemy.services.query import open_query
 
     project_root, src_dir = _analyzed(tmp_path)
-    (src_dir / "service.py").unlink()
+    (src_dir / "service.tl").unlink()
     _run(project_root, ["analyze", str(src_dir)])
     with open_query(project_root / ".legacy-alchemy") as graph:
-        assert [f["relative_path"] for f in graph.all_files()] == ["models.py"]
+        assert [f["relative_path"] for f in graph.all_files()] == ["models.tl"]

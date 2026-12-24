@@ -16,16 +16,13 @@ from click.testing import CliRunner
 rich.console.detect_legacy_windows = lambda: False
 
 from legacy_alchemy.cli import main  # noqa: E402
+from tests.linelang import register_line_language  # noqa: E402
 
-SERVICE_PY = (
-    "from models import User\n\n"
-    "def get_user(uid):\n"
-    "    return User()\n\n"
-    "def charge_payment(amount):\n"
-    "    return amount\n"
-)
-MODELS_PY = "class User:\n    pass\n\nclass Order:\n    pass\n"
-TEST_PY = "def test_x():\n    pass\n"
+register_line_language()
+
+SERVICE_TL = "def get_user\ncall User\n\ndef charge_payment\n"
+MODELS_TL = "def User\n\ndef Order\n"
+TEST_TL = "def test_x\n"
 
 
 @pytest.fixture(autouse=True)
@@ -46,9 +43,9 @@ def initialised_project(
     """A project root with `legacy-alchemy init` run and source in ./src."""
     src = tmp_path / "src"
     src.mkdir()
-    (src / "service.py").write_text(SERVICE_PY, encoding="utf-8", newline="\n")
-    (src / "models.py").write_text(MODELS_PY, encoding="utf-8", newline="\n")
-    (src / "test_models.py").write_text(TEST_PY, encoding="utf-8", newline="\n")
+    (src / "service.tl").write_text(SERVICE_TL, encoding="utf-8", newline="\n")
+    (src / "models.tl").write_text(MODELS_TL, encoding="utf-8", newline="\n")
+    (src / "test_models.tl").write_text(TEST_TL, encoding="utf-8", newline="\n")
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(main, ["init", "--name", "demo"])
     assert result.exit_code == 0, result.output

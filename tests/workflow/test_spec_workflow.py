@@ -29,13 +29,13 @@ def test_every_module_is_specified_dependencies_first(tmp_path: Path) -> None:
     opts, _ = options(legacy, agents(log=log))
     report = run_specs(opts)
     assert statuses(report) == dict.fromkeys(
-        ["a.py", "base.py", "c.py", "d.py", "e.py"], "accepted"
+        ["a.tl", "base.tl", "c.tl", "d.tl", "e.tl"], "accepted"
     )
     assert report.awaiting_approval is not None
     assert sorted(report.awaiting_approval["accepted"]) == sorted(report.modules)
     order = [m for role, m in log if role == "analyst"]
-    assert order.index("base.py") < order.index("a.py")
-    assert max(order.index("c.py"), order.index("d.py")) < order.index("e.py")
+    assert order.index("base.tl") < order.index("a.tl")
+    assert max(order.index("c.tl"), order.index("d.tl")) < order.index("e.tl")
     with open_store(legacy / "state.db", backup=False) as store:
         specs = store.specs.for_project(1)
         assert sorted(s.module_path for s in specs) == sorted(report.modules)
@@ -47,7 +47,7 @@ def test_every_module_is_specified_dependencies_first(tmp_path: Path) -> None:
 
 
 def test_never_more_than_workers_agents_at_once(tmp_path: Path) -> None:
-    files = {f"m{i}.py": f"def f{i}():\n    return {i}\n" for i in range(6)}
+    files = {f"m{i}.tl": f"def f{i}\n# {i}\n" for i in range(6)}
     legacy = make_project(tmp_path, files)
     opts, fake = options(legacy, agents(), workers=2, delay_s=0.15)
     run_specs(opts)
@@ -65,44 +65,44 @@ def test_a_call_cycle_is_one_unit(tmp_path: Path) -> None:
 
     opts, _ = options(legacy, agents(analyst=analyst, log=log))
     run_specs(opts)
-    assert seen["c.py"]["context"]["call_cycle"] == ["d.py"]
-    assert seen["d.py"]["context"]["call_cycle"] == ["c.py"]
+    assert seen["c.tl"]["context"]["call_cycle"] == ["d.tl"]
+    assert seen["d.tl"]["context"]["call_cycle"] == ["c.tl"]
     # both files of the cycle are in each other's context, so either may cite them
-    assert {f["path"] for f in seen["c.py"]["files"]} == {"c.py", "d.py"}
+    assert {f["path"] for f in seen["c.tl"]["files"]} == {"c.tl", "d.tl"}
     # e waits for the whole unit: both reviews come before e's Analyst
     last_review = max(
-        i for i, (r, m) in enumerate(log) if r == "reviewer" and m in ("c.py", "d.py")
+        i for i, (r, m) in enumerate(log) if r == "reviewer" and m in ("c.tl", "d.tl")
     )
-    assert last_review < log.index(("analyst", "e.py"))
+    assert last_review < log.index(("analyst", "e.tl"))
 
 
 def test_one_bad_module_does_not_stop_the_others(tmp_path: Path) -> None:
     files = {
-        "x.py": "def x():\n    return 1\n",
-        "y.py": "import x\n\n\ndef y():\n    return x.x()\n",
-        "z.py": "def z():\n    return 3\n",
+        "x.tl": "def x\n# 1\n",
+        "y.tl": "def y\ncall x\n",
+        "z.tl": "def z\n# 3\n",
     }
     legacy = make_project(tmp_path, files)
     log: list[tuple[str, str]] = []
 
     def analyst(module: str, request: RunRequest) -> Any:
-        return {"purpose": ""} if module == "x.py" else None
+        return {"purpose": ""} if module == "x.tl" else None
 
     opts, _ = options(legacy, agents(analyst=analyst, log=log))
     report = run_specs(opts)
     assert statuses(report) == {
-        "x.py": "needs_human",
-        "y.py": "waiting",
-        "z.py": "accepted",
+        "x.tl": "needs_human",
+        "y.tl": "waiting",
+        "z.tl": "accepted",
     }
-    assert log.count(("analyst", "x.py")) == 3  # three invalid outputs
-    assert ("analyst", "y.py") not in log
-    assert report.modules["x.py"]["reason"] == "3 invalid outputs"
-    assert report.modules["y.py"]["reason"] == "waits for x.py"
+    assert log.count(("analyst", "x.tl")) == 3  # three invalid outputs
+    assert ("analyst", "y.tl") not in log
+    assert report.modules["x.tl"]["reason"] == "3 invalid outputs"
+    assert report.modules["y.tl"]["reason"] == "waits for x.tl"
 
 
 def test_two_rejected_reviews_need_a_human(tmp_path: Path) -> None:
-    legacy = make_project(tmp_path, {"r.py": "def r():\n    return 1\n"})
+    legacy = make_project(tmp_path, {"r.tl": "def r\n# 1\n"})
     log: list[tuple[str, str]] = []
     finding = {
         "verdict": "reject",
@@ -110,11 +110,11 @@ def test_two_rejected_reviews_need_a_human(tmp_path: Path) -> None:
     }
     opts, _ = options(legacy, agents(reviewer=lambda m, r: finding, log=log))
     report = run_specs(opts)
-    assert statuses(report) == {"r.py": "needs_human"}
-    assert report.modules["r.py"]["reason"] == "2 rejected reviews"
-    assert log == [("analyst", "r.py"), ("reviewer", "r.py")] * 2
+    assert statuses(report) == {"r.tl": "needs_human"}
+    assert report.modules["r.tl"]["reason"] == "2 rejected reviews"
+    assert log == [("analyst", "r.tl"), ("reviewer", "r.tl")] * 2
     with open_store(legacy / "state.db", backup=False) as store:
-        kept = store.specs.for_module(1, "r.py")
+        kept = store.specs.for_module(1, "r.tl")
         # both rejected attempts and their reviews are kept
         assert [(s.attempt, s.status) for s in kept] == [
             (1, "rejected"),
@@ -124,7 +124,7 @@ def test_two_rejected_reviews_need_a_human(tmp_path: Path) -> None:
 
 
 def test_the_second_attempt_gets_the_reviewers_findings(tmp_path: Path) -> None:
-    legacy = make_project(tmp_path, {"r.py": "def r():\n    return 1\n"})
+    legacy = make_project(tmp_path, {"r.tl": "def r\n# 1\n"})
     feedback: list[Any] = []
     verdicts = iter(
         [{"verdict": "reject", "findings": [{"field": "purpose", "problem": "vague"}]}]
@@ -136,25 +136,25 @@ def test_the_second_attempt_gets_the_reviewers_findings(tmp_path: Path) -> None:
     opts, _ = options(
         legacy, agents(analyst=analyst, reviewer=lambda m, r: next(verdicts, None))
     )
-    assert statuses(run_specs(opts)) == {"r.py": "accepted"}
+    assert statuses(run_specs(opts)) == {"r.tl": "accepted"}
     assert feedback == [None, ["purpose: vague"]]
 
 
 def test_a_source_file_edited_during_a_run_is_caught(tmp_path: Path) -> None:
-    legacy = make_project(tmp_path, {"s.py": "def s():\n    return 1\n"})
-    source = tmp_path / "src" / "s.py"
+    legacy = make_project(tmp_path, {"s.tl": "def s\n# 1\n"})
+    source = tmp_path / "src" / "s.tl"
     hashes: list[str] = []
 
     def analyst(module: str, request: RunRequest) -> None:
         hashes.append(payload(request)["files"][0]["sha256"])
         if len(hashes) == 1:  # someone edits the file while the agent works
-            source.write_text("def s():\n    return 2\n", encoding="utf-8")
+            source.write_text("def s\n# 2\n", encoding="utf-8")
 
     opts, _ = options(legacy, agents(analyst=analyst))
-    assert statuses(run_specs(opts)) == {"s.py": "accepted"}
+    assert statuses(run_specs(opts)) == {"s.tl": "accepted"}
     assert hashes[0] != hashes[1]  # the second attempt got a new context
     with open_store(legacy / "state.db", backup=False) as store:
-        [spec] = store.specs.for_module(1, "s.py")
+        [spec] = store.specs.for_module(1, "s.tl")
         assert spec.source_sha256 == hashes[1]
         failed = store.runs.for_project(1, agent="analyst", status="failed")
         assert len(failed) == 1 and "changed while the agent worked" in (
@@ -163,7 +163,7 @@ def test_a_source_file_edited_during_a_run_is_caught(tmp_path: Path) -> None:
 
 
 def test_approval_resumes_the_paused_run(tmp_path: Path) -> None:
-    legacy = make_project(tmp_path, {"p.py": "def p():\n    return 1\n"})
+    legacy = make_project(tmp_path, {"p.tl": "def p\n# 1\n"})
     opts, _ = options(legacy, agents())
     assert run_specs(opts).awaiting_approval is not None
     report = approve_specs(opts, approve=True, author="gokul", reason="looks right")
@@ -172,20 +172,20 @@ def test_approval_resumes_the_paused_run(tmp_path: Path) -> None:
         "approve": True,
         "author": "gokul",
         "reason": "looks right",
-        "decided": ["p.py"],
+        "decided": ["p.tl"],
         "stale": [],
         "write_errors": [],
     }
     with open_store(legacy / "state.db", backup=False) as store:
         assert [s.status for s in store.specs.for_project(1)] == ["approved"]
         [decision] = store.decisions.for_project(1)
-        assert decision.author == "gokul" and "p.py" in decision.body
+        assert decision.author == "gokul" and "p.tl" in decision.body
 
 
 def test_tracing_is_off_and_nothing_goes_over_the_network(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    legacy = make_project(tmp_path, {"n.py": "def n():\n    return 1\n"})
+    legacy = make_project(tmp_path, {"n.tl": "def n\n# 1\n"})
     monkeypatch.setenv("LANGSMITH_TRACING", "true")
     monkeypatch.setenv("LANGCHAIN_TRACING_V2", "true")
     monkeypatch.setenv("LANGSMITH_API_KEY", "not-a-key")
@@ -201,7 +201,7 @@ def test_tracing_is_off_and_nothing_goes_over_the_network(
     monkeypatch.setattr(socket, "create_connection", refuse)
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
     opts, _ = options(legacy, agents())
-    assert statuses(run_specs(opts)) == {"n.py": "accepted"}
+    assert statuses(run_specs(opts)) == {"n.tl": "accepted"}
     assert attempts == []
     import os
 

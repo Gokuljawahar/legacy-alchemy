@@ -1,13 +1,13 @@
 ---
 name: add-language
-description: Add or improve support for a legacy language such as PL/SQL, VB6, JCL, RPG, ABAP or Delphi by writing a tree-sitter query and fixtures. Use for language issues and missing or wrong parsing results.
+description: Add or improve support for a legacy language such as PL/SQL, VB6, JCL, RPG or PL/I by writing a tree-sitter query and fixtures. Use for language issues and missing or wrong parsing results.
 ---
 
 # Add or improve a language
 
 A language needs a catalog entry, a query file and fixtures. It should not need new Python.
 
-1. **Catalog.** Look in `src/legacy_alchemy/languages/catalog.toml`. A new grammar needs a permissive licence (MIT, BSD, ISC or Apache-2.0) and a pinned commit.
+1. **Catalog.** Look in `src/legacy_alchemy/languages/catalog.toml`. It lists only tiers 1 to 3 of section 1 of `docs/ARCHITECTURE.md`. For another legacy language, start from `docs/LANGUAGES.md`, which keeps the grammars, licences and error rates found so far, and agree in an issue before adding it back. Python, Java and C# are not legacy languages; never add them. A new grammar needs a permissive licence (MIT, BSD, ISC or Apache-2.0) and a pinned commit.
 2. **Build it.** `legacy-alchemy grammars build <language>`. Some grammars must be generated first, which needs Node, several GB of memory and possibly 20 minutes or more. Do not kill it early.
 3. **Write a sample.** Small, synthetic and realistic. Never copy proprietary code. Include a definition, a nested definition, a local call, a call to another program, an include if the language has one, and a data read and write.
 4. **List the expected facts by hand, from the sample, before writing the query.** Otherwise the test only records whatever the query happens to return.

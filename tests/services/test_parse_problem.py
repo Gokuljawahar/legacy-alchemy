@@ -15,8 +15,6 @@ def d(message: str, line: int | None = None, severity: str = "error") -> Diagnos
 @pytest.mark.parametrize(
     ("diagnostics", "expected"),
     [
-        ((d("SyntaxError: invalid syntax", 3),), "SyntaxError at line 3"),
-        ((d("SyntaxError: invalid syntax"),), "SyntaxError"),
         (
             (d("grammar 'powerscript' is not built; run `x`"),),
             "not parsed: grammar 'powerscript' is not built; run `x`",

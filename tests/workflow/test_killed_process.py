@@ -44,21 +44,21 @@ def calls(log: Path) -> Counter[tuple[str, str]]:
 def test_a_process_killed_during_an_agent_call_resumes(tmp_path: Path) -> None:
     legacy = make_project(tmp_path / "p")
     log, marker = tmp_path / "calls.log", tmp_path / "killed"
-    first = run_child(legacy, log, "during", "a.py", marker)
+    first = run_child(legacy, log, "during", "a.tl", marker)
     assert first.returncode == 9, first.stderr
     done_before = calls(log)
     # base, c and d were finished before the kill
-    for m in ("base.py", "c.py", "d.py"):
+    for m in ("base.tl", "c.tl", "d.tl"):
         assert done_before[("reviewer", m)] == 1
 
     second = run_child(legacy, log, "none", "", marker)
     assert second.returncode == 0, second.stderr
     assert set(json.loads(second.stdout).values()) == {"accepted"}
     total = calls(log)
-    for m in ("base.py", "c.py", "d.py", "e.py"):
+    for m in ("base.tl", "c.tl", "d.tl", "e.tl"):
         assert (total[("analyst", m)], total[("reviewer", m)]) == (1, 1), m
     # only the call that died is made again
-    assert (total[("analyst", "a.py")], total[("reviewer", "a.py")]) == (2, 1)
+    assert (total[("analyst", "a.tl")], total[("reviewer", "a.tl")]) == (2, 1)
 
 
 def test_a_kill_after_saving_a_spec_neither_repeats_nor_adds_an_attempt(
@@ -66,22 +66,22 @@ def test_a_kill_after_saving_a_spec_neither_repeats_nor_adds_an_attempt(
 ) -> None:
     legacy = make_project(tmp_path / "p")
     log, marker = tmp_path / "calls.log", tmp_path / "killed"
-    first = run_child(legacy, log, "after_save", "base.py", marker)
+    first = run_child(legacy, log, "after_save", "base.tl", marker)
     assert first.returncode == 9, first.stderr
     with open_store(legacy / "state.db", backup=False) as store:
-        assert len(store.specs.for_module(1, "base.py")) == 1  # saved before the kill
+        assert len(store.specs.for_module(1, "base.tl")) == 1  # saved before the kill
 
     second = run_child(legacy, log, "none", "", marker)
     assert second.returncode == 0, second.stderr
     assert set(json.loads(second.stdout).values()) == {"accepted"}
     total = calls(log)
-    assert total[("analyst", "base.py")] == 1  # the saved run was read back
+    assert total[("analyst", "base.tl")] == 1  # the saved run was read back
     with open_store(legacy / "state.db", backup=False) as store:
-        [spec] = store.specs.for_module(1, "base.py")
+        [spec] = store.specs.for_module(1, "base.tl")
         assert (spec.attempt, spec.status) == (1, "accepted")
         analyst_runs = [
             r
             for r in store.runs.for_project(1, agent="analyst")
-            if r.input.get("module_path") == "base.py"
+            if r.input.get("module_path") == "base.tl"
         ]
         assert len(analyst_runs) == 1

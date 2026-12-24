@@ -1,0 +1,53 @@
+{
+ "path": "syntax_error.tl",
+ "language": "testlang",
+ "lines": 4,
+ "sha256": "",
+ "entities": [
+  {
+   "kind": "module",
+   "name": "syntax_error",
+   "qualified_name": "syntax_error",
+   "span": {
+    "path": "syntax_error.tl",
+    "start_line": 1,
+    "end_line": 4
+   },
+   "parent": null,
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "function",
+   "name": "main",
+   "qualified_name": "syntax_error.main",
+   "span": {
+    "path": "syntax_error.tl",
+    "start_line": 1,
+    "end_line": 4
+   },
+   "parent": "syntax_error",
+   "signature": "def main",
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  }
+ ],
+ "imports": [],
+ "calls": [
+  {
+   "caller": "syntax_error.main",
+   "callee_text": "main",
+   "line": 3
+  }
+ ],
+ "diagnostics": [
+  {
+   "path": "syntax_error.tl",
+   "line": 2,
+   "message": "syntax error (line 2)"
+  }
+ ]
+}

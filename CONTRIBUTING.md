@@ -2,7 +2,7 @@
 
 Thank you for helping to modernize legacy code. First-time contributors are welcome.
 
-You do not have to write Python. A small COBOL, PowerBuilder, PL/SQL, VB6 or ABAP sample with the correct answer is one of the most useful contributions.
+You do not have to write Python. A small COBOL, JCL, PowerBuilder, PL/SQL, VB6 or RPG sample with the correct answer is one of the most useful contributions.
 
 By taking part you agree to the [code of conduct](CODE_OF_CONDUCT.md) and the [AI policy](AI_POLICY.md).
 
@@ -89,6 +89,8 @@ UPDATE_SNAPSHOTS=1 pytest tests/test_snapshots.py tests/test_expected_output.py 
 ## Add a language
 
 Follow [the add-language procedure](.agents/skills/add-language/SKILL.md). It is written for people as well as agents.
+
+The catalog lists only the languages in tiers 1 to 3 of section 1 of [the architecture](docs/ARCHITECTURE.md). For any other legacy language, start with [docs/LANGUAGES.md](docs/LANGUAGES.md): it lists the grammars, licences and error rates found so far. Python, Java and C# are not legacy languages and are not parsed.
 
 ## Licence and samples
 

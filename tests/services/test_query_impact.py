@@ -100,26 +100,54 @@ def test_missing_copybooks_are_a_blind_spot(chain: QueryService) -> None:
     assert "3 includes in the project are unresolved" in found.blind_spots
 
 
-def test_changing_a_class_affects_callers_of_its_methods(tmp_path: Path) -> None:
-    files = {
-        "models.py": "class User:\n    @staticmethod\n    def save():\n        pass\n",
-        "app.py": "from models import User\n\n\ndef run():\n    User.save()\n",
-    }
-    with _index(tmp_path, files) as q:
-        found = q.impact("models.py::models.User")
-        names = {u.qualified_name for u in (*found.certain, *found.likely)}
-    assert names == {"app.run"}
+needs_powerbuilder = pytest.mark.skipif(
+    not grammars.is_built(grammars.catalog().grammars["powerscript"]),
+    reason="run `legacy-alchemy grammars build powerbuilder`",
+)
 
 
-def test_a_method_is_only_a_likely_effect_for_users_of_its_class(
+def _pb(name: str, ancestor: str, functions: dict[str, str]) -> str:
+    """A PowerBuilder export of *name* with public subroutines and their bodies."""
+    protos = "".join(f"public subroutine {f} ()\n" for f in functions)
+    bodies = "".join(
+        f"\npublic subroutine {f} ();{body}\nend subroutine\n"
+        for f, body in functions.items()
+    )
+    return (
+        f"HA$PBExportHeader${name}.srw\nforward\nglobal type {name} from {ancestor}\n"
+        f"end type\nend forward\n\nglobal type {name} from {ancestor}\nend type\n"
+        f"global {name} {name}\n\nforward prototypes\n{protos}end prototypes\n"
+        f"{bodies}"
+    )
+
+
+PB_FILES = {
+    "w_sheet.srw": _pb("w_sheet", "window", {"of_save": ""}),
+    "w_child.srw": _pb(
+        "w_child",
+        "w_sheet",
+        {
+            "of_run": "of_save()",
+            "of_make": "n_cst_audit lnv_audit\nlnv_audit = create n_cst_audit",
+        },
+    ),
+    "n_cst_audit.srw": _pb("n_cst_audit", "nonvisualobject", {"of_record": ""}),
+}
+
+
+@needs_powerbuilder
+def test_changing_an_object_affects_callers_of_its_functions(tmp_path: Path) -> None:
+    with _index(tmp_path, PB_FILES) as q:
+        found = q.impact("w_sheet.srw::W_SHEET")
+    assert "W_CHILD.OF_RUN" in {u.qualified_name for u in found.certain}
+
+
+@needs_powerbuilder
+def test_a_function_is_only_a_likely_effect_for_creators_of_its_object(
     tmp_path: Path,
 ) -> None:
-    """Creating an object does not prove that one of its methods runs."""
-    files = {
-        "models.py": "class User:\n    def save(self):\n        pass\n",
-        "app.py": "from models import User\n\n\ndef make():\n    return User()\n",
-    }
-    with _index(tmp_path, files) as q:
-        found = q.impact("models.py::models.User.save")
-    assert "app.make" not in {u.qualified_name for u in found.certain}
-    assert "app.make" in {u.qualified_name for u in found.likely}
+    """Creating an object does not prove that one of its functions runs."""
+    with _index(tmp_path, PB_FILES) as q:
+        found = q.impact("n_cst_audit.srw::N_CST_AUDIT.OF_RECORD")
+    assert "W_CHILD.OF_MAKE" not in {u.qualified_name for u in found.certain}
+    assert "W_CHILD.OF_MAKE" in {u.qualified_name for u in found.likely}

@@ -35,8 +35,8 @@ def test_export_follows_the_index_generation(
     assert export.stat().st_mtime_ns == mtime
 
     # A new index makes it stale; the next query rebuilds it
-    (analysed_project / "src" / "extra.py").write_text(
-        "def extra():\n    return 1\n", encoding="utf-8", newline="\n"
+    (analysed_project / "src" / "extra.tl").write_text(
+        "def extra\n# 1\n", encoding="utf-8", newline="\n"
     )
     assert runner.invoke(main, ["analyze", "src", "--force"]).exit_code == 0
     with open_query(legacy) as q:

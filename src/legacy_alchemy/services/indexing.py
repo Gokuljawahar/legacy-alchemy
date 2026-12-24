@@ -22,13 +22,13 @@ from __future__ import annotations
 import hashlib
 import re
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from legacy_alchemy.core.model import Diagnostic, ParsedFile, ParsedProject
 from legacy_alchemy.graph.resolver import ResolvedProject, resolve
 from legacy_alchemy.parsers.lookup import parse_bytes
-from legacy_alchemy.parsers.project import iter_source_files
+from legacy_alchemy.parsers.project import iter_source_files, not_legacy_files
 from legacy_alchemy.parsers.registry import ParserRegistry, default_registry
 from legacy_alchemy.store import Store
 from legacy_alchemy.store.models import (
@@ -51,6 +51,9 @@ class IndexReport:
     removed: tuple[str, ...]  # files that no longer exist
     entities: int
     edges: int
+    #: files not indexed because their language is not a legacy language,
+    #: `relative_path -> language name` ("Python")
+    not_legacy: dict[str, str] = field(default_factory=dict)
 
     @property
     def files(self) -> int:
@@ -134,6 +137,7 @@ def index_project(
         removed=tuple(removed),
         entities=len(resolved.nodes),
         edges=len(resolved.edges) + len(resolved.accesses),
+        not_legacy=not_legacy_files(root),
     )
 
 
@@ -143,7 +147,6 @@ _LINE_SPAN = re.compile(r"lines? (\d+)(?:-(\d+))?")
 def parse_problem(diagnostics: Sequence[Diagnostic]) -> str:
     """Why a file's symbols may be incomplete, or "" when it parsed cleanly.
 
-    - Python syntax error: "SyntaxError at line 3".
     - A parser that could not run (grammar not built, query broken):
       "not parsed: <reason>". These diagnostics have no line.
     - Tree-sitter syntax errors: "parse errors on N line(s)", N being the
@@ -153,8 +156,6 @@ def parse_problem(diagnostics: Sequence[Diagnostic]) -> str:
     if not errors:
         return ""
     first = errors[0]
-    if first.message.startswith("SyntaxError"):
-        return f"SyntaxError at line {first.line}" if first.line else "SyntaxError"
     if first.line is None:
         return f"not parsed: {first.message}"
     lines = 0

@@ -2,16 +2,16 @@
  "count": 3,
  "rows": [
   {
-   "lines": 6,
-   "path": "models.py"
+   "lines": 4,
+   "path": "models.tl"
   },
   {
-   "lines": 8,
-   "path": "service.py"
+   "lines": 5,
+   "path": "service.tl"
   },
   {
-   "lines": 3,
-   "path": "test_models.py"
+   "lines": 2,
+   "path": "test_models.tl"
   }
  ]
 }

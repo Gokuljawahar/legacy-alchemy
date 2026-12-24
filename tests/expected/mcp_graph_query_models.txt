@@ -1,7 +1,7 @@
 {
- "file": "models.py",
+ "file": "models.tl",
  "imports": [],
  "used_by": [
-  "service.py"
+  "service.tl"
  ]
 }

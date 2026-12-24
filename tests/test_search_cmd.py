@@ -32,7 +32,7 @@ def test_search_finds_units_by_name(analysed_project: Path, runner: CliRunner) -
     result = runner.invoke(main, ["search", "user"])
     assert result.exit_code == 0
     out = " ".join(result.output.split())
-    assert "models.py:1-2" in out and "User" in out  # class User
+    assert "models.tl:1-2" in out and "User" in out  # class User
     assert "get_user" in out
     assert "result(s)" in out
 

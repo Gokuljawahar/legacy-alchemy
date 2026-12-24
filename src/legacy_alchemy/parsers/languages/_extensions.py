@@ -7,7 +7,6 @@ counted) and reported as "unparsed". Moved from `scanner.SUPPORTED_LANGUAGES`.
 from __future__ import annotations
 
 EXTENSION_LANGUAGES: dict[str, str] = {
-    ".py": "python",
     ".js": "javascript",
     ".ts": "typescript",
     ".java": "java",
@@ -22,4 +21,11 @@ EXTENSION_LANGUAGES: dict[str, str] = {
     ".vb": "vb",
     ".cob": "cobol",
     ".cbl": "cobol",
+}
+
+#: Suffixes of languages that are not legacy languages. Their files are not
+#: indexed, and `index` says so (prompt 02b removed Python).
+NOT_LEGACY: dict[str, str] = {
+    ".py": "Python",
+    ".pyw": "Python",
 }

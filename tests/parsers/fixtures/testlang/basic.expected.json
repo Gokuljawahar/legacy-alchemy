@@ -1,0 +1,72 @@
+{
+ "path": "basic.tl",
+ "language": "testlang",
+ "lines": 7,
+ "sha256": "",
+ "entities": [
+  {
+   "kind": "module",
+   "name": "basic",
+   "qualified_name": "basic",
+   "span": {
+    "path": "basic.tl",
+    "start_line": 1,
+    "end_line": 7
+   },
+   "parent": null,
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "function",
+   "name": "main",
+   "qualified_name": "basic.main",
+   "span": {
+    "path": "basic.tl",
+    "start_line": 2,
+    "end_line": 5
+   },
+   "parent": "basic",
+   "signature": "def main",
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "function",
+   "name": "helper",
+   "qualified_name": "basic.helper",
+   "span": {
+    "path": "basic.tl",
+    "start_line": 6,
+    "end_line": 7
+   },
+   "parent": "basic",
+   "signature": "def helper",
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  }
+ ],
+ "imports": [],
+ "calls": [
+  {
+   "caller": "basic",
+   "callee_text": "setup",
+   "line": 1
+  },
+  {
+   "caller": "basic.main",
+   "callee_text": "helper",
+   "line": 3
+  },
+  {
+   "caller": "basic.main",
+   "callee_text": "helper",
+   "line": 4
+  }
+ ],
+ "diagnostics": []
+}

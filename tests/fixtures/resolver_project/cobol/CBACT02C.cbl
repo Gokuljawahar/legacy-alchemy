@@ -1,0 +1,8 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. CBACT02C.
+       PROCEDURE DIVISION.
+       0000-MAIN.
+           PERFORM 1000-WORK
+           GOBACK.
+       1000-WORK.
+           EXIT.

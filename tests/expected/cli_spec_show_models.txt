@@ -1,3 +1,3 @@
-$ legacy-alchemy spec show models.py
+$ legacy-alchemy spec show models.tl
 [exit 1]
-Spec not found: models.py
+Spec not found: models.tl

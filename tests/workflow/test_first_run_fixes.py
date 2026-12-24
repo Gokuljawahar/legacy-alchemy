@@ -14,7 +14,7 @@ from .helpers import agents, make_project, options
 pytestmark = pytest.mark.slow
 
 #: two modules with no dependency between them: one wave, queued together
-TWO = {"p.py": "def p():\n    return 1\n", "q.py": "def q():\n    return 2\n"}
+TWO = {"p.tl": "def p\n# 1\n", "q.tl": "def q\n# 2\n"}
 
 
 def at(stamp: str | None) -> datetime:

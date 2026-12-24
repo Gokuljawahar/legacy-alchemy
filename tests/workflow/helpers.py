@@ -17,11 +17,11 @@ from legacy_alchemy.workflow.specs import Options
 
 #: base <- a ; c <-> d (a call cycle) <- e
 FILES = {
-    "base.py": "def b():\n    return 1\n",
-    "a.py": "import base\n\n\ndef a():\n    return base.b()\n",
-    "c.py": "import d\n\n\ndef c():\n    return d.d()\n",
-    "d.py": "import c\n\n\ndef d():\n    return 2\n",
-    "e.py": "import c\n\n\ndef e():\n    return c.c()\n",
+    "base.tl": "def b\n# 1\n",
+    "a.tl": "def a\ncall b\n",
+    "c.tl": "def c\ncall d\n",
+    "d.tl": "def d\ncall c\n# 2\n",
+    "e.tl": "def e\ncall c\n",
 }
 
 

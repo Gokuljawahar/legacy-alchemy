@@ -3,7 +3,7 @@
 The builder that writes resolver output for real is T8. This test only maps
 `ResolvedProject` to the store's input records in the simplest way and checks
 that every node, edge and dependency comes back unchanged: redefinition ids
-(`#2`), candidates on heuristic and unresolved edges, partial and unparsed files.
+(`#2`), candidates on unresolved edges, partial and unparsed files.
 """
 
 from __future__ import annotations
@@ -12,18 +12,51 @@ from pathlib import Path
 
 import pytest
 
+from legacy_alchemy.core.model import ParsedProject
 from legacy_alchemy.graph.resolver import ResolvedProject, resolve
 from legacy_alchemy.parsers.project import parse_project
 from legacy_alchemy.store import Store, open_store
 from legacy_alchemy.store.models import EdgeInput, EntityInput, FileInput
-from tests.graph.test_resolver_accuracy import METHODS, OVERRIDES, STARS, TWO_MAINS
+from tests.graph.test_resolver_powerbuilder import c, pb_object
+from tests.graph.test_resolver_project import (
+    PROJECT,
+    _grammars_built,
+    facts_project,
+)
+from tests.graph.test_resolver_rules import duplicate_names
 
-FIXTURES = Path(__file__).parents[1] / "fixtures"
+
+def overrides() -> ParsedProject:
+    """A PowerBuilder call to a function a descendant redefines: heuristic."""
+    sheet = pb_object(
+        "w_sheet.srw",
+        "W_SHEET",
+        "WINDOW",
+        [
+            ("event", "W_SHEET.OPEN", 10, 12, ()),
+            ("function", "W_SHEET.OF_SAVE", 20, 30, ()),
+        ],
+        (c("W_SHEET.OPEN", "OF_SAVE", 11),),
+    )
+    child = pb_object(
+        "w_child.srw", "W_CHILD", "W_SHEET", [("function", "W_CHILD.OF_SAVE", 5, 9, ())]
+    )
+    return ParsedProject(root=".", files=(sheet, child))
 
 
-def persist(store: Store, root: Path, r: ResolvedProject) -> int:
-    project = parse_project(root)
-    pid = store.projects.create("t", str(root)).id
+def projects() -> dict[str, ParsedProject]:
+    found = {
+        "facts": facts_project(),
+        "duplicates": duplicate_names(),
+        "overrides": overrides(),
+    }
+    if _grammars_built():
+        found["resolver_project"] = parse_project(PROJECT)
+    return found
+
+
+def persist(store: Store, project: ParsedProject, r: ResolvedProject) -> int:
+    pid = store.projects.create("t", project.root).id
     status = {n.path: n.parse_status for n in r.nodes if n.kind == "module"}
     file_ids: dict[str, int] = {}
     for f in project.files:
@@ -76,41 +109,19 @@ def persist(store: Store, root: Path, r: ResolvedProject) -> int:
     return pid
 
 
-def write(root: Path, files: dict[str, str]) -> Path:
-    for rel, text in files.items():
-        (root / rel).parent.mkdir(parents=True, exist_ok=True)
-        (root / rel).write_text(text)
-    return root
-
-
 @pytest.mark.parametrize(
-    "name",
-    [
-        "resolver_project",
-        "scanner_parity",
-        "two_mains",
-        "methods",
-        "stars",
-        "overrides",
-    ],
+    "name", ["facts", "duplicates", "overrides", "resolver_project"]
 )
 def test_resolver_output_round_trips_through_the_store(
     tmp_path: Path, name: str
 ) -> None:
-    trees = {
-        "two_mains": TWO_MAINS,
-        "methods": METHODS,
-        "stars": STARS,
-        "overrides": OVERRIDES,
-    }
-    root = (
-        FIXTURES / name
-        if name in ("resolver_project", "scanner_parity")
-        else write(tmp_path / name, trees[name])
-    )
-    r = resolve(parse_project(root))
+    available = projects()
+    if name not in available:
+        pytest.skip("run `legacy-alchemy grammars build cobol powerbuilder`")
+    project = available[name]
+    r = resolve(project)
     with open_store(tmp_path / "state.db") as store:
-        pid = persist(store, root, r)
+        pid = persist(store, project, r)
     with open_store(tmp_path / "state.db") as store:
         for n in r.nodes:
             row = store.entities.get_by_node_id(pid, n.node_id)
@@ -170,18 +181,15 @@ def test_resolver_output_round_trips_through_the_store(
 
 def test_special_cases_are_present_in_the_fixtures(tmp_path: Path) -> None:
     """Guards the round-trip test: it must actually cover these cases."""
-    stars = resolve(parse_project(write(tmp_path / "s", STARS)))
-    over = resolve(parse_project(write(tmp_path / "o", OVERRIDES)))
-    parity = resolve(parse_project(FIXTURES / "scanner_parity"))
-    assert any(n.parse_status == "partial" for n in stars.nodes)
-    assert any(n.parse_status == "unparsed" for n in parity.nodes)
-    assert any(e.resolution == "heuristic" and e.candidates for e in over.edges)
-    assert any(e.resolution == "unresolved" and e.candidates for e in stars.edges)
-    redefined = write(
-        tmp_path / "r", {"r.py": "if x:\n    def f(): ...\nelse:\n    def f(): ...\n"}
-    )
-    r = resolve(parse_project(redefined))
-    assert {"r.py::r.f", "r.py::r.f#2"} <= {n.node_id for n in r.nodes}
+    facts = resolve(facts_project())
+    over = resolve(overrides())
+    assert any(n.parse_status == "partial" for n in facts.nodes)
+    assert any(n.parse_status == "unparsed" for n in facts.nodes)
+    assert any(e.resolution == "heuristic" for e in over.edges)
+    assert any(e.resolution == "unresolved" and e.candidates for e in facts.edges)
+    dup = duplicate_names()
+    r = resolve(dup)
+    assert {"dup.cbl::D.WORK", "dup.cbl::D.WORK#2"} <= {n.node_id for n in r.nodes}
     with open_store(tmp_path / "state.db") as store:
-        pid = persist(store, redefined, r)
-        assert store.entities.get_by_node_id(pid, "r.py::r.f#2") is not None
+        pid = persist(store, dup, r)
+        assert store.entities.get_by_node_id(pid, "dup.cbl::D.WORK#2") is not None

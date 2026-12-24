@@ -23,7 +23,7 @@
   "name": "la_analyze"
  },
  {
-  "description": "Run a read-only Cypher statement against the code knowledge graph. Use MATCH patterns to explore files, symbols, and import relationships. Always use $parameters, never string-interpolate values.",
+  "description": "Run a read-only Cypher statement against the code knowledge graph. Use MATCH patterns to explore files, symbols, includes and calls. Always use $parameters, never string-interpolate values.",
   "input_schema": {
    "properties": {
     "directory": {
@@ -65,30 +65,7 @@
   "name": "la_graph_find_feature"
  },
  {
-  "description": "Find the shortest import chain between two files. Useful for tracing how a change in one module propagates to another.",
-  "input_schema": {
-   "properties": {
-    "directory": {
-     "type": "string"
-    },
-    "from_path": {
-     "type": "string"
-    },
-    "to_path": {
-     "type": "string"
-    }
-   },
-   "required": [
-    "directory",
-    "from_path",
-    "to_path"
-   ],
-   "type": "object"
-  },
-  "name": "la_graph_import_chain"
- },
- {
-  "description": "Query the dependency graph for a specific file. Find what a file imports and what files import it.",
+  "description": "Query the dependency graph for a specific file. Find the files a file calls or includes, and the files that call or include it.",
   "input_schema": {
    "properties": {
     "direction": {

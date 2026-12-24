@@ -19,7 +19,9 @@ There are no API keys and no telemetry. Source code is seen only by the agent yo
 |---|---|
 | PowerBuilder | units are indexed; calls and data access are extracted but **not in the graph yet** |
 | COBOL | same as PowerBuilder, and automated tests are still needed |
-| Others in the [catalog](src/legacy_alchemy/languages/catalog.toml) | grammar listed, extraction query still needed. [Contributions welcome](CONTRIBUTING.md#add-a-language) |
+| JCL, PL/SQL, VB6, RPG with CL and DDS, PL/I | in the [catalog](src/legacy_alchemy/languages/catalog.toml): grammar listed, extraction query still needed. [Contributions welcome](CONTRIBUTING.md#add-a-language) |
+
+Only legacy languages are parsed. Python files are not indexed, and `index` says that they are not a legacy language. What is known about other legacy languages, such as ABAP, Delphi or Natural, is in [docs/LANGUAGES.md](docs/LANGUAGES.md).
 
 ## Try it
 

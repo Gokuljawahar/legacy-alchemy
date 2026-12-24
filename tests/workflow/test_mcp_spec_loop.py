@@ -21,8 +21,8 @@ from .helpers import agents, good_spec, make_project, options
 pytestmark = pytest.mark.slow
 
 FILES = {
-    "base.py": "def b():\n    return 1\n",
-    "a.py": "import base\n\n\ndef a():\n    return base.b()\n",
+    "base.tl": "def b\n# 1\n",
+    "a.tl": "def a\ncall b\n",
 }
 
 
@@ -34,28 +34,28 @@ def _write(d: str, module: str, content: Any) -> dict[str, Any]:
 def test_next_offers_modules_dependencies_first(tmp_path: Path) -> None:
     make_project(tmp_path, FILES)
     data = json.loads(m.la_spec_next(str(tmp_path)))
-    assert data["next"] == ["base.py", "a.py"]
+    assert data["next"] == ["base.tl", "a.tl"]
     assert data["remaining"] == 2
 
 
 def test_context_is_the_input_a_run_gives_its_analyst(tmp_path: Path) -> None:
     legacy = make_project(tmp_path, FILES)
-    out = json.loads(m.la_spec_context(str(tmp_path), "a.py"))
+    out = json.loads(m.la_spec_context(str(tmp_path), "a.tl"))
     given = out["input"]
     with open_query(legacy) as graph:
-        expected = ctx.analyst_input(graph, given["run_id"], "a.py", unit=["a.py"])
+        expected = ctx.analyst_input(graph, given["run_id"], "a.tl", unit=["a.tl"])
     assert given["files"] == expected.model_dump(mode="json")["files"]
-    assert given["context"]["depends_on"] == ["base.py"]
+    assert given["context"]["depends_on"] == ["base.tl"]
     assert given["context"]["rule_id_prefix"] == "BR-A-"
     assert "purpose" in out["output_schema"]["properties"]
 
 
 def test_write_returns_the_contract_errors_naming_the_field(tmp_path: Path) -> None:
     make_project(tmp_path, FILES)
-    bad = good_spec("a.py")
+    bad = good_spec("a.tl")
     bad["rules"][0]["citations"][0]["end_line"] = 99
     del bad["purpose"]
-    out = _write(str(tmp_path), "a.py", bad)
+    out = _write(str(tmp_path), "a.tl", bad)
     assert out["saved"] is False
     assert any(e.startswith("purpose") for e in out["errors"])
     with open_store(tmp_path / ".legacy-alchemy" / "state.db", backup=False) as s:
@@ -64,26 +64,26 @@ def test_write_returns_the_contract_errors_naming_the_field(tmp_path: Path) -> N
 
 def test_write_needs_a_context_first(tmp_path: Path) -> None:
     make_project(tmp_path, FILES)
-    out = json.loads(m.la_spec_write(str(tmp_path), "a.py", "{}"))
+    out = json.loads(m.la_spec_write(str(tmp_path), "a.tl", "{}"))
     assert "la_spec_context" in out["error"]
 
 
 def test_a_written_spec_is_a_draft_that_the_next_run_reviews(tmp_path: Path) -> None:
     legacy = make_project(tmp_path, FILES)
     d = str(tmp_path)
-    out = _write(d, "base.py", good_spec("base.py"))
+    out = _write(d, "base.tl", good_spec("base.tl"))
     assert out["saved"] is True and out["rules"] == 1
     with open_store(legacy / "state.db", backup=False) as store:
-        [spec] = store.specs.for_module(1, "base.py")
+        [spec] = store.specs.for_module(1, "base.tl")
         assert spec.status == "draft"
-    assert json.loads(m.la_spec_next(d))["next"] == ["a.py"]
+    assert json.loads(m.la_spec_next(d))["next"] == ["a.tl"]
 
     log: list[tuple[str, str]] = []
     opts, _ = options(legacy, agents(log=log))
     report = run_specs(opts)
-    assert ("reviewer", "base.py") in log
-    assert ("analyst", "base.py") not in log  # not written again
-    assert report.modules["base.py"]["status"] == "accepted"
+    assert ("reviewer", "base.tl") in log
+    assert ("analyst", "base.tl") not in log  # not written again
+    assert report.modules["base.tl"]["status"] == "accepted"
 
 
 def test_a_module_an_active_run_works_on_is_not_offered(tmp_path: Path) -> None:
@@ -95,7 +95,7 @@ def test_a_module_an_active_run_works_on_is_not_offered(tmp_path: Path) -> None:
 
     opts, _ = options(legacy, agents(analyst=analyst))
     run_specs(opts)
-    # while base.py is being written, neither module is offered
+    # while base.tl is being written, neither module is offered
     assert seen[0] == []
     # after the run, nothing is left to write
     assert json.loads(m.la_spec_next(str(tmp_path)))["next"] == []

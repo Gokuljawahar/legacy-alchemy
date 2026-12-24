@@ -12,8 +12,8 @@
  "modules": [
   {
    "findings": [],
-   "language": "python",
-   "path": "models.py",
+   "language": "testlang",
+   "path": "models.tl",
    "reason": "",
    "rules_count": 0,
    "spec_path": "",
@@ -21,8 +21,8 @@
   },
   {
    "findings": [],
-   "language": "python",
-   "path": "service.py",
+   "language": "testlang",
+   "path": "service.tl",
    "reason": "",
    "rules_count": 0,
    "spec_path": "",
@@ -30,8 +30,8 @@
   },
   {
    "findings": [],
-   "language": "python",
-   "path": "test_models.py",
+   "language": "testlang",
+   "path": "test_models.tl",
    "reason": "",
    "rules_count": 0,
    "spec_path": "",
