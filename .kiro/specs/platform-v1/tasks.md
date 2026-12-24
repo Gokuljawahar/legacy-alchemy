@@ -1,5 +1,7 @@
 # Tasks: platform-v1
 
+> **Superseded on 2026-12-24.** Finished tasks are kept as a record. The open ones are replaced by the prompts in `docs/kiro/`. Do not start them from here.
+
 One task per branch and pull request. **Done** means: tests written first where practical; `pytest`, `ruff check src tests` and `mypy src` pass; docs updated; no new dependency without approval.
 
 ## M0 Foundation

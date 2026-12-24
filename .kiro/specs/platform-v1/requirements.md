@@ -55,3 +55,11 @@ Design: #[[file:docs/ARCHITECTURE.md]]. This spec replaces tasks T7 to T21 of `l
 4. WHEN the budget is reached, no new agent SHALL start.
 5. `impact` SHALL separate certain from likely effects and SHALL state what it cannot see.
 6. Every approval, rejection and change SHALL be recorded with its author, time and reason.
+
+## R9 Session
+1. `legacy-alchemy` without arguments SHALL open an interactive session in a terminal, and SHALL print help and exit when there is no terminal.
+2. Opening a session SHALL NOT start an agent.
+3. The user SHALL be able to ask questions while a workflow runs.
+4. The Guide SHALL have read-only tools only, and SHALL NOT start work or approve; it may propose a command that the user confirms.
+5. The session engine SHALL NOT depend on a user interface.
+6. A spec SHALL have one record, in the store; every screen, command and MCP tool SHALL show that record.

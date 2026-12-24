@@ -1,0 +1,37 @@
+# 09. Proof: is this better than a plain coding agent?
+
+**Goal.** Find out before building more. A plain Claude Code session can also read COBOL. If Legacy Alchemy is not clearly better at something, the design must change.
+
+This prompt adds almost no product code. It prepares a fair test that the maintainer runs.
+
+## The test
+
+- **Sample:** 5 to 8 connected programs from one public COBOL application already pinned in `scripts/large_codebases.py`. Choose programs that share copybooks and call each other. Give the reasons for the choice.
+- **The answer key comes first.** Kiro prepares a list of candidate business rules with source lines. The maintainer, or someone who knows COBOL, checks and corrects it **before any run**. It is committed first and not changed afterwards, except for errors, which are listed.
+- **A:** plain Claude Code in the source folder, with one good prompt asking for the same spec format. Write that prompt as well as you can. A weak opponent proves nothing.
+- **B:** Legacy Alchemy `/specs`.
+- Same model, three runs each.
+
+## Measure
+
+| Measure | How |
+|---|---|
+| Rules found | of the answer key, checked by a person |
+| Wrong rules | statements the code does not support |
+| Citations that support the rule | sample of 30 per side, checked by a person without knowing the side |
+| Cost, tokens, time | reported by the agent |
+| Same result each time | rules found in all three runs |
+| After changing one copybook | what must be redone, and its cost |
+
+## Steps
+
+1. Write `docs/COMPARISON.md` with method, sample, prompt A and empty result tables. **Stop for my review.**
+2. Write one script, `scripts/compare.py`, that starts the runs with a spending limit and collects the numbers. It starts nothing without `--yes`.
+3. After my runs, fill in the tables with the real numbers, also when they are bad. Do not summarise three runs as one good one.
+4. Write the conclusion: where it is better, where it is worse, what to change.
+
+## What the result decides
+
+- **Clearly better** at rules found, wrong rules or repeat cost: go on with 10.
+- **Better only at some things:** build the product around those and rewrite prompts 10 to 12.
+- **Not better:** stop. The useful part may be the graph and the MCP server alone.
