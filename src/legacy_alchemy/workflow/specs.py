@@ -494,6 +494,9 @@ def _act(
                 if not budget.take(_thread()):
                     # --max-calls: the run stays started; dispatch reuses it
                     return {"modules": {job["module"]: progress}}
+                store.begin_write()
+                store.runs.agent_started(run.id)
+                store.commit()
                 outcome = (
                     _analyse(options, store, run, root, job["module"])
                     if job["role"] == "analyst"

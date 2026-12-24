@@ -73,12 +73,34 @@ def test_the_content_and_usage_are_read(tmp_path: Path) -> None:
     assert result.usage.cost_usd == pytest.approx(0.0123)
 
 
+def test_the_model_is_the_key_of_model_usage(tmp_path: Path) -> None:
+    # the documented result has no top-level "model" (the first real run
+    # recorded NULL); `modelUsage` is keyed by model name
+    runner, _ = stand_in(tmp_path, "ok")
+    assert runner.run(request(tmp_path)).usage.model == "claude-sonnet-4-6"
+
+
+def test_every_model_used_is_named(tmp_path: Path) -> None:
+    both = {"claude-sonnet-4-6": {"costUSD": 0.01}, "claude-haiku-4-5": {"costUSD": 0}}
+    runner, _ = stand_in(tmp_path, "ok", STAND_IN_MODEL_USAGE=json.dumps(both))
+    usage = runner.run(request(tmp_path)).usage
+    assert usage.model == "claude-haiku-4-5+claude-sonnet-4-6"
+
+
+def test_an_error_result_names_its_model(tmp_path: Path) -> None:
+    runner, _ = stand_in(tmp_path, "error")
+    with pytest.raises(RunnerError) as exc:
+        runner.run(request(tmp_path))
+    assert exc.value.usage.model == "claude-sonnet-4-6"
+
+
 def test_unreported_usage_stays_unknown(tmp_path: Path) -> None:
     runner, _ = stand_in(tmp_path, "bare")
     result = runner.run(request(tmp_path))
     assert result.output == {"verdict": "accept"}
     assert (result.usage.input_tokens, result.usage.output_tokens) == (None, None)
     assert result.usage.cost_usd is None
+    assert result.usage.model is None
 
 
 @pytest.mark.parametrize(
