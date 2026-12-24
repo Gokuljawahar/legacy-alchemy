@@ -14,6 +14,7 @@ Design: #[[file:docs/ARCHITECTURE.md]]. This spec replaces tasks T7 to T21 of `l
 4. Every edge SHALL carry a line, a resolution label and a reason code.
 5. WHEN files are unchanged, re-analysis SHALL NOT parse them again.
 6. IF the process dies during indexing, THEN the store SHALL hold either the complete old index or the complete new one.
+7. The product SHALL parse legacy languages only (ARCHITECTURE.md section 1). Python, Java and .NET are migration targets, not sources.
 
 ## R3 Queries
 1. Product reads SHALL use SQLite only.
@@ -55,3 +56,11 @@ Design: #[[file:docs/ARCHITECTURE.md]]. This spec replaces tasks T7 to T21 of `l
 4. WHEN the budget is reached, no new agent SHALL start.
 5. `impact` SHALL separate certain from likely effects and SHALL state what it cannot see.
 6. Every approval, rejection and change SHALL be recorded with its author, time and reason.
+
+## R9 Session
+1. `legacy-alchemy` without arguments SHALL open an interactive session in a terminal, and SHALL print help and exit when there is no terminal.
+2. Opening a session SHALL NOT start an agent.
+3. The user SHALL be able to ask questions while a workflow runs.
+4. The Guide SHALL have read-only tools only, and SHALL NOT start work or approve; it may propose a command that the user confirms.
+5. The session engine SHALL NOT depend on a user interface.
+6. A spec SHALL have one record, in the store; every screen, command and MCP tool SHALL show that record.

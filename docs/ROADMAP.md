@@ -1,16 +1,16 @@
 # Roadmap
 
-Each milestone is releasable. A milestone is finished when its exit test passes, not when its tasks are ticked. Tasks are in [`.kiro/specs/platform-v1/tasks.md`](../.kiro/specs/platform-v1/tasks.md).
+Each milestone is releasable. A milestone is finished when its exit test passes, not when its tasks are ticked. The work order is in [`docs/kiro/README.md`](kiro/README.md).
 
 | Milestone | Result | Exit test |
 |---|---|---|
 | **M0 Foundation** | Works on Linux, macOS and Windows; CI; open-source basics | CI green on all three; a new contributor can install and run the tests from the README |
-| **M1 One core** | One parser stack, one store | COBOL, PowerBuilder and Python pass the same conformance suite; the old modules are deleted |
-| **M2 Controlled multi-agent specs** | LangGraph workflow, Analyst and Reviewer, `status`, `estimate`, `cost`, `impact`, budgets | parallel agents spec a COBOL sample; the run is killed midway and resumes; the budget limit stops it; the user approves the result |
-| **M3 Proof** | The same COBOL sample with a plain coding agent and with Legacy Alchemy | published comparison of tokens, time, missed rules and errors, whatever the result |
-| **M4 Any agent** (`0.2`, first PyPI release) | prebuilt grammars, `init`, `install <host>`, more runners | a stranger installs it and gets a correct answer about a COBOL sample within five minutes |
-| **M5 Capabilities and plan** (`0.3`) | L2 to L4 specs, approvals, trace, Kiro export | every rule in the sample belongs to a capability or is excluded with a reason |
-| **M6 Migration** (`0.4`) | Migrator and Verifier | one COBOL program migrated to Java at level V2 or higher, with the full trace published |
+| **M1 One core** | One parser stack, one store | COBOL and PowerBuilder pass the same conformance suite; the old modules are deleted |
+| **M2 Session** (prompts 01 to 08) | One spec system, the old pipeline and Python support removed, JCL added, an interactive session with visible agents, chat, and cost control | in one session, a user asks a question and gets a cited answer, runs parallel agents, stops and continues them, and approves the specs; the spending limit holds |
+| **M3 Proof** (09) | The same COBOL sample with a plain coding agent and with Legacy Alchemy | published comparison of rules found, errors, cost and time, whatever the result |
+| **M4 First release** (13, 14; `0.2`) | prebuilt grammars, `doctor`, more agents | a stranger installs it and gets a correct answer about a COBOL sample within five minutes |
+| **M5 Capabilities and plan** (10, 11; `0.3`) | capabilities, target design, tasks | every rule in the sample belongs to a capability or is excluded with a reason |
+| **M6 Migration** (12; `0.4`) | Migrator and Verifier | one COBOL program migrated to Java at level V2 or higher, with the full trace published |
 | **1.0** | Stable CLI, MCP and spec formats | used on at least one application the maintainers did not choose |
 
 M2 and M3 come first because they test the main idea. If M3 shows no advantage, we change the design before building more.

@@ -19,7 +19,6 @@ There are no API keys and no telemetry. Source code is seen only by the agent yo
 |---|---|
 | PowerBuilder | units are indexed; calls and data access are extracted but **not in the graph yet** |
 | COBOL | same as PowerBuilder, and automated tests are still needed |
-| Python | working |
 | Others in the [catalog](src/legacy_alchemy/languages/catalog.toml) | grammar listed, extraction query still needed. [Contributions welcome](CONTRIBUTING.md#add-a-language) |
 
 ## Try it

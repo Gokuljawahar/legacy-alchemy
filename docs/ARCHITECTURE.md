@@ -1,13 +1,13 @@
 # Legacy Alchemy architecture
 
-Status: **accepted 2026-12-22**. This is the target for 1.0. Sections marked *today* describe code that exists; everything else is to be built.
-Work order: [`.kiro/specs/platform-v1/tasks.md`](../.kiro/specs/platform-v1/tasks.md). Milestones: [`ROADMAP.md`](ROADMAP.md).
+Status: **revised 2026-12-24** (session-first; decisions A10 to A14). This is the target for 1.0. Sections marked *today* or "As built" describe code that exists; everything else is to be built.
+Work order: [`docs/kiro/README.md`](kiro/README.md). Milestones: [`ROADMAP.md`](ROADMAP.md).
 
 ## 1. What it is
 
 Legacy Alchemy turns a legacy application (COBOL, PowerBuilder, PL/SQL, VB6, ...) into a code graph, then into reviewed, language-agnostic specs, then into an approved modernization plan that coding agents carry out and verify.
 
-It is a local CLI and MCP server that runs the coding agents you already use (Claude Code, Kiro, Codex and others). Their models do the reasoning. **Legacy Alchemy decides who works on what, with which facts, within which budget, and what counts as finished.** The user can always see the current stage, the cost so far, the expected cost and the effect of a change, and approves each stage.
+You start it by typing `legacy-alchemy`. That opens an interactive session in the terminal, like Claude Code: you ask about the legacy system, start work, watch the agents, and approve results in one place. Behind the session, a LangGraph workflow runs the coding agents you already use (Claude Code first, then Kiro, Codex and others). Their models do the reasoning. **Legacy Alchemy decides who works on what, with which facts, within which budget, and what counts as finished.** The user can always see the current stage, the cost so far, the expected cost and the effect of a change, and approves each stage.
 
 ```
 legacy source ──► facts (graph) ──► module specs ──► capability specs ──► target design ──► tasks ──► new code
@@ -15,6 +15,19 @@ legacy source ──► facts (graph) ──► module specs ──► capabilit
 ```
 
 General code-graph tools stop at the graph. The difference here is the right-hand side: **a rule in the new system can be traced back to the legacy lines it came from.**
+
+### What counts as legacy
+
+A language belongs here when **business applications still run on it, few people can still maintain it, and the owners want to move off it.** Python, Java and C#/.NET do not qualify. They are what we migrate *to*, never what we parse.
+
+| Tier | Languages | Why, and what stands in the way |
+|---|---|---|
+| **1. Now** | COBOL with copybooks, embedded SQL and CICS, and **JCL**; PowerBuilder with DataWindow | The largest legacy base, and one that few open tools serve. JCL says which programs run, in what order, on which files, so a mainframe system cannot be understood without it. It has a grammar but no query yet. |
+| **2. Next** | PL/SQL, VB6 | Contributor pull requests #43 and #44 exist. |
+| **3. When the grammar allows** | RPG with CL and DDS (IBM i), PL/I | RPG is wanted: 88% of the shops in Fortra's 2026 IBM i survey use it. But the only open grammar we found leaves 18.6% of lines in error, so the work starts there. |
+| **Welcome as contributions** | Delphi, Progress ABL, ABAP, HLASM, Fortran, Ada, ColdFusion | Not in the catalog until someone brings a query and fixtures. |
+
+A language is listed in the product only when it works. A tier 3 language is not started while a tier 1 language is unfinished.
 
 ### Goals
 
@@ -36,69 +49,90 @@ General code-graph tools stop at the graph. The difference here is the right-han
 
 ## 2. Where the code stands today
 
+Checked against `main` at tag `pre-architecture-reset` (2026-12-24).
+
 | Area | Today | Consequence |
 |---|---|---|
-| Parsing | **Two stacks.** `parsing.py` + `resolver.py` (tree-sitter and `ast`) feed the product. `parsers/` + `graph/resolver/` (Python only, better model, conformance tests) have no product caller. | Merge first (section 5). Building on both doubles every later task. |
-| Languages | Catalog lists 19 with grammars or indexing. Only COBOL and PowerBuilder ship query files; Python uses `ast`. | Others are not usable yet. `validated` in the catalog must mean "has a query and passing fixtures". |
-| Legacy graph | The COBOL and PowerBuilder queries extract calls, includes and data access, but `resolver.py` reads only Python's `imports` and `calls`. The graph has **no edges** for legacy languages. | The most important functional gap. Closed by M1 tasks 5 to 9. |
-| Storage | `store/` has migrations, entities, edges, tasks and runs, but the pipeline still writes through `MigrationState` and a relate graph. | Move the pipeline onto `store/` (section 6). |
-| Specs | Module specs with a template, cited rules and line-range validation work through MCP. | Keep. This is the strongest part of the product. |
-| Agents | One pipeline and 17 keyword-based role lenses. No contracts, no handoffs, and nothing runs in parallel. | Section 8. The role agents are lens files since task 14. Analyst and Reviewer contracts and the tables for specs, reviews and run costs exist since task 15; the workflow that uses them is task 17. |
-| Install | Kiro only. | Section 10. |
-| Grammar setup | Grammars are built on the user's machine. COBOL's parser must also be generated, which needs Node (`npx`) and took 23 minutes and about 5.4 GB of memory on a Windows laptop. | Ship prebuilt grammars (section 5). |
-| Windows | `init` crashed when the target was on another drive. Files were written in the system code page. A redirected console uses the ANSI code page, so printing `✔`-style characters raised `UnicodeEncodeError`. | Fixed (platform-v1 task 1 for files; console prints `?` for symbols it cannot encode). |
-| Dependencies | `mcp[cli]>=1.0` was declared, but the server imports `mcp.server.mcpserver`, which only exists from 2.0. | Fixed (platform-v1 task 2): `>=2.0,<3`, tested on 2.0 to 2.4. |
+| Facts | One model, one parser engine, resolvers for COBOL and PowerBuilder, all stored in SQLite. | **Keep.** This is the solid part. |
+| Python as a source language | Its own parser, resolver and import rules: about 1,200 lines. Much of the test suite uses Python files as samples, partly because CI can parse nothing else. | Remove (A15). |
+| Catalog | 19 languages listed, 2 usable. | List only what works or is being worked on (section 1). |
+| Graph | SQLite answers every product read. Relate is a copy, rebuilt on demand for Cypher. | Keep (A3). Nothing depends on Relate except `la_graph_cypher`. |
+| Multi-agent | LangGraph runs Analyst and Reviewer agents in parallel, with resume and approval (`workflow/specs.py`). | Works, but hard to notice: it is reached only through `run`, and shows nothing until it ends. |
+| Specs | **Two systems that do not share data.** `run` saves reviewed specs in the `specs` tables. `analyze`, `status`, `spec list` and the `la_spec_*` tools use the older `agents/` pipeline: Markdown files and the `modules` table. | After a successful `run`, `spec list` prints "No specs generated yet". Remove the older one first (section 7). |
+| "Agents" without a model | `agents/orchestrator.py` and `agents/archaeologist.py` are plain Python steps named after agents. `ask` prints checklists and calls no agent. | Remove. An agent is something a model runs (section 8). |
+| Interface | 14 one-shot commands. No session, no conversation. | Section 10. |
+| After specs | Capabilities, design, planning, migration and verification do not exist. | The product cannot modernize anything yet. |
+| Grammars | Built on the user's machine; COBOL takes over 20 minutes. CI does not build them, so it skips the COBOL and PowerBuilder parsing tests. | Section 5. |
 
 ## 3. System view
 
 ```
-   Kiro        Claude Code        Cursor        other MCP hosts         terminal
-     └──────────────┴───────┬───────┴──────────────┘                      │
-                            │ MCP (stdio)                                 │
-                   ┌────────▼─────────┐                          ┌────────▼────────┐
-   interfaces      │  mcp/  tools      │                          │  cli/ commands   │
-                   └────────┬─────────┘                          └────────┬────────┘
-                            └───────────────────┬─────────────────────────┘
-                   ┌────────────────────────────▼──────────────────────────────┐
-   services        │ indexing · query · specs · planning · workflow · hosts     │
-                   └───┬──────────────┬───────────────┬────────────────────────┘
-                   ┌───▼────┐   ┌─────▼─────┐   ┌─────▼─────┐
-   core (pure)     │ model   │   │ resolver  │   │ rules     │
-                   │ (IR)    │   │           │   │ (states)  │
-                   └───▲────┘   └───────────┘   └───────────┘
-                   ┌───┴────────────────┐  ┌────────────────────┐  ┌─────────────────────────┐
-   adapters        │ languages/ parsers │  │ contracts/ Pydantic │  │ store/ SQLite · cypher/  │
-                   └────────────────────┘  └────────────────────┘  └─────────────────────────┘
+        you                                   coding agents you already use
+         │                                    (Claude Code, Kiro, Codex)
+┌────────▼─────────┐  ┌──────────────┐               ▲            │
+│ tui/  the session│  │ cli/ scripts │               │ start      │ la_ tools
+│ (Textual)        │  │ and CI       │               │            ▼
+└────────┬─────────┘  └──────┬───────┘               │     ┌──────────────┐
+         └─────────┬─────────┘                       │     │ mcp_server   │
+          ┌────────▼──────────┐                      │     └──────┬───────┘
+          │ session/  engine  │  commands in,        │            │
+          │                   │  events out          │            │
+          └───┬───────────┬───┘                      │            │
+     question │           │ work                     │            │
+        ┌─────▼────┐ ┌────▼──────────────────┐       │            │
+        │ Guide    │ │ workflow/  LangGraph  │       │            │
+        │ (chat)   │ │ stages and gates      │       │            │
+        └─────┬────┘ └────┬──────────────────┘       │            │
+              └─────┬─────┘                          │            │
+              ┌─────▼──────────────┐                 │            │
+              │ workflow/runners   ├─────────────────┘            │
+              └────────────────────┘                              │
+┌─────────────────────────────────────────────────────────────────▼──────┐
+│ services/   indexing · query · specs · estimate                         │
+├─────────────────────────────────────────────────────────────────────────┤
+│ core/ model   parsers/   graph/resolver/   contracts/   store/ (SQLite) │
+└─────────────────────────────────────────────────────────────────────────┘
+                                         optional export: cypher/ (Relate)
 ```
+
+The four parts to remember:
+
+1. **Facts.** Parsers turn code into units and edges in SQLite. No model is involved.
+2. **Workflow.** LangGraph gives modules to agents, checks their output and stops at gates.
+3. **Session engine.** Takes commands, emits events. It knows nothing about the screen.
+4. **Screens.** The terminal UI, the scripted commands and the MCP server. They hold no logic.
 
 Dependency rules, enforced by a test:
 
-- `interfaces → services → core`. Adapters implement protocols defined in core.
+- `interfaces (tui, cli, mcp_server) → session → workflow → services → adapters → core`. The MCP server may skip `session` and call `services`.
 - `core` imports only the standard library. No I/O.
 - `contracts/` holds each agent's input and output models, written with Pydantic (section 12). It sits beside the adapters: it may import `core`, and `core` never imports it. Decided in task 15; earlier versions of this document put `contracts.py` in `core`, which the standard-library rule does not allow.
-- CLI commands and MCP tools hold no logic. Both call the same service function, so they cannot disagree.
-- Only `store/` contains SQL. Only `cypher/` imports `relate`. Only `workflow/` imports `langgraph`. Our code imports no LLM SDK or HTTP client.
+- Screens, commands and MCP tools hold no logic. They call the same functions, so they cannot disagree.
+- Only `store/` contains SQL. Only `cypher/` imports `relate`. Only `workflow/` imports `langgraph`. Only `tui/` imports `textual`. Our code imports no LLM SDK or HTTP client.
+- One owner per fact. Specs, rules, reviews and costs live in the store's tables; Markdown is written from them and never read back as the truth.
 
 ### Target package layout
 
+Existing packages keep their names; renaming them is work without a benefit.
+
 ```
 src/legacy_alchemy/
-  core/          model.py  states.py  ids.py  ports.py  resolver/
-  contracts/     specs.py (Analyst, Reviewer, run costs)  one module per agent group
-  languages/     catalog.toml  queries/*.scm  engine.py  grammars.py  python.py  registry.py
-  store/         migrations/  repos.py  sqlite.py
-  cypher/        relate_export.py
-  services/      indexing.py  query.py  specs.py  planning.py  estimate.py  impact.py  hosts.py
-  workflow/      graph.py (LangGraph)  nodes.py  runners/ (claude, kiro, codex, fake)
-  hosts/         base.py  kiro.py  claude_code.py  cursor.py  generic.py
-  resources/     agents/*.md  templates/*.md
-  cli/           one module per command group
-  mcp/           server.py  tools_*.py
+  core/  contracts/  parsers/  languages/  graph/  store/  cypher/     as today
+  services/      indexing.py  query.py  specs.py  estimate.py
+  workflow/      stages/ (specs, then capabilities, design, plan, migrate)
+                 runners/ (claude, acp, fake)  events.py  context.py  lock.py
+  session/       engine.py  commands.py  guide.py
+  tui/           app.py  widgets/
+  resources/     agents/*.md  agents/lenses/*.md
+  cli.py  mcp_server.py  init.py  install.py
+
+removed:         agents/orchestrator.py  agents/archaeologist.py  agents/spec_writer.py
+                 agents/lenses.py (the Markdown lenses stay)  store/progress.py
 ```
 
 ## 4. Domain model (the IR)
 
-All languages produce the same intermediate representation. It must fit a COBOL paragraph and a PowerBuilder event as naturally as a Python method.
+All languages produce the same intermediate representation. It must fit a COBOL paragraph and a PowerBuilder event as naturally as a JCL step.
 
 **Nodes**
 
@@ -137,7 +171,7 @@ scan ──► parse (parallel, per file) ──► resolve (whole project) ─�
 
 1. **Scan** walks the source root, applies `.legacyignore`, hashes files, and detects language by extension, then by content for shared extensions.
 2. **Parse** is a pure function `(path, text) → ParsedFile`. It never raises on bad input; it returns diagnostics. Unchanged hashes are skipped.
-3. **Resolve** is pure. A generic resolver handles names and scopes. Languages with their own binding rules supply a strategy: Python has one today, COBOL needs `COPY` and dynamic `CALL`, PowerBuilder needs ancestor lookup.
+3. **Resolve** is pure. A generic resolver handles names and scopes. Languages with their own binding rules supply a strategy: COBOL needs `COPY` and dynamic `CALL`, PowerBuilder needs ancestor lookup.
 4. **Persist** replaces the affected rows in one SQLite transaction. A crash leaves the old index or the new one, never a mixture.
 5. **Stale marking** flags specs whose source, or whose direct dependencies' specs, changed.
 
@@ -150,7 +184,7 @@ scan ──► parse (parallel, per file) ──► resolve (whole project) ─�
 | Data access, includes, call scope | Resolution labels and reason codes |
 | COBOL and PowerBuilder support | Conformance suite and mutation checks |
 
-`core/model.py` becomes the only model. A single `QueryDrivenParser` serves every tree-sitter language. The Python `ast` parser stays, since it is more precise. Then `parsing.py`, `resolver.py` and `graph/legacy.py` are deleted.
+`core/model.py` becomes the only model. A single `QueryDrivenParser` serves every tree-sitter language. Then `parsing.py`, `resolver.py` and `graph/legacy.py` are deleted.
 
 As built (tasks 5 and 6): the engine is `parsers/query_driven.py`, and `parsers/languages/catalog_languages.py` registers one parser per catalog language that has a query file. They move to `languages/` with task 12. Each file gets a `module` unit whose qualified name is its path. A capture `@variable` on the name node marks a target written as a data name (`CALL WS-PGM`). The grammar and query load when the parser is created, so `parse_file` reads only its arguments. Differences from `parsing.py`, each with its reason, are in `docs/analysis/parser-comparison.md`.
 
@@ -210,6 +244,8 @@ Specs are committed so that teams can review them in pull requests. The database
 
 ## 7. Specs
 
+**One spec system (A12).** The tables written by the workflow (`specs`, `spec_rules`, `rule_citations`, `reviews`) are the only record of a spec. `services/specs.py` reads them for every screen and writes the Markdown file when a spec is approved. The older `agents/spec_writer.py` and `store/progress.py` are deleted. An editor agent that writes a spec through MCP uses the same contract and tables, and its spec is reviewed like any other.
+
 | Level | Artifact | Written by | Gate |
 |---|---|---|---|
 | L0 | Facts: units, edges, data access | parsers | conformance tests |
@@ -243,7 +279,7 @@ An agent is a **prompt file, an allowed tool list, and an input and output contr
 
 | Agent | Input | Output | May not |
 |---|---|---|---|
-| Orchestrator | user goal, project status | next work items | write specs or code |
+| Guide | the user's message, read-only `la_` tools | an answer with citations, or a proposed command | start work, approve, or edit files |
 | Analyst | one module's context | L1 spec | review its own spec |
 | Reviewer | spec and source | accept, or findings | edit the spec |
 | Domain | accepted L1 specs | L2 capabilities | add rules without a citation |
@@ -256,7 +292,32 @@ The 17 existing roles (security, database, SRE and so on) become **lenses**: sho
 
 As built (task 14): the lenses are `resources/agents/lenses/<id>.md`, one per former role and with its id. TOML front matter holds the label, description, routing keywords and the graph facts to compute (files whose symbols contain a term, files whose path or symbols match a pattern, files by language, hub, isolated, untested, largest and undocumented files, business rules); the body holds the checks (one per concern the role raised) and its recommendations. `agents/lenses.py` loads and validates them with Pydantic, routes a question by keyword as before, computes the facts from the index, and renders them with the checklist. `ask`, `ask --role` and `ask --list-roles` work as before and call no model. `agents/roles/`, `agents/router.py` and `agents/question.py` are deleted (2,391 lines).
 
+There is no "Orchestrator" agent. Deciding which module comes next is graph order, retries and limits: code does that better, for free, and the same way each time. LangGraph is the orchestrator.
+
+### The Guide: the agent you talk to
+
+The Guide answers questions in the session. It is a normal coding agent process with our MCP server attached and only read-only tools allowed.
+
+- The session talks to it over the Agent Client Protocol (A16). The agent keeps the conversation, and its answer is streamed to the screen.
+- For code questions it calls `la_` tools and cites `path:line`. It never answers from memory about the user's code.
+- It cannot start work. It may call `la_propose` with a command such as `/specs src/billing`. The session shows the proposal, and only the user's confirmation runs it.
+- A lens (security, database and so on) is added to its prompt when the user picks one or the question matches its keywords.
+
+The conversation is not a LangGraph graph: the agent program already keeps it. LangGraph runs the work that must survive a crash.
+
 ### Orchestration with LangGraph
+
+Every stage after indexing has the same shape: **plan the items, let one agent produce each, check it in code, let another agent review it, stop for the user.** Specs are the first stage. When the second one (capabilities) is built, the shared part is extracted from `workflow/specs.py`, not before: two real cases show what is really common.
+
+| Stage | Item | Producer | Reviewer | Gate |
+|---|---|---|---|---|
+| specs | module | Analyst | Reviewer | approve specs |
+| capabilities | group of accepted specs | Domain | Reviewer | approve capabilities |
+| design | the system | Architect | Reviewer | approve design |
+| plan | capability | Planner | code checks | approve each task |
+| migrate | approved task | Migrator | Verifier | accept the diff |
+
+**Events.** The workflow reports what happens as it happens: run started, agent started, agent finished, output rejected, review verdict, gate reached, limit reached. They are plain dataclasses in `workflow/events.py`. The screen and the log read the same events, and nothing depends on receiving them: the store and the checkpoints remain the truth.
 
 The workflow is a [LangGraph](https://github.com/langchain-ai/langgraph) graph. Its steps are normal Python functions, so a step can start a coding agent and needs no API key.
 
@@ -311,7 +372,7 @@ task:  proposed → approved → in_progress → verifying → done
                      └──────── failed ◄────────┘
 ```
 
-The flow pauses at each approval with a LangGraph interrupt. Approval is a CLI command (`legacy-alchemy approve ...`) and is not exposed as an MCP tool. This prevents accidental self-approval. It is not a security boundary, because an agent with shell access could run the command; the prompts forbid it and the event log shows it.
+The flow pauses at each approval with a LangGraph interrupt. Approval is a user action in the session, or the `legacy-alchemy approve` command, and is not exposed as an MCP tool. This prevents accidental self-approval. It is not a security boundary, because an agent with shell access could run the command; the prompts forbid it and the event log shows it.
 
 ### Verification
 
@@ -332,10 +393,10 @@ This is what separates the product from asking an agent to "convert this to Java
 
 | Question | Command | Source of the answer |
 |---|---|---|
-| **Where am I?** | `status`, `run --watch` | stage, modules finished, running, waiting and failed, next approval |
-| **What will it cost?** | `estimate` | see below |
-| **What has it cost?** | `cost` | usage reported by each agent, per stage, module and agent |
-| **What happens if I change this?** | `impact <unit>` | the code graph |
+| **Where am I?** | the session's status line, `/status` | stage, modules finished, running, waiting and failed, next approval |
+| **What will it cost?** | `/estimate` | see below |
+| **What has it cost?** | `/cost` | usage reported by each agent, per stage, module and agent |
+| **What happens if I change this?** | `/impact <unit>` | the code graph |
 
 **Estimate.** The input size per module is measured, because we build the context ourselves. Output size and retries are not known in advance, so `estimate --pilot 3` runs three typical modules and scales from the result. Estimates are shown as a range, with the assumptions.
 
@@ -345,26 +406,54 @@ This is what separates the product from asking an agent to "convert this to Java
 
 **Decide.** At each approval the user can accept, reject with a comment, edit the result, change the agent or model, skip the module, or stop. Every decision is recorded with its reason.
 
-The first version is a terminal view built with Rich. A web view may follow after 1.0.
+These live in the session (section 10). A web view may follow after 1.0.
 
 ## 10. Interfaces
 
-### CLI
+### The session
+
+`legacy-alchemy` with no arguments opens it. Plain text goes to the Guide; a line starting with `/` is a command.
+
+```
+┌ billing-system ─ COBOL 412 files ─ 38/412 specs ─ $4.10 ─ claude-code ┐
+│                                                                        │
+│ > what happens when a payment is late?                                 │
+│                                                                        │
+│ Late fees are applied in LATEFEE, called by the nightly job.           │
+│ · LATEFEE.cbl:120-164  · NIGHTLY.cbl:88                                │
+│ Proposed: /specs LATEFEE.cbl   [Enter] run  [Esc] dismiss              │
+│                                                                        │
+│ > /specs src/billing                                                   │
+│ specs-3  wave 2 of 5     12 accepted   2 running   1 needs you         │
+│   ● LATEFEE.cbl    Reviewer    0:41                                    │
+│   ● INTCALC.cbl    Analyst     1:12                                    │
+│   ! CUSTMNT.cbl    rejected twice: rule 004 is not supported           │
+├────────────────────────────────────────────────────────────────────────┤
+│ >                                                                      │
+└ /help ─ Ctrl+C stop agents ─ Ctrl+D quit ──────────────────────────────┘
+```
 
 | Command | Purpose |
 |---|---|
-| `run [--stage S] [--workers N] [--agent A] [--max-cost X]`, `pause`, `resume` | run the workflow (section 9) |
-| `estimate`, `impact <unit>`, `cost` | what it will cost, what a change affects, what was spent |
-| `init [--source DIR] [--host NAME]...` | create the project, detect languages, offer to connect detected hosts |
-| `install <host> [--global] [--dry-run]`, `uninstall <host>` | connect or disconnect a coding agent |
-| `analyze [--changed]`, `status`, `doctor` | index, progress, diagnosis |
-| `ask`, `search`, `graph callers/callees/impact/path` | query |
-| `spec list/show/export/import`, `coverage`, `trace` | specs |
-| `review`, `approve`, `reject` | human gates |
-| `plan show`, `runs list/show` | plan and history |
-| `languages list/build` | parser packs |
+| `/index [path]` | index the source |
+| `/specs [path]`, `/stop`, `/continue` | run the spec stage, stop it, continue it |
+| `/approve`, `/reject <reason>` | answer the current gate, after reading what is waiting |
+| `/spec <module>`, `/rules <text>` | read specs and rules |
+| `/callers`, `/callees`, `/impact <unit>` | facts from the graph; no agent, no cost |
+| `/estimate`, `/cost`, `/status` | user control (section 9) |
+| `/lens <name>`, `/agent`, `/model` | how the Guide works |
+| `/help`, `/quit` | |
 
-Existing commands keep working. `install WORKSPACE_DIR` and `grammars` remain as deprecated aliases for one minor release. Read commands accept `--json`.
+Rules:
+
+- The user can keep asking questions while agents work.
+- Opening the session never starts an agent. The first command that costs money in a session says so and asks.
+- Quitting stops running agents cleanly. Reopening shows where the work stopped.
+- Without a terminal (a pipe, CI) `legacy-alchemy` prints help and exits. It never hangs.
+
+### Scripted commands
+
+For CI and scripts only, each a thin call into the same engine: `init`, `index` (`analyze` stays as an alias), `run`, `approve`, `status`, `spec list|show|export`, `search`, `grammars`, `install`. Read commands accept `--json`. New features go to the session first and get a command only when a script needs one.
 
 ### Host adapters
 
@@ -389,7 +478,7 @@ Prompts are written once in `resources/agents/` and rendered per host. Configura
 
 ### MCP tools
 
-The existing `la_` tools remain. New groups: `la_graph_callers|callees|impact`, `la_rule_*`, `la_plan_*`, `la_trace`. Conventions:
+The existing `la_` tools remain. New: `la_graph_callers`, `la_graph_callees`, `la_graph_impact` and `la_propose`; later `la_rule_*`, `la_plan_*`, `la_trace`. Conventions:
 
 - Structured output with `generation`, `truncated` and `next_cursor`.
 - Default response budget of about 8,000 tokens. Large results are paged.
@@ -427,19 +516,35 @@ Rule: **write only what is specific to understanding and migrating legacy code.*
 | Ordering, cycles, paths | **NetworkX** | in use since task 10 (`services/query.py`); no own ordering code is left |
 | Tables and columns in SQL | **sqlglot** | in use since task 14 for embedded SELECT and INSERT text (`parsers/query_driven.sql_tables`). Host variables such as `:WS-ID` are rewritten first and `SELECT ... INTO` targets removed; a statement it cannot read gives a warning and no tables. COBOL `EXEC SQL` tables still come from the grammar |
 | Parsing | **tree-sitter** | in use |
-| Ready-made grammars | **tree-sitter-language-pack**, per language | includes `abl`, `ada`, `fortran`, `pascal` and `vb`. Its COBOL grammar failed on a CICS and SQL sample that our pinned grammar parsed without errors, so COBOL keeps ours, as prebuilt wheels |
+| Ready-made grammars | **tree-sitter-language-pack** (MIT, prebuilt wheels), per language | Checked 2026-12-24 at 426 grammars: it has `abl`, `ada`, `cfml`, `fortran` and `pascal`. It has no PowerBuilder, PL/SQL, VB6, RPG or JCL (`vb` is VB.NET). Its COBOL grammar failed on a CICS and SQL sample that ours parsed, so COBOL keeps ours |
+| Talking to coding agents | **Agent Client Protocol**, with its Python SDK `agent-client-protocol` (Apache-2.0) | An open protocol for driving coding agents: sessions, streamed answers, MCP servers, permission requests. Kiro CLI, Gemini CLI and Copilot CLI speak it themselves; Codex and Claude have adapters. One client instead of one runner per agent (A16). To be proven in prompt 07 |
 | Isolating parallel changes | **git worktrees** | built into git |
-| Terminal view | **Rich** | in use |
+| Interactive session | **Textual** | MIT, by the authors of Rich, supports Windows, has a test driver (`run_test`) and streaming Markdown. Checked 2026-12-24: 8.2.8 needs `rich>=14.2`, and we use 15.0 |
+| A ready-made agent terminal | not **Toad** | It is what we want to look like (Textual and ACP, by the author of Textual), but it is AGPL-3.0, needs Python 3.14 and does not run on Windows without WSL. Learn from its design; copy no code, since we are MIT |
+| Other COBOL analysis | not now: **ProLeap parser** (MIT), **cobol-rekt** (MIT) | Good, but both need Java. Useful to check our facts against. The ProLeap *analyzer* is AGPL: do not use it |
+| Large-scale refactoring, code property graphs | not **OpenRewrite** or **Joern** | Made for modern languages. OpenRewrite may help on the target side in prompt 12 |
+| Output of scripted commands | **Rich** | in use |
 | Running COBOL for comparison | **GnuCOBOL** | optional; does not cover CICS |
 | Database access and migrations | keep ours | small, finished and tested; replacing it is more work than keeping it |
 | COBOL and PowerBuilder resolvers, impact, traceability | **ours** | this is the product |
-| Python parser and resolver | keep, no further work | Python is not a legacy target |
+| Python as a source language | remove | not legacy (A15) |
 
-### Related projects
+### Related projects, and where we fit
 
-[Azure-Samples/Legacy-Modernization-Agents](https://github.com/Azure-Samples/Legacy-Modernization-Agents) (MIT, .NET) converts COBOL to Java or C# with a dependency graph, resume and token tracking. [cobol-modernization-agents](https://github.com/fabioalvesalmeida/cobol-modernization-agents) (Apache-2.0) extracts rules cited to source lines with human review. Study both before building M4 and M5.
+Checked 2026-12-24.
 
-They are close to this project, so it must earn its place through several legacy languages, choice of agent, independence from the target language, and user control over cost and impact.
+- **AWS Transform** (commercial, AWS) covers COBOL, PL/I and JCL. Since June 2026 it extracts business rules traced to source lines, groups them by business function and generates requirements and code.
+- [Legacy-Modernization-Agents](https://github.com/Azure-Samples/Legacy-Modernization-Agents) (Microsoft sample, MIT, .NET) converts COBOL to Java or C# with a dependency graph.
+- [cobol-rekt](https://github.com/avishek-sen-gupta/cobol-rekt) (MIT, Java) is a reverse-engineering toolkit for COBOL.
+- [cobol-modernization-agents](https://github.com/fabioalvesalmeida/cobol-modernization-agents) (Apache-2.0) extracts cited rules with human review.
+
+**Rules cited to source lines are therefore no longer special for COBOL.** What we did not find elsewhere in one open-source tool:
+
+1. It runs on the user's machine, with the agent they already have, and is not tied to a cloud.
+2. It covers languages the large vendors leave out. PowerBuilder is the clearest case: its migration tools are commercial, and we found no open one.
+3. One view across languages, for example a PowerBuilder client that calls PL/SQL.
+
+COBOL proves the quality, because public samples exist. PowerBuilder is where this project can lead.
 
 ## 13. Decisions
 
@@ -450,10 +555,17 @@ They are close to this project, so it must earn its place through several legacy
 | A3 | SQLite is the source of truth, relate is an export. **Replaces D2** | removes cross-database consistency work | path queries need care to stay fast |
 | A4 | **LangGraph runs the workflow. Replaces the custom work queue** | parallel steps, retries, checkpoints and approvals already exist and are tested | about 40 installed packages including its dependencies; tracing must be switched off |
 | A5 | Rules are structured records with ids | traceability and coverage | stricter spec format; existing specs need conversion |
-| A6 | Human approval through the CLI only | clear accountability | an extra step |
+| A6 | Only a person approves, in the session or with `approve`; never an MCP tool | clear accountability | an extra step |
 | A7 | Host adapters return a change plan | safe, testable, reversible | a small abstraction |
 | A9 | User control (stage, cost, impact) comes before conversion | it is the main reason to use the product | conversion arrives later |
-| A8 | COBOL first, then PowerBuilder | COBOL has public sample applications to measure against | other languages wait |
+| A10 | **The session is the product; commands are for scripts. Replaces the command list as the main interface** | users want to ask, start, watch and approve in one place | a UI to maintain; Textual is a new dependency |
+| A11 | The session engine emits events and knows no UI | the terminal, tests and a later web view share it | one more layer |
+| A12 | One spec system: the workflow's tables | today two exist and disagree | older Markdown specs are not imported; they stay on disk |
+| A13 | The Guide is a coding agent with read-only tools that can propose, not act | conversation without API keys; no accidental cost or approval | the answer speed is the agent's |
+| A14 | Code orchestrates, agents reason. No Orchestrator agent | ordering, retries and limits must be predictable | less flexible than a model that plans |
+| A15 | Only legacy languages are parsed. Python support is removed | it is not legacy, and it costs about 1,200 lines and shapes the design | tests need other samples, and CI must build grammars |
+| A16 | One protocol (ACP) to talk to agents, instead of a runner for each | far less code of our own; Kiro is supported natively | a young protocol; read-only access must be proven per agent. The Claude Code runner stays until then |
+| A8 | COBOL first, then PowerBuilder | COBOL has public sample applications to measure against; PowerBuilder is where fewest others are | other languages wait |
 
 ## 14. Main risks
 
@@ -462,6 +574,10 @@ They are close to this project, so it must earn its place through several legacy
 | Plausible but wrong specs | citations, independent Reviewer, human approval, visible confidence |
 | Grammar gaps on real dialects | partial-parse reporting, measured recall, fixtures contributed by users |
 | Scope is large for one maintainer | one language end to end before widening; see roadmap |
+| The session becomes the new boilerplate | it holds no logic; the import test and a line budget per prompt (`docs/kiro/`) keep it small |
+| Too much is built before anyone knows it helps | prompt 09 compares it with a plain coding agent before stages 2 to 5 are built |
 | Agent command-line options change | one small runner per agent, contract tests, `doctor` |
 | Host configuration formats change | small adapters, contract tests, `doctor` |
-| `relate-db` stalls | it is optional after A3 |
+| Anthropic's terms | Its documentation does not permit third-party developers to offer Claude.ai login, or to route requests through users' subscription plans; users may sign in to the unmodified Claude Code themselves. We never touch credentials, we document API keys as the way to use Claude, and **the maintainer asks Anthropic before the first release** |
+| Grammars without a licence file | The PowerBuilder and VB6 grammars declare MIT in `package.json` but include no licence text or copyright line. Ask their authors to add it before we ship compiled copies |
+| `relate-db` stalls |
