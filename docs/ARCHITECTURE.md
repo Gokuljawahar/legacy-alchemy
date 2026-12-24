@@ -16,6 +16,19 @@ legacy source ──► facts (graph) ──► module specs ──► capabilit
 
 General code-graph tools stop at the graph. The difference here is the right-hand side: **a rule in the new system can be traced back to the legacy lines it came from.**
 
+### What counts as legacy
+
+A language belongs here when **business applications still run on it, few people can still maintain it, and the owners want to move off it.** Python, Java and C#/.NET do not qualify. They are what we migrate *to*, never what we parse.
+
+| Tier | Languages | Why, and what stands in the way |
+|---|---|---|
+| **1. Now** | COBOL with copybooks, embedded SQL and CICS, and **JCL**; PowerBuilder with DataWindow | The largest legacy base, and one that few open tools serve. JCL says which programs run, in what order, on which files, so a mainframe system cannot be understood without it. It has a grammar but no query yet. |
+| **2. Next** | PL/SQL, VB6 | Contributor pull requests #43 and #44 exist. |
+| **3. When the grammar allows** | RPG with CL and DDS (IBM i), PL/I | RPG is wanted: 88% of the shops in Fortra's 2026 IBM i survey use it. But the only open grammar we found leaves 18.6% of lines in error, so the work starts there. |
+| **Welcome as contributions** | Delphi, Progress ABL, ABAP, HLASM, Fortran, Ada, ColdFusion | Not in the catalog until someone brings a query and fixtures. |
+
+A language is listed in the product only when it works. A tier 3 language is not started while a tier 1 language is unfinished.
+
 ### Goals
 
 1. Facts come from parsers, never from a model.
@@ -40,7 +53,9 @@ Checked against `main` at tag `pre-architecture-reset` (2026-12-24).
 
 | Area | Today | Consequence |
 |---|---|---|
-| Facts | One model, one parser engine, resolvers for COBOL, PowerBuilder and Python, all stored in SQLite. | **Keep.** This is the solid part. |
+| Facts | One model, one parser engine, resolvers for COBOL and PowerBuilder, all stored in SQLite. | **Keep.** This is the solid part. |
+| Python as a source language | Its own parser, resolver and import rules: about 1,200 lines. Much of the test suite uses Python files as samples, partly because CI can parse nothing else. | Remove (A15). |
+| Catalog | 19 languages listed, 2 usable. | List only what works or is being worked on (section 1). |
 | Graph | SQLite answers every product read. Relate is a copy, rebuilt on demand for Cypher. | Keep (A3). Nothing depends on Relate except `la_graph_cypher`. |
 | Multi-agent | LangGraph runs Analyst and Reviewer agents in parallel, with resume and approval (`workflow/specs.py`). | Works, but hard to notice: it is reached only through `run`, and shows nothing until it ends. |
 | Specs | **Two systems that do not share data.** `run` saves reviewed specs in the `specs` tables. `analyze`, `status`, `spec list` and the `la_spec_*` tools use the older `agents/` pipeline: Markdown files and the `modules` table. | After a successful `run`, `spec list` prints "No specs generated yet". Remove the older one first (section 7). |
@@ -105,7 +120,7 @@ src/legacy_alchemy/
   core/  contracts/  parsers/  languages/  graph/  store/  cypher/     as today
   services/      indexing.py  query.py  specs.py  estimate.py
   workflow/      stages/ (specs, then capabilities, design, plan, migrate)
-                 runners/ (claude, kiro, fake)  events.py  context.py  lock.py
+                 runners/ (claude, acp, fake)  events.py  context.py  lock.py
   session/       engine.py  commands.py  guide.py
   tui/           app.py  widgets/
   resources/     agents/*.md  agents/lenses/*.md
@@ -117,7 +132,7 @@ removed:         agents/orchestrator.py  agents/archaeologist.py  agents/spec_wr
 
 ## 4. Domain model (the IR)
 
-All languages produce the same intermediate representation. It must fit a COBOL paragraph and a PowerBuilder event as naturally as a Python method.
+All languages produce the same intermediate representation. It must fit a COBOL paragraph and a PowerBuilder event as naturally as a JCL step.
 
 **Nodes**
 
@@ -156,7 +171,7 @@ scan ──► parse (parallel, per file) ──► resolve (whole project) ─�
 
 1. **Scan** walks the source root, applies `.legacyignore`, hashes files, and detects language by extension, then by content for shared extensions.
 2. **Parse** is a pure function `(path, text) → ParsedFile`. It never raises on bad input; it returns diagnostics. Unchanged hashes are skipped.
-3. **Resolve** is pure. A generic resolver handles names and scopes. Languages with their own binding rules supply a strategy: Python has one today, COBOL needs `COPY` and dynamic `CALL`, PowerBuilder needs ancestor lookup.
+3. **Resolve** is pure. A generic resolver handles names and scopes. Languages with their own binding rules supply a strategy: COBOL needs `COPY` and dynamic `CALL`, PowerBuilder needs ancestor lookup.
 4. **Persist** replaces the affected rows in one SQLite transaction. A crash leaves the old index or the new one, never a mixture.
 5. **Stale marking** flags specs whose source, or whose direct dependencies' specs, changed.
 
@@ -169,7 +184,7 @@ scan ──► parse (parallel, per file) ──► resolve (whole project) ─�
 | Data access, includes, call scope | Resolution labels and reason codes |
 | COBOL and PowerBuilder support | Conformance suite and mutation checks |
 
-`core/model.py` becomes the only model. A single `QueryDrivenParser` serves every tree-sitter language. The Python `ast` parser stays, since it is more precise. Then `parsing.py`, `resolver.py` and `graph/legacy.py` are deleted.
+`core/model.py` becomes the only model. A single `QueryDrivenParser` serves every tree-sitter language. Then `parsing.py`, `resolver.py` and `graph/legacy.py` are deleted.
 
 As built (tasks 5 and 6): the engine is `parsers/query_driven.py`, and `parsers/languages/catalog_languages.py` registers one parser per catalog language that has a query file. They move to `languages/` with task 12. Each file gets a `module` unit whose qualified name is its path. A capture `@variable` on the name node marks a target written as a data name (`CALL WS-PGM`). The grammar and query load when the parser is created, so `parse_file` reads only its arguments. Differences from `parsing.py`, each with its reason, are in `docs/analysis/parser-comparison.md`.
 
@@ -283,7 +298,7 @@ There is no "Orchestrator" agent. Deciding which module comes next is graph orde
 
 The Guide answers questions in the session. It is a normal coding agent process with our MCP server attached and only read-only tools allowed.
 
-- Each user message is one call, resumed by session id, so the agent keeps the conversation. Its output is streamed to the screen.
+- The session talks to it over the Agent Client Protocol (A16). The agent keeps the conversation, and its answer is streamed to the screen.
 - For code questions it calls `la_` tools and cites `path:line`. It never answers from memory about the user's code.
 - It cannot start work. It may call `la_propose` with a command such as `/specs src/billing`. The session shows the proposal, and only the user's confirmation runs it.
 - A lens (security, database and so on) is added to its prompt when the user picks one or the question matches its keywords.
@@ -501,20 +516,35 @@ Rule: **write only what is specific to understanding and migrating legacy code.*
 | Ordering, cycles, paths | **NetworkX** | in use since task 10 (`services/query.py`); no own ordering code is left |
 | Tables and columns in SQL | **sqlglot** | in use since task 14 for embedded SELECT and INSERT text (`parsers/query_driven.sql_tables`). Host variables such as `:WS-ID` are rewritten first and `SELECT ... INTO` targets removed; a statement it cannot read gives a warning and no tables. COBOL `EXEC SQL` tables still come from the grammar |
 | Parsing | **tree-sitter** | in use |
-| Ready-made grammars | **tree-sitter-language-pack**, per language | includes `abl`, `ada`, `fortran`, `pascal` and `vb`. Its COBOL grammar failed on a CICS and SQL sample that our pinned grammar parsed without errors, so COBOL keeps ours, as prebuilt wheels |
+| Ready-made grammars | **tree-sitter-language-pack** (MIT, prebuilt wheels), per language | Checked 2026-12-24 at 426 grammars: it has `abl`, `ada`, `cfml`, `fortran` and `pascal`. It has no PowerBuilder, PL/SQL, VB6, RPG or JCL (`vb` is VB.NET). Its COBOL grammar failed on a CICS and SQL sample that ours parsed, so COBOL keeps ours |
+| Talking to coding agents | **Agent Client Protocol**, with its Python SDK `agent-client-protocol` (Apache-2.0) | An open protocol for driving coding agents: sessions, streamed answers, MCP servers, permission requests. Kiro CLI, Gemini CLI and Copilot CLI speak it themselves; Codex and Claude have adapters. One client instead of one runner per agent (A16). To be proven in prompt 07 |
 | Isolating parallel changes | **git worktrees** | built into git |
 | Interactive session | **Textual** | MIT, by the authors of Rich, supports Windows, has a test driver (`run_test`) and streaming Markdown. Checked 2026-12-24: 8.2.8 needs `rich>=14.2`, and we use 15.0 |
+| A ready-made agent terminal | not **Toad** | It is what we want to look like (Textual and ACP, by the author of Textual), but it is AGPL-3.0, needs Python 3.14 and does not run on Windows without WSL. Learn from its design; copy no code, since we are MIT |
+| Other COBOL analysis | not now: **ProLeap parser** (MIT), **cobol-rekt** (MIT) | Good, but both need Java. Useful to check our facts against. The ProLeap *analyzer* is AGPL: do not use it |
+| Large-scale refactoring, code property graphs | not **OpenRewrite** or **Joern** | Made for modern languages. OpenRewrite may help on the target side in prompt 12 |
 | Output of scripted commands | **Rich** | in use |
 | Running COBOL for comparison | **GnuCOBOL** | optional; does not cover CICS |
 | Database access and migrations | keep ours | small, finished and tested; replacing it is more work than keeping it |
 | COBOL and PowerBuilder resolvers, impact, traceability | **ours** | this is the product |
-| Python parser and resolver | keep, no further work | Python is not a legacy target |
+| Python as a source language | remove | not legacy (A15) |
 
-### Related projects
+### Related projects, and where we fit
 
-[Azure-Samples/Legacy-Modernization-Agents](https://github.com/Azure-Samples/Legacy-Modernization-Agents) (MIT, .NET) converts COBOL to Java or C# with a dependency graph, resume and token tracking. [cobol-modernization-agents](https://github.com/fabioalvesalmeida/cobol-modernization-agents) (Apache-2.0) extracts rules cited to source lines with human review. Study both before building M4 and M5.
+Checked 2026-12-24.
 
-They are close to this project, so it must earn its place through several legacy languages, choice of agent, independence from the target language, and user control over cost and impact.
+- **AWS Transform** (commercial, AWS) covers COBOL, PL/I and JCL. Since June 2026 it extracts business rules traced to source lines, groups them by business function and generates requirements and code.
+- [Legacy-Modernization-Agents](https://github.com/Azure-Samples/Legacy-Modernization-Agents) (Microsoft sample, MIT, .NET) converts COBOL to Java or C# with a dependency graph.
+- [cobol-rekt](https://github.com/avishek-sen-gupta/cobol-rekt) (MIT, Java) is a reverse-engineering toolkit for COBOL.
+- [cobol-modernization-agents](https://github.com/fabioalvesalmeida/cobol-modernization-agents) (Apache-2.0) extracts cited rules with human review.
+
+**Rules cited to source lines are therefore no longer special for COBOL.** What we did not find elsewhere in one open-source tool:
+
+1. It runs on the user's machine, with the agent they already have, and is not tied to a cloud.
+2. It covers languages the large vendors leave out. PowerBuilder is the clearest case: its migration tools are commercial, and we found no open one.
+3. One view across languages, for example a PowerBuilder client that calls PL/SQL.
+
+COBOL proves the quality, because public samples exist. PowerBuilder is where this project can lead.
 
 ## 13. Decisions
 
@@ -533,7 +563,9 @@ They are close to this project, so it must earn its place through several legacy
 | A12 | One spec system: the workflow's tables | today two exist and disagree | older Markdown specs are not imported; they stay on disk |
 | A13 | The Guide is a coding agent with read-only tools that can propose, not act | conversation without API keys; no accidental cost or approval | the answer speed is the agent's |
 | A14 | Code orchestrates, agents reason. No Orchestrator agent | ordering, retries and limits must be predictable | less flexible than a model that plans |
-| A8 | COBOL first, then PowerBuilder | COBOL has public sample applications to measure against | other languages wait |
+| A15 | Only legacy languages are parsed. Python support is removed | it is not legacy, and it costs about 1,200 lines and shapes the design | tests need other samples, and CI must build grammars |
+| A16 | One protocol (ACP) to talk to agents, instead of a runner for each | far less code of our own; Kiro is supported natively | a young protocol; read-only access must be proven per agent. The Claude Code runner stays until then |
+| A8 | COBOL first, then PowerBuilder | COBOL has public sample applications to measure against; PowerBuilder is where fewest others are | other languages wait |
 
 ## 14. Main risks
 
@@ -546,4 +578,6 @@ They are close to this project, so it must earn its place through several legacy
 | Too much is built before anyone knows it helps | prompt 09 compares it with a plain coding agent before stages 2 to 5 are built |
 | Agent command-line options change | one small runner per agent, contract tests, `doctor` |
 | Host configuration formats change | small adapters, contract tests, `doctor` |
-| `relate-db` stalls | it is optional after A3 |
+| Anthropic's terms | Its documentation does not permit third-party developers to offer Claude.ai login, or to route requests through users' subscription plans; users may sign in to the unmodified Claude Code themselves. We never touch credentials, we document API keys as the way to use Claude, and **the maintainer asks Anthropic before the first release** |
+| Grammars without a licence file | The PowerBuilder and VB6 grammars declare MIT in `package.json` but include no licence text or copyright line. Ask their authors to add it before we ship compiled copies |
+| `relate-db` stalls |

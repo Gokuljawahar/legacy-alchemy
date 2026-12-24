@@ -9,6 +9,7 @@
 1. **Write down what the agent may do, and stop for my approval.** This is the first agent that writes files and runs commands. Include: the worktree, allowed tools and commands, network access, time and cost limits, and what is blocked.
 2. Migrator: works on one approved task, in its own git worktree of the **target** repository. The legacy source is read-only for it.
 3. Code checks after it finishes: only files in the task's scope changed, it builds, lint passes. A change outside the scope fails the task.
+   Use the target language's own tools for this (Maven or Gradle, its formatter, its test runner).
 4. Verifier: a different agent run, which did not see the Migrator's reasoning. It writes tests from the rules and their citations, not from the new code. A failed test goes back to the Migrator with the output, twice at most, then to the user.
 5. The result states its evidence level (V1 to V4, section 8). Never claim more than was run.
 6. Gate: the diff, the tests per rule, the evidence level. After acceptance the branch stays for the user to merge. **We never merge or push.**

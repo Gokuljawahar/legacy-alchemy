@@ -14,6 +14,7 @@ Design: #[[file:docs/ARCHITECTURE.md]]. This spec replaces tasks T7 to T21 of `l
 4. Every edge SHALL carry a line, a resolution label and a reason code.
 5. WHEN files are unchanged, re-analysis SHALL NOT parse them again.
 6. IF the process dies during indexing, THEN the store SHALL hold either the complete old index or the complete new one.
+7. The product SHALL parse legacy languages only (ARCHITECTURE.md section 1). Python, Java and .NET are migration targets, not sources.
 
 ## R3 Queries
 1. Product reads SHALL use SQLite only.

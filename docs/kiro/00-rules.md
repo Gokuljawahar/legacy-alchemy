@@ -19,6 +19,18 @@ Read `AGENTS.md`, then sections 2, 3 and 8 to 10 of `docs/ARCHITECTURE.md`. Then
 - Do only what the prompt says. Put other ideas in the pull request under "Not done".
 - If the prompt or the architecture does not match the code, stop and tell me. Do not work around it.
 
+## Do not reinvent
+
+Before you write anything general (a parser, client, protocol, queue, widget, diff, retry, cache), search the internet and PyPI for a maintained library. In the plan, show a short table: name, licence, last release, Windows support, and why you use it or not. Section 12 of the architecture lists what we already checked.
+
+- Allowed licences for dependencies: MIT, BSD, ISC, Apache-2.0. Copy no code from GPL or AGPL projects.
+- A new dependency needs my OK. Code we do not have to maintain is usually worth it.
+- We write only what nobody else has: legacy language queries, their resolvers, traceable rules, and the workflow around them.
+
+## Only legacy languages
+
+Python, Java and .NET are never source languages. Do not add support, samples or tests for them as input.
+
 ## Keep it small
 
 This project has too much code for what it does. So:

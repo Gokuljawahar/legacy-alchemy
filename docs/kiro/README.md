@@ -14,7 +14,7 @@ Each numbered file is one Kiro session and one pull request. They follow the rev
 3. Do the "Try it yourself" part of the prompt by hand. If it does not work, do not merge.
 4. Merge, tick the box below, then start the next one.
 
-Go in order. Do not run two at once unless the table says so.
+Go in order, one at a time. 02b is three pull requests.
 
 ## Work order
 
@@ -22,7 +22,8 @@ Go in order. Do not run two at once unless the table says so.
 |---|---|---|---|
 | [ ] | [01 One spec system](01-one-spec-system.md) | `run` results show up in `status` and `spec list` | – |
 | [ ] | [02 Remove the old pipeline](02-remove-old-pipeline.md) | about 1,500 fewer lines, one way to do each thing | 01 |
-| [ ] | [03 Workflow events](03-workflow-events.md) | the multi-agent run reports live what it does | 02 |
+| [ ] | [02b Only legacy languages](02b-legacy-only.md) | Python removed, JCL added, CI tests the real parsers | 02 |
+| [ ] | [03 Workflow events](03-workflow-events.md) | the multi-agent run reports live what it does | 02b |
 | [ ] | [04 Session engine](04-session-engine.md) | commands in, events out, no UI yet | 03 |
 | [ ] | [05 Terminal session](05-terminal-session.md) | `legacy-alchemy` opens an interactive session | 04 |
 | [ ] | [06 Agents in the session](06-agents-in-the-session.md) | start, watch, stop and approve agents on screen | 05 |
@@ -33,7 +34,7 @@ Go in order. Do not run two at once unless the table says so.
 | [ ] | [10 Capabilities](10-capabilities.md) | specs grouped by business function | 09 |
 | [ ] | [11 Design and plan](11-design-and-plan.md) | target architecture and approved tasks | 10 |
 | [ ] | [12 Migrate and verify](12-migrate-and-verify.md) | one COBOL program becomes tested Java | 11 |
-| [ ] | [13 Kiro runner](13-kiro-runner.md) | the agents can be Kiro instead of Claude Code | 07 |
+| [ ] | [13 Any agent](13-any-agent.md) | Kiro and others can also write and review specs | 07 |
 | [ ] | [14 Grammars and release](14-grammars-and-release.md) | installs in minutes, first PyPI release | 09 |
 
 After 07 you have the product you described: a session like Claude Code with several agents behind it. After 12 it modernizes code. 13 and 14 can be done any time after what they need.

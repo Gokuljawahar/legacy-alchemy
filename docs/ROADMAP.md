@@ -5,10 +5,10 @@ Each milestone is releasable. A milestone is finished when its exit test passes,
 | Milestone | Result | Exit test |
 |---|---|---|
 | **M0 Foundation** | Works on Linux, macOS and Windows; CI; open-source basics | CI green on all three; a new contributor can install and run the tests from the README |
-| **M1 One core** | One parser stack, one store | COBOL, PowerBuilder and Python pass the same conformance suite; the old modules are deleted |
-| **M2 Session** (prompts 01 to 08) | One spec system, the old pipeline removed, an interactive session with visible agents, chat, and cost control | in one session, a user asks a question and gets a cited answer, runs parallel agents, stops and continues them, and approves the specs; the spending limit holds |
+| **M1 One core** | One parser stack, one store | COBOL and PowerBuilder pass the same conformance suite; the old modules are deleted |
+| **M2 Session** (prompts 01 to 08) | One spec system, the old pipeline and Python support removed, JCL added, an interactive session with visible agents, chat, and cost control | in one session, a user asks a question and gets a cited answer, runs parallel agents, stops and continues them, and approves the specs; the spending limit holds |
 | **M3 Proof** (09) | The same COBOL sample with a plain coding agent and with Legacy Alchemy | published comparison of rules found, errors, cost and time, whatever the result |
-| **M4 First release** (13, 14; `0.2`) | prebuilt grammars, `doctor`, Kiro as an agent | a stranger installs it and gets a correct answer about a COBOL sample within five minutes |
+| **M4 First release** (13, 14; `0.2`) | prebuilt grammars, `doctor`, more agents | a stranger installs it and gets a correct answer about a COBOL sample within five minutes |
 | **M5 Capabilities and plan** (10, 11; `0.3`) | capabilities, target design, tasks | every rule in the sample belongs to a capability or is excluded with a reason |
 | **M6 Migration** (12; `0.4`) | Migrator and Verifier | one COBOL program migrated to Java at level V2 or higher, with the full trace published |
 | **1.0** | Stable CLI, MCP and spec formats | used on at least one application the maintainers did not choose |

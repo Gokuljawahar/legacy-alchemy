@@ -11,6 +11,7 @@ This prompt adds almost no product code. It prepares a fair test that the mainta
 - **A:** plain Claude Code in the source folder, with one good prompt asking for the same spec format. Write that prompt as well as you can. A weak opponent proves nothing.
 - **B:** Legacy Alchemy `/specs`.
 - Same model, three runs each.
+- **A second, smaller sample in PowerBuilder**, from the PFC project already used in `docs/BENCHMARKS.md`: 3 connected objects. Large vendors already serve COBOL, so this shows whether we help where they do not.
 
 ## Measure
 
