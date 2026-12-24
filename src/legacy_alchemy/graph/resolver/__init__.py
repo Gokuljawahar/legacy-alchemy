@@ -4,10 +4,9 @@
 file access. The builder (T8) persists its result; agents never call it.
 
 Pipeline: index nodes (stable `path::qualified_name` ids) -> DEFINES edges ->
-then one strategy per language (`strategy.py`): Python resolves imports,
-bases and calls (T5 rules); COBOL PERFORM, CALL and COPY; PowerBuilder
-ancestors, events and member calls. Output order follows the input file order,
-then source order, so the same input gives byte-identical output.
+then one strategy per language (`strategy.py`): COBOL PERFORM, CALL and COPY;
+PowerBuilder ancestors, events and member calls. Output order follows the input
+file order, then source order, so the same input gives byte-identical output.
 """
 
 from __future__ import annotations
@@ -27,7 +26,6 @@ from legacy_alchemy.graph.resolver.model import (
     weakest,
 )
 from legacy_alchemy.graph.resolver.powerbuilder import PowerBuilderStrategy
-from legacy_alchemy.graph.resolver.python import PythonStrategy
 from legacy_alchemy.graph.resolver.strategy import ResolverStrategy, StrategyResult
 from legacy_alchemy.parsers.base import ParsedProject
 
@@ -50,9 +48,8 @@ __all__ = [
 ]
 
 
-#: Run in this order; Python first keeps its output identical to T5's.
+#: Run in this order.
 STRATEGIES: tuple[ResolverStrategy, ...] = (
-    PythonStrategy(),
     CobolStrategy(),
     PowerBuilderStrategy(),
 )

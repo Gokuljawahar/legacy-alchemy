@@ -9,6 +9,10 @@ description: Legacy Alchemy is available as an MCP server in this workspace. Use
 Legacy Alchemy parses code and builds a code graph in plain Python. It never
 calls an LLM: **you write the specs**, from the context its tools return.
 
+It parses legacy languages only: COBOL with copybooks and PowerBuilder today.
+Python, Java and C# are not legacy languages; `la_analyze` lists Python files
+under `not_a_legacy_language` and does not index them.
+
 ## Available tools
 
 | Tool | What it does |
@@ -26,7 +30,7 @@ calls an LLM: **you write the specs**, from the context its tools return.
 | `la_graph_symbols` | Functions/classes/methods in a file with line ranges, callees and callers (`directory`, `relative_path`) |
 | `la_read_source` | Read source lines or one symbol, to ground claims in code (`directory`, `relative_path`, `start_line`, `end_line`, `symbol`) |
 | `la_search` | Find units by name, and specs by purpose or rule statement (`directory`, `query`, `limit`) |
-| `la_graph_cypher` | Read-only Cypher over File/Symbol nodes and IMPORTS/DEFINES/CALLS edges (`directory`, `statement`, `params`) |
+| `la_graph_cypher` | Read-only Cypher over File/Symbol nodes and DEFINES/INCLUDES/CALLS edges (`directory`, `statement`, `params`) |
 
 ## Workflow
 

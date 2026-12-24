@@ -34,82 +34,24 @@ class Mutation:
 
 
 MUTATIONS = [
+    # -- every language ----------------------------------------------------
     Mutation(
-        "ambiguous bare name: pick the first candidate instead of refusing",
-        "calls.py",
-        """            if len(defs) > 1:
-                return TUnresolved(
-                    "ambiguous-name", text, tuple(sorted(n.node_id for n in defs))
-                )""",
-        """            if len(defs) > 1:
-                return TNode(defs[0], "heuristic", "unique-name")""",
-    ),
-    Mutation(
-        "ambiguous method: pick the first instead of refusing",
-        "calls.py",
-        """            if len(methods) > 1:
-                return TUnresolved(
-                    "ambiguous-method", text, tuple(sorted(n.node_id for n in methods))
-                )""",
-        """            if len(methods) > 1:
-                return TNode(methods[0], "heuristic", "unique-method-name")""",
-    ),
-    Mutation(
-        "unique method name labelled exact",
-        "calls.py",
-        'return TNode(methods[0], "heuristic", "unique-method-name")',
-        'return TNode(methods[0], "exact", "unique-method-name")',
-    ),
-    Mutation(
-        "class scope visible from methods",
+        "a name defined twice in one file: both get the same node id",
         "index.py",
-        '            if cur.kind != "class":\n                scopes.append(cur)',
-        "            scopes.append(cur)",
+        "            count = seen.get(entity.qualified_name, 0) + 1\n",
+        "            count = 1\n",
     ),
     Mutation(
-        "star-import match labelled exact",
-        "calls.py",
-        'label, reason = fold(only.label, only.reason, "heuristic", "star-import")',
-        'label, reason = fold(only.label, only.reason, "exact", "star-import")',
+        "a call attributed to the first definition, not the one containing it",
+        "index.py",
+        "        pool = containing or candidates\n",
+        "        pool = candidates\n",
     ),
     Mutation(
-        "local module shadowing the stdlib labelled exact",
-        "imports.py",
-        'path, found.package_dir, dotted, "heuristic", "shadows-stdlib"',
-        'path, found.package_dir, dotted, "exact", "module"',
-    ),
-    Mutation(
-        "name missing from a partial module reported as undefined",
-        "imports.py",
-        'return TUnresolved("partial-module", ref)',
-        'return TUnresolved("name-not-in-module", ref)',
-    ),
-    Mutation(
-        "two bases treated as single inheritance (exact)",
-        "calls.py",
-        '"heuristic" if multi else "exact",\n                        "mro-approx" if '
-        'multi else "inherited",',
-        '"exact",\n                        "inherited",',
-    ),
-    Mutation(
-        "self call stays exact although a subclass overrides the method",
-        "calls.py",
-        "        over = self.overriders(cls, name)\n",
-        "        over: list[Node] = []\n",
-    ),
-    Mutation(
-        "overrides only looked for in direct subclasses",
-        "calls.py",
-        "            queue.extend(index.get(sub.node_id, []))\n",
-        "",
-    ),
-    Mutation(
-        "ambiguous module: take the first root instead of refusing",
-        "imports.py",
-        """    if len(found.paths) > 1:
-        return TUnresolved("ambiguous-module", dotted, found.paths)""",
-        """    if len(found.paths) > 1:
-        found = type(found)(found.paths[:1], found.package_dir)""",
+        "a partial file's nodes marked parsed",
+        "index.py",
+        '            if f.status == "partial"\n',
+        "            if False\n",
     ),
     # -- COBOL (task 7) ------------------------------------------------------
     Mutation(

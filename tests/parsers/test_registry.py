@@ -69,18 +69,23 @@ def isolated(package: str | None) -> ParserRegistry:
 # --- default registry ---------------------------------------------------------
 
 
-def test_default_registry_has_python() -> None:
-    parser = get_parser_for("pkg/mod.py")
-    assert parser is not None and parser.language == "python"
-    assert get_parser("python") is parser
-    # Python has its own parser; every catalog language with a query file gets
-    # a QueryDrivenParser (task 6).
-    assert [p.language for p in all_parsers()] == ["cobol", "powerbuilder", "python"]
+def test_default_registry_has_the_catalog_languages() -> None:
+    parser = get_parser_for("app/prog.cbl")
+    assert parser is not None and parser.language == "cobol"
+    assert get_parser("cobol") is parser
+    # Every catalog language with a query file gets a QueryDrivenParser
+    # (task 6). `testlang` is the tests' own language, added by conftest.
+    assert [p.language for p in all_parsers()] == [
+        "cobol",
+        "powerbuilder",
+        "testlang",
+    ]
+    assert get_parser_for("tool.py") is None  # Python is not a legacy language
 
 
 def test_suffix_lookup_is_case_insensitive_and_exact() -> None:
-    assert get_parser_for("A.PY") is get_parser_for("a.py")
-    assert get_parser_for("a.pyc") is None
+    assert get_parser_for("A.CBL") is get_parser_for("a.cbl")
+    assert get_parser_for("a.cblx") is None
     assert get_parser_for("Makefile") is None
     assert get_parser_for("script.js") is None
 

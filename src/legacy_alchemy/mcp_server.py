@@ -201,6 +201,8 @@ def la_analyze(
             "calls_not_connected": stats["calls_seen"] - stats["calls_resolved"],
             # their units are unknown, not absent
             "not_fully_parsed": partial,
+            # not indexed: Python and other languages that are not legacy
+            "not_a_legacy_language": sorted(report.not_legacy),
         },
         indent=2,
     )
@@ -426,7 +428,8 @@ def la_graph_stats(directory: str) -> str:
 @mcp.tool(
     description=(
         "Query the dependency graph for a specific file. "
-        "Find what a file imports and what files import it."
+        "Find the files a file calls or includes, and the files that call or "
+        "include it."
     )
 )
 def la_graph_query(
@@ -437,7 +440,7 @@ def la_graph_query(
     """Args:
     directory:     Absolute path to the initialised project root.
     relative_path: File path as shown in la_status (e.g. 'src/models.py').
-    direction:     'imports' | 'used_by' | 'both' (default).
+    direction:     'imports' (what it depends on) | 'used_by' | 'both' (default).
     """
     graph = _load_graph(directory)
     if graph is None:
@@ -515,7 +518,7 @@ def la_memory_get(directory: str, key: str) -> str:
 @mcp.tool(
     description=(
         "Run a read-only Cypher statement against the code knowledge graph. "
-        "Use MATCH patterns to explore files, symbols, and import relationships. "
+        "Use MATCH patterns to explore files, symbols, includes and calls. "
         "Always use $parameters, never string-interpolate values."
     )
 )
@@ -530,9 +533,9 @@ def la_graph_cypher(
         params:    JSON object of parameters, e.g. '{\"name\": \"models\"}'. Default: '{}'.
 
     Example statements:
-        MATCH (f:File {language: 'python'}) RETURN f.path, f.lines ORDER BY f.lines DESC LIMIT 10
+        MATCH (f:File {language: 'cobol'}) RETURN f.path, f.lines ORDER BY f.lines DESC LIMIT 10
         MATCH (f:File)-[:DEFINES]->(s:Symbol) WHERE s.name =~ '(?i).*auth.*' RETURN f.path, s.name
-        MATCH (f:File)<-[:IMPORTS]-(g:File) RETURN f.path, count(g) AS fan_in ORDER BY fan_in DESC LIMIT 5
+        MATCH (f:File)<-[:INCLUDES]-(g:File) RETURN f.path, count(g) AS fan_in ORDER BY fan_in DESC LIMIT 5
     """  # noqa: E501
     graph = _load_graph(directory)
     if graph is None:
@@ -566,41 +569,6 @@ def la_graph_find_feature(directory: str, keyword: str) -> str:
         results = graph.files_touching(keyword)
         return json.dumps(
             {"keyword": keyword, "count": len(results), "files": results}, indent=2
-        )
-    finally:
-        graph.close()
-
-
-@mcp.tool(
-    description=(
-        "Find the shortest import chain between two files. "
-        "Useful for tracing how a change in one module propagates to another."
-    )
-)
-def la_graph_import_chain(directory: str, from_path: str, to_path: str) -> str:
-    """Args:
-    directory: Absolute path to the initialised project root.
-    from_path: Source file relative path (as shown in la_status).
-    to_path:   Target file relative path.
-    """
-    graph = _load_graph(directory)
-    if graph is None:
-        return json.dumps({"error": "No graph found. Run la_analyze first."})
-    try:
-        chain = graph.import_chain(from_path, to_path)
-        if chain is None:
-            return json.dumps(
-                {"from": from_path, "to": to_path, "reachable": False, "chain": []}
-            )
-        return json.dumps(
-            {
-                "from": from_path,
-                "to": to_path,
-                "reachable": True,
-                "steps": len(chain) - 1,
-                "chain": chain,
-            },
-            indent=2,
         )
     finally:
         graph.close()
@@ -695,7 +663,6 @@ def la_graph_symbols(
             {
                 "file": relative_path,
                 "parse_error": meta["parse_error"] if meta else "",
-                "external_imports": meta["external_imports"] if meta else [],
                 "module_level_calls": graph.callees_of(relative_path),
                 "symbols": symbols,
             },

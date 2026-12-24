@@ -308,7 +308,7 @@ def test_an_old_project_still_opens_and_keeps_its_data(tmp_path: Path) -> None:
         }
         src = tmp_path / "src"
         src.mkdir()
-        (src / "a.py").write_text("def a():\n    return 1\n", encoding="utf-8")
+        (src / "a.tl").write_text("def a\n", encoding="utf-8")
         index_project(store, src, project_root=tmp_path)
     assert tables <= names(db, "table")  # nothing dropped
     with open_specs(db.parent) as views:

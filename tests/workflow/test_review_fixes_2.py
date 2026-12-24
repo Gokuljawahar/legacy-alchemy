@@ -24,8 +24,8 @@ pytestmark = pytest.mark.slow
 
 CHILD = Path(__file__).with_name("kill_child.py")
 STAND_IN = Path(__file__).with_name("stand_in_claude.py")
-ONE = {"p.py": "def p():\n    return 1\n"}
-THREE = {f"m{i}.py": f"def f{i}():\n    return {i}\n" for i in range(3)}
+ONE = {"p.tl": "def p\n# 1\n"}
+THREE = {f"m{i}.tl": f"def f{i}\n# {i}\n" for i in range(3)}
 
 
 def statuses(report: Any) -> dict[str, str]:
@@ -47,7 +47,7 @@ def test_max_calls_counts_calls_whose_process_was_killed(tmp_path: Path) -> None
     codes = []
     for _ in range(5):  # the process dies inside every agent call
         done = subprocess.run(
-            [sys.executable, str(CHILD), str(legacy), str(log), "every", "p.py"]
+            [sys.executable, str(CHILD), str(legacy), str(log), "every", "p.tl"]
             + [str(marker), "2"],
             capture_output=True,
             text=True,
@@ -209,19 +209,17 @@ def test_ctrl_c_stops_the_agents_and_starts_no_new_ones(tmp_path: Path) -> None:
 def test_approve_sees_a_change_in_a_given_file_no_rule_cites(tmp_path: Path) -> None:
     from legacy_alchemy.workflow.specs import approve_specs, run_specs
 
-    legacy = make_project(tmp_path)  # c.py and d.py are a call cycle
+    legacy = make_project(tmp_path)  # c.tl and d.tl are a call cycle
     opts, _ = options(legacy, agents())
     run_specs(opts)
     with open_store(legacy / "state.db", backup=False) as store:
-        spec = store.specs.for_module(1, "c.py")[-1]
-        assert {c.path for c in store.specs.citations(spec.id)} == {"c.py"}
-    (tmp_path / "src" / "d.py").write_text(
-        "import c\n\n\ndef d():\n    return 3\n", encoding="utf-8"
-    )
+        spec = store.specs.for_module(1, "c.tl")[-1]
+        assert {c.path for c in store.specs.citations(spec.id)} == {"c.tl"}
+    (tmp_path / "src" / "d.tl").write_text("def d\ncall c\n# 3\n", encoding="utf-8")
     report = approve_specs(opts, approve=True, author="a", reason="r")
     assert report.approval is not None
-    assert "c.py" in report.approval["stale"]
-    assert "c.py" not in report.approval["decided"]
+    assert "c.tl" in report.approval["stale"]
+    assert "c.tl" not in report.approval["decided"]
 
 
 def test_a_new_plan_redoes_a_spec_whose_given_file_changed(tmp_path: Path) -> None:
@@ -231,13 +229,11 @@ def test_a_new_plan_redoes_a_spec_whose_given_file_changed(tmp_path: Path) -> No
     opts, _ = options(legacy, agents())
     run_specs(opts)
     approve_specs(opts, approve=True, author="a", reason="r")
-    (tmp_path / "src" / "d.py").write_text(
-        "import c\n\n\ndef d():\n    return 3\n", encoding="utf-8"
-    )
+    (tmp_path / "src" / "d.tl").write_text("def d\ncall c\n# 3\n", encoding="utf-8")
     log: list[tuple[str, str]] = []
     again, _ = options(legacy, agents(log=log))
     run_specs(again)
-    assert "c.py" in {m for _r, m in log}
+    assert "c.tl" in {m for _r, m in log}
 
 
 def test_a_given_file_changed_during_the_call_is_not_saved(tmp_path: Path) -> None:
@@ -248,13 +244,11 @@ def test_a_given_file_changed_during_the_call_is_not_saved(tmp_path: Path) -> No
     changed: list[str] = []
 
     def analyst(module: str, request: RunRequest) -> None:
-        if module == "c.py" and not changed:
-            (src / "d.py").write_text(
-                "import c\n\n\ndef d():\n    return 4\n", encoding="utf-8"
-            )
+        if module == "c.tl" and not changed:
+            (src / "d.tl").write_text("def d\ncall c\n# 4\n", encoding="utf-8")
             changed.append(module)
 
     opts, _ = options(legacy, agents(analyst=analyst), workers=1)
     report = run_specs(opts)
-    assert report.modules["c.py"]["stale"] == 1
-    assert report.modules["c.py"]["status"] == "accepted"
+    assert report.modules["c.tl"]["stale"] == 1
+    assert report.modules["c.tl"]["status"] == "accepted"

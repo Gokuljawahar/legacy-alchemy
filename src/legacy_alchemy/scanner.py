@@ -27,7 +27,6 @@ IGNORE_FILE = ".legacyignore"
 # Languages outside the catalog. Python is parsed with ``ast``; the others are
 # inventoried (counted, hashed) but not parsed.
 EXTRA_LANGUAGES: dict[str, str] = {
-    ".py": "python",
     ".js": "javascript",
     ".ts": "typescript",
     ".java": "java",

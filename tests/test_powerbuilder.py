@@ -69,7 +69,7 @@ def test_detect_language_from_catalog() -> None:
     assert detect_language(Path("n_cst_app.SRU"), "") == "powerbuilder"
     assert detect_language(Path("d_orders.srd"), "") == "datawindow"
     assert detect_language(Path("prog.cbl"), "") == "cobol"
-    assert detect_language(Path("tool.py"), "") == "python"
+    assert detect_language(Path("tool.py"), "") is None  # not a legacy language
     assert detect_language(Path("notes.txt"), "") is None
 
 

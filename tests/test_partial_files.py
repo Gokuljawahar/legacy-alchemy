@@ -15,9 +15,9 @@ from legacy_alchemy.cli import main
 from legacy_alchemy.parsers.project import parse_project
 from legacy_alchemy.services.indexing import parse_problem
 from legacy_alchemy.services.query import open_query
-from tests.conftest import MODELS_PY, SERVICE_PY
+from tests.conftest import MODELS_TL, SERVICE_TL
 
-BROKEN = "import os\n\ndef broken(:\n    pass\n"
+BROKEN = "def broken\n! not valid\ndef after\n"
 
 
 @pytest.fixture
@@ -26,9 +26,9 @@ def project_with_broken_file(
 ) -> Path:
     src = tmp_path / "src"
     src.mkdir()
-    (src / "service.py").write_text(SERVICE_PY)
-    (src / "models.py").write_text(MODELS_PY)
-    (src / "test_broken.py").write_text(BROKEN)
+    (src / "service.tl").write_text(SERVICE_TL)
+    (src / "models.tl").write_text(MODELS_TL)
+    (src / "test_broken.tl").write_text(BROKEN)
     monkeypatch.chdir(tmp_path)
     assert runner.invoke(main, ["init", "--name", "demo"]).exit_code == 0
     result = runner.invoke(main, ["index", "src"])
@@ -42,18 +42,16 @@ def _partial(root: Path) -> dict[str, str]:
 
 
 def test_the_project_parser_reports_the_parse_problem(tmp_path: Path) -> None:
-    (tmp_path / "bad.py").write_text(BROKEN, encoding="utf-8", newline="\n")
-    (tmp_path / "good.py").write_text(
-        "def f():\n    return 1\n", encoding="utf-8", newline="\n"
-    )
+    (tmp_path / "bad.tl").write_text(BROKEN, encoding="utf-8", newline="\n")
+    (tmp_path / "good.tl").write_text("def f\n", encoding="utf-8", newline="\n")
     files = {f.path: f for f in parse_project(tmp_path).files}
-    assert parse_problem(files["bad.py"].diagnostics) == "SyntaxError at line 3"
-    assert parse_problem(files["good.py"].diagnostics) == ""
+    assert parse_problem(files["bad.tl"].diagnostics) == "parse errors on 1 line(s)"
+    assert parse_problem(files["good.tl"].diagnostics) == ""
 
 
 def test_index_records_the_partial_file(project_with_broken_file: Path) -> None:
     assert _partial(project_with_broken_file) == {
-        "test_broken.py": "SyntaxError at line 3"
+        "test_broken.tl": "parse errors on 1 line(s)"
     }
 
 
@@ -62,18 +60,18 @@ def test_index_says_the_units_are_unknown_not_absent(
 ) -> None:
     src = tmp_path / "src"
     src.mkdir()
-    (src / "test_broken.py").write_text(BROKEN)
+    (src / "test_broken.tl").write_text(BROKEN)
     monkeypatch.chdir(tmp_path)
     runner.invoke(main, ["init"])
     out = " ".join(runner.invoke(main, ["index", "src"]).output.split())
     assert "1 file(s) not fully parsed" in out
     assert "unknown, not absent" in out
-    assert "test_broken.py SyntaxError at line 3" in out
+    assert "test_broken.tl parse errors on 1 line(s)" in out
 
 
 def test_la_analyze_reports_the_partial_file(project_with_broken_file: Path) -> None:
     out = json.loads(m.la_analyze(str(project_with_broken_file), source="src"))
-    assert out["not_fully_parsed"] == {"test_broken.py": "SyntaxError at line 3"}
+    assert out["not_fully_parsed"] == {"test_broken.tl": "parse errors on 1 line(s)"}
 
 
 def test_a_clean_project_reports_none(
@@ -87,9 +85,7 @@ def test_a_clean_project_reports_none(
 def test_the_problem_goes_away_once_the_file_is_fixed(
     project_with_broken_file: Path, runner: CliRunner
 ) -> None:
-    (project_with_broken_file / "src" / "test_broken.py").write_text(
-        "def test_ok():\n    assert True\n"
-    )
+    (project_with_broken_file / "src" / "test_broken.tl").write_text("def test_ok\n")
     assert runner.invoke(main, ["index", "src"]).exit_code == 0
     assert _partial(project_with_broken_file) == {}
 
@@ -97,6 +93,69 @@ def test_the_problem_goes_away_once_the_file_is_fixed(
 def test_a_deleted_broken_file_loses_its_problem(
     project_with_broken_file: Path, runner: CliRunner
 ) -> None:
-    (project_with_broken_file / "src" / "test_broken.py").unlink()
+    (project_with_broken_file / "src" / "test_broken.tl").unlink()
     assert runner.invoke(main, ["index", "src"]).exit_code == 0
     assert _partial(project_with_broken_file) == {}
+
+
+# --- Python is not a legacy language (prompt 02b) ---------------------------
+
+
+def test_python_files_are_not_indexed_and_the_output_says_why(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, runner: CliRunner
+) -> None:
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "a.tl").write_text("def a\n", encoding="utf-8")
+    (src / "tool.py").write_text("def tool():\n    pass\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert runner.invoke(main, ["init"]).exit_code == 0
+    out = " ".join(runner.invoke(main, ["index", "src"]).output.split())
+    assert "1 files: testlang 1" in out
+    assert "1 Python file(s) not indexed: not a legacy language" in out
+    data = json.loads(m.la_analyze(str(tmp_path), source="src"))
+    assert data["not_a_legacy_language"] == ["tool.py"]
+
+
+def test_python_files_from_an_earlier_index_are_dropped_and_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, runner: CliRunner
+) -> None:
+    """A project indexed when Python was parsed still opens; the next index
+    drops those files and says so."""
+    from legacy_alchemy.store import open_store
+    from legacy_alchemy.store.models import FileInput
+
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "a.tl").write_text("def a\n", encoding="utf-8")
+    (src / "old.py").write_text("x = 1\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert runner.invoke(main, ["init"]).exit_code == 0
+    assert runner.invoke(main, ["index", "src"]).exit_code == 0
+    with open_store(tmp_path / ".legacy-alchemy" / "state.db") as store:
+        project = store.projects.get_by_root(str(tmp_path.resolve()))
+        assert project is not None
+        store.files.upsert(project.id, FileInput("old.py", "python", "0" * 64, 1))
+        store.commit()
+    assert runner.invoke(main, ["status"]).exit_code == 0  # still opens
+    out = " ".join(runner.invoke(main, ["index", "src"]).output.split())
+    assert "1 removed" in out
+    assert "1 Python file(s) not indexed: not a legacy language" in out
+    with open_store(tmp_path / ".legacy-alchemy" / "state.db") as store:
+        project = store.projects.get_by_root(str(tmp_path.resolve()))
+        assert project is not None
+        assert store.files.get(project.id, "old.py") is None
+
+
+def test_a_folder_with_only_python_says_why_nothing_was_indexed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, runner: CliRunner
+) -> None:
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (src / "b.py").write_text("y = 2\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert runner.invoke(main, ["init"]).exit_code == 0
+    out = " ".join(runner.invoke(main, ["index", "src"]).output.split())
+    assert "No supported source files found." in out
+    assert "2 Python file(s) not indexed: not a legacy language" in out

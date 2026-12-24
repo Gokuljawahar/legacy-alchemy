@@ -7,11 +7,10 @@ so it can be deleted at any time.
 
 Schema (the one `la_graph_cypher` documents):
 
-    (:File {path, language, lines, sha256, size_bytes, imports,
-            external_imports, parse_error, parse_status})
+    (:File {path, language, lines, sha256, size_bytes,
+            parse_error, parse_status})
     (:Symbol {id, path, name, qualname, kind, start_line, end_line})
     (:File)-[:DEFINES]->(:Symbol)
-    (:File)-[:IMPORTS]->(:File)          internal module imports
     (:File)-[:INCLUDES]->(:File)         COBOL COPY and other textual includes
     (:Symbol|File)-[:CALLS {lines, count, resolution}]->(:Symbol)
     (:Meta {key: 'export', generation}), (:Meta {key: 'resolution', ...})
@@ -103,7 +102,6 @@ def _write(conn: Any, rows: dict[str, list[dict[str, Any]]], generation: int) ->
         UNWIND $rows AS r
         CREATE (:File {path: r.path, language: r.language, lines: r.lines,
                        sha256: r.sha256, size_bytes: r.size_bytes,
-                       imports: r.imports, external_imports: r.external_imports,
                        parse_error: r.parse_error, parse_status: r.parse_status})
         """,
         {"rows": rows["files"]},
@@ -119,7 +117,7 @@ def _write(conn: Any, rows: dict[str, list[dict[str, Any]]], generation: int) ->
             """,
             {"rows": rows["symbols"]},
         )
-    for kind in ("IMPORTS", "INCLUDES"):
+    for kind in ("INCLUDES",):
         if rows[kind.lower()]:
             conn.execute(
                 f"""

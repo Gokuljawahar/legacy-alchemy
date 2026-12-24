@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from legacy_alchemy import mcp_server as m
-from tests.conftest import MODELS_PY, SERVICE_PY, TEST_PY
+from tests.conftest import MODELS_TL, SERVICE_TL, TEST_TL
 
 ALL_TOOLS = sorted(n for n in dir(m) if n.startswith("la_") and callable(getattr(m, n)))
 
@@ -23,9 +23,9 @@ ALL_TOOLS = sorted(n for n in dir(m) if n.startswith("la_") and callable(getattr
 def _project(tmp_path: Path) -> str:
     src = tmp_path / "src"
     src.mkdir()
-    (src / "service.py").write_text(SERVICE_PY)
-    (src / "models.py").write_text(MODELS_PY)
-    (src / "test_models.py").write_text(TEST_PY)
+    (src / "service.tl").write_text(SERVICE_TL)
+    (src / "models.tl").write_text(MODELS_TL)
+    (src / "test_models.tl").write_text(TEST_TL)
     return str(tmp_path)
 
 
@@ -37,23 +37,22 @@ def _calls(d: str) -> list[tuple[str, dict[str, object]]]:
         ("la_analyze", {"source": "src", "force": True}),
         ("la_status", {}),
         ("la_graph_stats", {}),
-        ("la_graph_query", {"relative_path": "service.py"}),
-        ("la_graph_symbols", {"relative_path": "service.py", "include_calls": True}),
+        ("la_graph_query", {"relative_path": "service.tl"}),
+        ("la_graph_symbols", {"relative_path": "service.tl", "include_calls": True}),
         ("la_graph_cypher", {"statement": "MATCH (f:File) RETURN count(f) AS n"}),
         ("la_graph_find_feature", {"keyword": "user"}),
-        ("la_graph_import_chain", {"from_path": "service.py", "to_path": "models.py"}),
         ("la_search", {"query": "models"}),
         ("la_memory_set", {"key": "k", "value": "v"}),
         ("la_memory_get", {"key": "k"}),
-        ("la_read_source", {"relative_path": "service.py"}),
+        ("la_read_source", {"relative_path": "service.tl"}),
         ("la_spec_next", {}),
-        ("la_spec_context", {"relative_path": "models.py"}),
+        ("la_spec_context", {"relative_path": "models.tl"}),
         (
             "la_spec_write",
-            {"relative_path": "models.py", "content": "# not a valid spec"},
+            {"relative_path": "models.tl", "content": "# not a valid spec"},
         ),
         ("la_spec_list", {}),
-        ("la_spec_read", {"spec_name": "models.py"}),
+        ("la_spec_read", {"spec_name": "models.tl"}),
     ]
 
 

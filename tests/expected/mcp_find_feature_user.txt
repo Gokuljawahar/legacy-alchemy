@@ -3,22 +3,22 @@
  "files": [
   {
    "end_line": 2,
-   "kind": "class",
-   "language": "python",
-   "lines": 6,
-   "path": "models.py",
+   "kind": "function",
+   "language": "testlang",
+   "lines": 4,
+   "path": "models.tl",
    "qualname": "User",
    "start_line": 1,
    "symbol": "User"
   },
   {
-   "end_line": 4,
+   "end_line": 3,
    "kind": "function",
-   "language": "python",
-   "lines": 8,
-   "path": "service.py",
+   "language": "testlang",
+   "lines": 5,
+   "path": "service.tl",
    "qualname": "get_user",
-   "start_line": 3,
+   "start_line": 1,
    "symbol": "get_user"
   }
  ],

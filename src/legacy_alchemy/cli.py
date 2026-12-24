@@ -167,7 +167,9 @@ def index_cmd(source: Path | None, force: bool) -> None:
     console.print()
     console.print(f"  Indexed {root}")
     if not stats["files"]:
-        console.print("  [yellow]No supported source files found.[/]\n")
+        console.print("  [yellow]No supported source files found.[/]")
+        _print_not_legacy(report.not_legacy)
+        console.print()
         return
     languages = ", ".join(f"{k} {v}" for k, v in stats["languages"].items())
     unconnected = stats["calls_seen"] - stats["calls_resolved"]
@@ -176,6 +178,7 @@ def index_cmd(source: Path | None, force: bool) -> None:
         f"  {'':>6} {len(report.parsed)} parsed, {len(report.reused)} unchanged, "
         f"{len(report.removed)} removed"
     )
+    _print_not_legacy(report.not_legacy)
     console.print(f"  {stats['symbols']:>6} units")
     console.print(
         f"  {stats['calls_resolved']:>6} calls connected, {unconnected} not connected"
@@ -191,6 +194,18 @@ def index_cmd(source: Path | None, force: bool) -> None:
         "\n  Next: [bold cyan]legacy-alchemy run[/] writes and reviews a spec "
         "for every module.\n"
     )
+
+
+def _print_not_legacy(files: dict[str, str]) -> None:
+    """One line per language whose files were not indexed (Python)."""
+    counts: dict[str, int] = {}
+    for language in files.values():
+        counts[language] = counts.get(language, 0) + 1
+    for language, count in sorted(counts.items()):
+        console.print(
+            f"  {'':>6} [yellow]{count} {language} file(s) not indexed: "
+            "not a legacy language[/]"
+        )
 
 
 main.add_command(

@@ -18,7 +18,8 @@ ROOT = HERE.parent
 
 def test_ignored_and_unrecognised_files_are_skipped() -> None:
     paths = [f.path for f in parse_project(HERE / "fixtures" / "scanner_parity").files]
-    assert "skipped/hidden.py" not in paths
+    assert "skipped/hidden.tl" not in paths
+    assert "pkg/core.tl" in paths and "pkg/broken.tl" in paths
     assert "web/app.js" in paths
 
 

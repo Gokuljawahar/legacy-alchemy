@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from legacy_alchemy.parsers.base import ParsedFile, ParsedProject
+from legacy_alchemy.parsers.languages._extensions import NOT_LEGACY
 from legacy_alchemy.parsers.lookup import language_for, parse_bytes
 from legacy_alchemy.parsers.registry import ParserRegistry, default_registry
 
@@ -39,6 +40,21 @@ def iter_source_files(
         if language is None:
             continue
         yield path, rel, language
+
+
+def not_legacy_files(root: Path) -> dict[str, str]:
+    """`relative_path -> language name` for files of a language that is not a
+    legacy language (Python). They are not indexed. Honours `.legacyignore`."""
+    spec = _load_ignore_spec(root)
+    found: dict[str, str] = {}
+    for path in sorted(root.rglob("*")):
+        name = NOT_LEGACY.get(path.suffix.lower())
+        if name is None or not path.is_file():
+            continue
+        rel = path.relative_to(root).as_posix()
+        if not spec.match_file(rel):
+            found[rel] = name
+    return found
 
 
 def parse_project(root: Path, registry: ParserRegistry | None = None) -> ParsedProject:

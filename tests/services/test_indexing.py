@@ -14,19 +14,20 @@ import pytest
 from legacy_alchemy import grammars
 from legacy_alchemy.core.model import Diagnostic, ParsedFile, Span, Unit
 from legacy_alchemy.graph.resolver import resolve
-from legacy_alchemy.parsers.languages.python import PythonParser
 from legacy_alchemy.parsers.project import parse_project
 from legacy_alchemy.parsers.registry import ParserRegistry
 from legacy_alchemy.services.indexing import index_project
 from legacy_alchemy.store import Store, open_store
 from legacy_alchemy.store.models import DataStoreRef
+from tests.linelang import LineLangParser
 
 FIXTURES = Path(__file__).parents[1] / "parsers" / "fixtures"
+REPO = str(Path(__file__).resolve().parents[2])
 
 V1 = {
-    "app/models.py": "def save():\n    return 1\n",
-    "app/service.py": "from app.models import save\n\ndef run():\n    return save()\n",
-    "app/__init__.py": "",
+    "app/models.tl": "def save\n",
+    "app/service.tl": "def run\ncall save\n",
+    "app/__init__.tl": "",
 }
 
 
@@ -83,13 +84,13 @@ def store(db: Path) -> Iterator[Store]:
 
 def _count_parses(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     seen: list[str] = []
-    real = PythonParser.parse_file
+    real = LineLangParser.parse_file
 
-    def counting(self: PythonParser, relative_path: str, source: str) -> ParsedFile:
+    def counting(self: LineLangParser, relative_path: str, source: str) -> ParsedFile:
         seen.append(relative_path)
         return real(self, relative_path, source)
 
-    monkeypatch.setattr(PythonParser, "parse_file", counting)
+    monkeypatch.setattr(LineLangParser, "parse_file", counting)
     return seen
 
 
@@ -107,10 +108,10 @@ def test_first_run_stores_exactly_what_the_resolver_produced(
         n.node_id for n in expected.nodes
     )
     assert len(snap["edges"]) == len(expected.edges)
-    assert report.parsed == ("app/__init__.py", "app/models.py", "app/service.py")
+    assert report.parsed == ("app/__init__.tl", "app/models.tl", "app/service.tl")
     assert report.reused == () and report.removed == ()
     call = [e for e in snap["edges"] if e[0] == "CALLS" and e[3] == "save"]
-    assert [(c[2], c[5]) for c in call] == [("app/models.py::app.models.save", "exact")]
+    assert [(c[2], c[5]) for c in call] == [("app/models.tl::app.models.save", "exact")]
 
 
 def test_the_index_is_committed(tmp_path: Path, db: Path) -> None:
@@ -121,17 +122,6 @@ def test_the_index_is_committed(tmp_path: Path, db: Path) -> None:
     s.close()  # close() rolls back anything uncommitted
     with open_store(db, backup=False) as again:
         assert snapshot(again, pid) == expected
-
-
-def test_module_dependencies_are_stored(tmp_path: Path, store: Store) -> None:
-    root = write(tmp_path / "src", V1)
-    pid = index_project(store, root).project_id
-    internal = [
-        (d.source_path, d.target_path, d.resolution)
-        for d in store.dependencies.for_project(pid)
-        if d.kind == "internal"
-    ]
-    assert internal == [("app/service.py", "app/models.py", "exact")]
 
 
 # --- R2.5: incremental -------------------------------------------------------------
@@ -159,36 +149,32 @@ def test_only_the_changed_file_is_parsed_and_edges_follow_it(
     write(
         root,
         {
-            "app/models.py": (
-                "def save():\n    return 1\n\ndef delete():\n    return 2\n"
-            ),
-            "app/service.py": (
-                "from app.models import delete\n\ndef run():\n    return delete()\n"
-            ),
+            "app/models.tl": "def save\n\ndef delete\n",
+            "app/service.tl": "def run\ncall delete\n",
         },
     )
     report = index_project(store, root)
-    assert sorted(parses) == ["app/models.py", "app/service.py"]
-    assert report.reused == ("app/__init__.py",)
+    assert sorted(parses) == ["app/models.tl", "app/service.tl"]
+    assert report.reused == ("app/__init__.tl",)
     targets = [
         e.dst_node_id
-        for e in store.edges.outgoing(pid, "app/service.py::app.service.run")
+        for e in store.edges.outgoing(pid, "app/service.tl::app.service.run")
     ]
-    assert "app/models.py::app.models.delete" in targets
+    assert "app/models.tl::app.models.delete" in targets
 
 
 def test_an_unchanged_file_is_resolved_again_when_another_changes(
     tmp_path: Path, store: Store
 ) -> None:
-    """service.py is not parsed, but its call target moves with models.py."""
+    """service.tl is not parsed, but its call target moves with models.tl."""
     root = write(tmp_path / "src", V1)
     pid = index_project(store, root).project_id
-    write(root, {"app/models.py": "def other():\n    return 0\n"})
+    write(root, {"app/models.tl": "def other\n"})
     report = index_project(store, root)
-    assert "app/service.py" in report.reused
+    assert "app/service.tl" in report.reused
     (call,) = [
         e
-        for e in store.edges.outgoing(pid, "app/service.py::app.service.run")
+        for e in store.edges.outgoing(pid, "app/service.tl::app.service.run")
         if e.kind == "CALLS"
     ]
     assert call.resolution == "unresolved"
@@ -199,11 +185,11 @@ def test_a_removed_file_is_dropped_with_its_entities(
 ) -> None:
     root = write(tmp_path / "src", V1)
     pid = index_project(store, root).project_id
-    (root / "app" / "service.py").unlink()
+    (root / "app" / "service.tl").unlink()
     report = index_project(store, root)
-    assert report.removed == ("app/service.py",)
-    assert store.files.get(pid, "app/service.py") is None
-    assert store.entities.get_by_node_id(pid, "app/service.py::app.service") is None
+    assert report.removed == ("app/service.tl",)
+    assert store.files.get(pid, "app/service.tl") is None
+    assert store.entities.get_by_node_id(pid, "app/service.tl::app.service") is None
 
 
 def test_a_new_parser_version_parses_again(
@@ -211,7 +197,7 @@ def test_a_new_parser_version_parses_again(
 ) -> None:
     root = write(tmp_path / "src", V1)
     index_project(store, root)
-    monkeypatch.setattr(PythonParser, "version", "999")
+    monkeypatch.setattr(LineLangParser, "version", "999")
     parses = _count_parses(monkeypatch)
     assert len(index_project(store, root).parsed) == 3
     assert len(parses) == 3
@@ -264,8 +250,8 @@ def test_an_error_while_writing_leaves_the_old_index(
     root = write(tmp_path / "src", V1)
     pid = index_project(store, root).project_id
     before = snapshot(store, pid)
-    (root / "app" / "service.py").unlink()
-    write(root, {"app/new.py": "def f():\n    return 1\n"})
+    (root / "app" / "service.tl").unlink()
+    write(root, {"app/new.tl": "def f\n"})
 
     def boom(*args: object, **kwargs: object) -> None:
         raise RuntimeError("disk full")
@@ -279,10 +265,13 @@ def test_an_error_while_writing_leaves_the_old_index(
 _CHILD = """\
 import sys, time
 from pathlib import Path
+sys.path.insert(0, sys.argv[5])
+from tests.linelang import register_line_language
+register_line_language()
 from legacy_alchemy.store import open_store
 from legacy_alchemy.services.indexing import index_project
 
-db, root, stop_at, marker = sys.argv[1:]
+db, root, stop_at, marker = sys.argv[1:5]
 
 def on_stage(stage):
     if stage == stop_at:
@@ -296,7 +285,7 @@ index_project(open_store(db, backup=False), Path(root), on_stage=on_stage)
 def _kill_at(db: Path, root: Path, stage: str, tmp_path: Path) -> None:
     marker = tmp_path / f"reached-{stage}"
     proc = subprocess.Popen(
-        [sys.executable, "-c", _CHILD, str(db), str(root), stage, str(marker)],
+        [sys.executable, "-c", _CHILD, str(db), str(root), stage, str(marker), REPO],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
@@ -321,14 +310,12 @@ def _scenario(tmp_path: Path) -> tuple[Path, Path, dict[str, Any], dict[str, Any
     with open_store(db, backup=False) as s:
         pid = index_project(s, root).project_id
         old = snapshot(s, pid)
-    (root / "app" / "service.py").unlink()
+    (root / "app" / "service.tl").unlink()
     write(
         root,
         {
-            "app/models.py": "def delete():\n    return 2\n",
-            "app/jobs.py": (
-                "from app.models import delete\n\ndef nightly():\n    return delete()\n"
-            ),
+            "app/models.tl": "def delete\n",
+            "app/jobs.tl": "def nightly\ncall delete\n",
         },
     )
     with open_store(tmp_path / "reference.db", backup=False) as ref:

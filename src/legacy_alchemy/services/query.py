@@ -140,7 +140,6 @@ class QueryService:
             for e in rows:
                 self._units[e.node_id] = e
         self._edges: list[EdgeRow] = store.edges.for_project(project_id)
-        self._deps = store.dependencies.for_project(project_id)
         self._fg: nx.DiGraph | None = None
         self._legacy_dir = legacy_dir
 
@@ -285,16 +284,13 @@ class QueryService:
     def file_graph(self) -> nx.DiGraph:
         """Files as nodes; an edge a -> b when a depends on b.
 
-        A dependency is an internal module import (Python), or a resolved call
-        or include into another file (COBOL CALL and COPY, PowerBuilder Open).
+        A dependency is a resolved call or include into another file (COBOL CALL
+        and COPY, PowerBuilder Open).
         """
         if self._fg is not None:
             return self._fg
         g: nx.DiGraph = nx.DiGraph()
         g.add_nodes_from(sorted(self._files))
-        for d in self._deps:
-            if d.target_path is not None and d.target_path != d.source_path:
-                g.add_edge(d.source_path, d.target_path)
         for e in self._edges:
             if e.kind not in _FILE_EDGE_KINDS or e.dst_node_id is None:
                 continue
@@ -381,7 +377,6 @@ class QueryService:
         return None
 
     def _meta(self, f: SourceFile) -> dict[str, Any]:
-        deps = [d for d in self._deps if d.source_path == f.path]
         return {
             "relative_path": f.path,
             "language": f.language,
@@ -389,10 +384,6 @@ class QueryService:
             "sha256": f.sha256,
             "size_bytes": f.size_bytes,
             "symbols": self.symbols_of(f.path),
-            "imports": sorted({d.target for d in deps}),
-            "external_imports": sorted(
-                {d.target for d in deps if d.kind != "internal"}
-            ),
             "parse_error": next(
                 (
                     str(d.get("message", ""))
@@ -493,18 +484,6 @@ class QueryService:
                     )
         return out
 
-    def import_chain(
-        self, from_path: str, to_path: str, max_depth: int = 10
-    ) -> list[str] | None:
-        g = self.file_graph()
-        if from_path not in g or to_path not in g:
-            return None
-        try:
-            chain: list[str] = nx.shortest_path(g, from_path, to_path)
-        except nx.NetworkXNoPath:
-            return None
-        return chain if len(chain) - 1 <= max_depth else None
-
     def symbols_of(self, relative_path: str) -> list[str]:
         return [self._local(e) for e in self._symbols(relative_path)]
 
@@ -578,13 +557,6 @@ class QueryService:
             for path in sorted(self._files)
             for e in self._symbols(path)
         ]
-        imports = sorted(
-            {
-                (d.source_path, d.target_path)
-                for d in self._deps
-                if d.target_path is not None and d.target_path != d.source_path
-            }
-        )
         includes: set[tuple[str, str]] = set()
         grouped: dict[tuple[str, str, str, bool], list[int]] = {}
         calls_total = calls_resolved = 0
@@ -622,7 +594,6 @@ class QueryService:
         return {
             "files": files,
             "symbols": symbols,
-            "imports": [{"src": a, "dst": b} for a, b in imports],
             "includes": [{"src": a, "dst": b} for a, b in sorted(includes)],
             "calls": calls,
             "module_calls": module_calls,

@@ -20,7 +20,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from legacy_alchemy.workflow.runners import FakeRunner, RunRequest  # noqa: E402
 from legacy_alchemy.workflow.specs import Options, run_specs  # noqa: E402
+from tests.linelang import register_line_language  # noqa: E402
 from tests.workflow.helpers import agents  # noqa: E402
+
+register_line_language()
 
 legacy_dir, call_log, mode, target, marker = sys.argv[1:6]
 max_calls = int(sys.argv[6]) if len(sys.argv) > 6 else None

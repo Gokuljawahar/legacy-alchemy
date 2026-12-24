@@ -22,7 +22,7 @@ from .helpers import agents, make_project, options, payload
 
 pytestmark = pytest.mark.slow
 
-ONE = {"p.py": "def p():\n    return 1\n"}
+ONE = {"p.tl": "def p\n# 1\n"}
 
 
 def statuses(report: Any) -> dict[str, str]:
@@ -102,7 +102,7 @@ def test_a_second_run_or_approve_stops_while_one_works(tmp_path: Path) -> None:
         holder.wait()
     # the OS released the lock when the holder died
     opts, _ = options(legacy, agents())
-    assert statuses(run_specs(opts)) == {"p.py": "accepted"}
+    assert statuses(run_specs(opts)) == {"p.tl": "accepted"}
 
 
 def test_the_run_command_explains_the_lock(
@@ -141,10 +141,10 @@ def test_a_failing_review_repeats_only_the_review(tmp_path: Path) -> None:
         return None
 
     opts, _ = options(legacy, agents(reviewer=reviewer, log=log))
-    assert statuses(run_specs(opts)) == {"p.py": "accepted"}
-    assert log == [("analyst", "p.py")] + [("reviewer", "p.py")] * 3
+    assert statuses(run_specs(opts)) == {"p.tl": "accepted"}
+    assert log == [("analyst", "p.tl")] + [("reviewer", "p.tl")] * 3
     with open_store(legacy / "state.db", backup=False) as store:
-        assert len(store.specs.for_module(1, "p.py")) == 1
+        assert len(store.specs.for_module(1, "p.tl")) == 1
 
 
 # 4 --------------------------------------------------------------------------
@@ -193,28 +193,28 @@ def test_a_file_deleted_during_the_run_needs_a_human_and_the_rest_go_on(
     src = tmp_path / "src"
 
     def analyst(module: str, request: RunRequest) -> Any:
-        if module == "base.py":
-            (src / "e.py").unlink()  # not dispatched yet: its context is gone
-            (src / "base.py").unlink()  # the module the agent is working on
+        if module == "base.tl":
+            (src / "e.tl").unlink()  # not dispatched yet: its context is gone
+            (src / "base.tl").unlink()  # the module the agent is working on
         return None
 
     opts, _ = options(legacy, agents(analyst=analyst), workers=1)
     report = run_specs(opts)
     got = statuses(report)
-    assert got["base.py"] == "needs_human"
-    assert "missing" in report.modules["base.py"]["reason"]
-    assert got["e.py"] == "needs_human"
-    assert got["a.py"] == "waiting"  # depends on base.py
-    assert got["c.py"] == got["d.py"] == "accepted"
+    assert got["base.tl"] == "needs_human"
+    assert "missing" in report.modules["base.tl"]["reason"]
+    assert got["e.tl"] == "needs_human"
+    assert got["a.tl"] == "waiting"  # depends on base.tl
+    assert got["c.tl"] == got["d.tl"] == "accepted"
 
 
 def test_a_file_deleted_before_the_run_is_no_longer_a_module(tmp_path: Path) -> None:
     from legacy_alchemy.workflow.specs import run_specs
 
-    legacy = make_project(tmp_path, {**ONE, "q.py": "def q():\n    return 2\n"})
-    (tmp_path / "src" / "q.py").unlink()  # after analyze, before run
+    legacy = make_project(tmp_path, {**ONE, "q.tl": "def q\n# 2\n"})
+    (tmp_path / "src" / "q.tl").unlink()  # after analyze, before run
     opts, _ = options(legacy, agents())
-    assert statuses(run_specs(opts)) == {"p.py": "accepted"}
+    assert statuses(run_specs(opts)) == {"p.tl": "accepted"}
 
 
 # 6 --------------------------------------------------------------------------
@@ -223,20 +223,20 @@ def test_a_file_deleted_before_the_run_is_no_longer_a_module(tmp_path: Path) -> 
 def test_approve_does_not_approve_a_spec_whose_source_changed(tmp_path: Path) -> None:
     from legacy_alchemy.workflow.specs import approve_specs, run_specs
 
-    legacy = make_project(tmp_path, {**ONE, "q.py": "def q():\n    return 2\n"})
+    legacy = make_project(tmp_path, {**ONE, "q.tl": "def q\n# 2\n"})
     opts, _ = options(legacy, agents())
     assert run_specs(opts).awaiting_approval is not None
-    (tmp_path / "src" / "q.py").write_text("def q():\n    return 3\n", encoding="utf-8")
+    (tmp_path / "src" / "q.tl").write_text("def q\n# 3\n", encoding="utf-8")
     report = approve_specs(opts, approve=True, author="a", reason="r")
     assert report.approval is not None
     assert (report.approval["decided"], report.approval["stale"]) == (
-        ["p.py"],
-        ["q.py"],
+        ["p.tl"],
+        ["q.tl"],
     )
     with open_store(legacy / "state.db", backup=False) as store:
         assert {s.module_path: s.status for s in store.specs.for_project(1)} == {
-            "p.py": "approved",
-            "q.py": "stale",
+            "p.tl": "approved",
+            "q.tl": "stale",
         }
 
 
@@ -252,21 +252,19 @@ def test_a_new_run_makes_a_new_plan_and_keeps_current_specs(tmp_path: Path) -> N
     approve_specs(opts, approve=True, author="a", reason="r")
 
     src = tmp_path / "src"
-    (src / "a.py").write_text(
-        "import base\n\n\ndef a():\n    return base.b() + 1\n", encoding="utf-8"
-    )
-    (src / "f.py").write_text("def f():\n    return 6\n", encoding="utf-8")
+    (src / "a.tl").write_text("def a\ncall b\n# 1\n", encoding="utf-8")
+    (src / "f.tl").write_text("def f\n# 6\n", encoding="utf-8")
     log: list[tuple[str, str]] = []
     opts, _ = options(legacy, agents(log=log))
     report = run_specs(opts)
     assert report.thread == "specs-2"
     assert set(statuses(report).values()) == {"accepted"}
-    assert "f.py" in report.modules
-    assert sorted({m for _r, m in log}) == ["a.py", "f.py"]  # only these called
+    assert "f.tl" in report.modules
+    assert sorted({m for _r, m in log}) == ["a.tl", "f.tl"]  # only these called
     with open_store(legacy / "state.db", backup=False) as store:
         by = {s.module_path: s.status for s in store.specs.for_project(1)}
-        assert by["base.py"] == "approved"  # kept, no agent call
-        assert [s.status for s in store.specs.for_module(1, "a.py")] == [
+        assert by["base.tl"] == "approved"  # kept, no agent call
+        assert [s.status for s in store.specs.for_module(1, "a.tl")] == [
             "stale",
             "accepted",
         ]
@@ -277,10 +275,10 @@ def test_a_new_run_tries_needs_human_modules_again(tmp_path: Path) -> None:
 
     legacy = make_project(tmp_path, ONE)
     bad, _ = options(legacy, agents(analyst=lambda m, r: {"purpose": ""}))
-    assert statuses(run_specs(bad)) == {"p.py": "needs_human"}
+    assert statuses(run_specs(bad)) == {"p.tl": "needs_human"}
     approve_specs(bad, approve=True, author="a", reason="r")
     good, _ = options(legacy, agents())
-    assert statuses(run_specs(good)) == {"p.py": "accepted"}
+    assert statuses(run_specs(good)) == {"p.tl": "accepted"}
 
 
 def test_after_reject_the_specs_are_redone_with_the_reason(tmp_path: Path) -> None:
@@ -296,7 +294,7 @@ def test_after_reject_the_specs_are_redone_with_the_reason(tmp_path: Path) -> No
         feedback.append(payload(request)["context"].get("feedback"))
 
     again, _ = options(legacy, agents(analyst=analyst))
-    assert statuses(run_specs(again)) == {"p.py": "accepted"}
+    assert statuses(run_specs(again)) == {"p.tl": "accepted"}
     assert feedback == [["Rejected at approval by gokul: too vague"]]
 
 
@@ -346,7 +344,7 @@ def test_max_calls_stops_cleanly_and_holds_across_a_resume(tmp_path: Path) -> No
 
     from legacy_alchemy.workflow.specs import run_specs
 
-    files = {f"m{i}.py": f"def f{i}():\n    return {i}\n" for i in range(3)}
+    files = {f"m{i}.tl": f"def f{i}\n# {i}\n" for i in range(3)}
     legacy = make_project(tmp_path, files)
     opts, fake = options(legacy, agents())
     report = run_specs(replace(opts, max_calls=4))

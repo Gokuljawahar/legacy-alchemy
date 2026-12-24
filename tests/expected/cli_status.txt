@@ -8,7 +8,7 @@ $ legacy-alchemy status
 ┏━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━┳━━━━━┓
 ┃ Module         ┃ Lang       ┃ Spec      ┃  Rules ┃ Why ┃
 ┡━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━╇━━━━━┩
-│ models.py      │ python     │ ○ missing │      0 │     │
-│ service.py     │ python     │ ○ missing │      0 │     │
-│ test_models.py │ python     │ ○ missing │      0 │     │
+│ models.tl      │ testlang   │ ○ missing │      0 │     │
+│ service.tl     │ testlang   │ ○ missing │      0 │     │
+│ test_models.tl │ testlang   │ ○ missing │      0 │     │
 └────────────────┴────────────┴───────────┴────────┴─────┘

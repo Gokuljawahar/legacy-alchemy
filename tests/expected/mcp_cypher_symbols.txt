@@ -2,29 +2,29 @@
  "count": 5,
  "rows": [
   {
-   "kind": "class",
+   "kind": "function",
    "name": "Order",
-   "path": "models.py"
+   "path": "models.tl"
   },
   {
-   "kind": "class",
+   "kind": "function",
    "name": "User",
-   "path": "models.py"
+   "path": "models.tl"
   },
   {
    "kind": "function",
    "name": "charge_payment",
-   "path": "service.py"
+   "path": "service.tl"
   },
   {
    "kind": "function",
    "name": "get_user",
-   "path": "service.py"
+   "path": "service.tl"
   },
   {
    "kind": "function",
    "name": "test_x",
-   "path": "test_models.py"
+   "path": "test_models.tl"
   }
  ]
 }

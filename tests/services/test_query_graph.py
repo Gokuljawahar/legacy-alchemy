@@ -1,4 +1,4 @@
-"""QueryService graph questions on a Python sample (no grammar needed)."""
+"""QueryService graph questions on a small COBOL project."""
 
 from __future__ import annotations
 
@@ -7,21 +7,51 @@ from pathlib import Path
 
 import pytest
 
+from legacy_alchemy import grammars
 from legacy_alchemy.services.indexing import index_project
 from legacy_alchemy.services.query import QueryService
 from legacy_alchemy.store import open_store
 
+pytestmark = pytest.mark.skipif(
+    not grammars.is_built(grammars.catalog().grammars["cobol"]),
+    reason="run `legacy-alchemy grammars build cobol`",
+)
+
+
+def _program(name: str, body: str, storage: str = "") -> str:
+    return (
+        "       IDENTIFICATION DIVISION.\n"
+        f"       PROGRAM-ID. {name}.\n"
+        "       DATA DIVISION.\n"
+        "       WORKING-STORAGE SECTION.\n"
+        f"{storage}"
+        "       PROCEDURE DIVISION.\n"
+        "       MAIN-PARA.\n"
+        f"{body}"
+        "           GOBACK.\n"
+    )
+
+
+def _calls(*names: str) -> str:
+    return "".join(f"           CALL '{n}'\n" for n in names)
+
+
 FILES = {
-    "a.py": "from b import f\n\ndef top():\n    return f()\n",
-    "b.py": "from c import g\n\ndef f():\n    return g()\n",
-    "c.py": "def g():\n    return 1\n",
-    # obj.save(): `save` exists once in the project, so the edge is a heuristic
-    "d.py": "def h(obj):\n    return obj.save()\n\ndef k():\n    return nowhere()\n",
-    "e.py": "class K:\n    def save(self):\n        return 2\n",
-    # an import cycle, and a file that depends on it
-    "p.py": "import q\n\ndef pp():\n    return 1\n",
-    "q.py": "import p\n\ndef qq():\n    return 2\n",
-    "r.py": "import p\n\ndef rr():\n    return p.pp()\n",
+    "A.cbl": _program("A", _calls("B")),
+    "B.cbl": _program("B", _calls("C")),
+    "C.cbl": _program("C", ""),
+    # CALL WS-PGM: one VALUE and never written, so the edge is a heuristic
+    "D.cbl": _program(
+        "D",
+        "           CALL WS-PGM\n           PERFORM K-PARA\n"
+        "           GOBACK.\n       K-PARA.\n           CALL 'NOWHERE'\n",
+        "       01  WS-PGM PIC X(8) VALUE 'E'.\n",
+    ),
+    "E.cbl": _program("E", ""),
+    # a call cycle, and a program that depends on it
+    "P.cbl": _program("P", _calls("Q")),
+    "Q.cbl": _program("Q", _calls("P")),
+    "R.cbl": _program("R", _calls("P")),
 }
 
 
@@ -40,48 +70,57 @@ def q(tmp_path: Path) -> Iterator[QueryService]:
 
 
 def test_find_units_returns_locations(q: QueryService) -> None:
-    (g,) = q.find_units("g", kinds=("function",))
-    assert (g.node_id, g.location) == ("c.py::c.g", "c.py:1-2")
+    (c,) = q.find_units("C", kinds=("program",))
+    assert (c.node_id, c.location) == ("C.cbl::C", "C.cbl:1-7")
 
 
 def test_callees_include_unresolved_calls_with_what_was_written(
     q: QueryService,
 ) -> None:
-    out = q.callees("d.py::d.k")
+    out = q.callees("D.cbl::D.K-PARA")
     assert [(c.unit, c.ref, c.resolution) for c in out] == [
-        (None, "nowhere", "unresolved")
+        (None, "NOWHERE", "unresolved")
     ]
 
 
 def test_impact_separates_certain_from_likely(q: QueryService) -> None:
-    chain = q.impact("c.py::c.g")
-    assert [u.node_id for u in chain.certain] == ["a.py::a.top", "b.py::b.f"]
+    chain = q.impact("C.cbl::C")
+    assert {u.path for u in chain.certain} == {"A.cbl", "B.cbl"}
     assert chain.likely == ()
-    via_heuristic = q.impact("e.py::e.K.save")
+    via_heuristic = q.impact("E.cbl::E")
     assert via_heuristic.certain == ()
-    assert [u.node_id for u in via_heuristic.likely] == ["d.py::d.h"]
+    assert {u.path for u in via_heuristic.likely} == {"D.cbl"}
     assert any("unresolved" in b for b in via_heuristic.blind_spots)
 
 
 def test_path_follows_calls_one_way(q: QueryService) -> None:
-    path = q.path("a.py::a.top", "c.py::c.g")
-    assert [u.node_id for u in path or []] == [
-        "a.py::a.top",
-        "b.py::b.f",
-        "c.py::c.g",
+    path = q.path("A.cbl::A", "C.cbl::C")
+    assert [u.qualified_name for u in path or []] == [
+        "A",
+        "A.MAIN-PARA",
+        "B",
+        "B.MAIN-PARA",
+        "C",
     ]
-    assert q.path("c.py::c.g", "a.py::a.top") is None
+    assert q.path("C.cbl::C", "A.cbl::A") is None
 
 
 def test_dependency_order_puts_dependencies_first_and_a_cycle_together(
     q: QueryService,
 ) -> None:
-    assert q.dependency_order(["r.py", "q.py", "p.py"]) == ["p.py", "q.py", "r.py"]
-    assert q.dependency_order(["a.py", "b.py", "c.py"]) == ["c.py", "b.py", "a.py"]
+    assert q.dependency_order(["R.cbl", "Q.cbl", "P.cbl"]) == [
+        "P.cbl",
+        "Q.cbl",
+        "R.cbl",
+    ]
+    assert q.dependency_order(["A.cbl", "B.cbl", "C.cbl"]) == [
+        "C.cbl",
+        "B.cbl",
+        "A.cbl",
+    ]
 
 
 def test_file_level_questions_use_the_dependency_graph(q: QueryService) -> None:
-    assert q.dependencies_of("a.py") == ["b.py"]
-    assert q.dependents_of("p.py") == ["q.py", "r.py"]
-    assert q.import_chain("a.py", "c.py") == ["a.py", "b.py", "c.py"]
-    assert ["p.py", "q.py", "r.py"] in q.connected_components()
+    assert q.dependencies_of("A.cbl") == ["B.cbl"]
+    assert q.dependents_of("P.cbl") == ["Q.cbl", "R.cbl"]
+    assert ["P.cbl", "Q.cbl", "R.cbl"] in q.connected_components()

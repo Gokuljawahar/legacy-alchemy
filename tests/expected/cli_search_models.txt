@@ -5,11 +5,11 @@ $ legacy-alchemy search models
 ┏━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━┓
 ┃ Kind     ┃ Where              ┃ Match              ┃
 ┡━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━┩
-│ module   │ models.py:1-6      │ models             │
-│ class    │ models.py:1-2      │ models.User        │
-│ module   │ test_models.py:1-3 │ test_models        │
-│ class    │ models.py:4-5      │ models.Order       │
-│ function │ test_models.py:1-2 │ test_models.test_x │
+│ module   │ models.tl:1-4      │ models             │
+│ function │ models.tl:1-2      │ models.User        │
+│ module   │ test_models.tl:1-2 │ test_models        │
+│ function │ models.tl:3-4      │ models.Order       │
+│ function │ test_models.tl:1-2 │ test_models.test_x │
 └──────────┴────────────────────┴────────────────────┘
 
   5 result(s)
