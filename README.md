@@ -49,9 +49,18 @@ legacy-alchemy search interest
 
 ```bash
 legacy-alchemy install                 # finds your agents, shows the changes, asks
-legacy-alchemy install --agent codex   # or name one: claude-code, codex, antigravity, kiro
+legacy-alchemy install --agent codex   # or name it
 legacy-alchemy uninstall               # removes what install added
 ```
+
+| Agent | Name | Works in |
+|---|---|---|
+| Kiro | `kiro` | the Kiro app and `kiro-cli` |
+| Cursor | `cursor` | the Cursor app |
+| GitHub Copilot | `copilot` | VS Code and the Copilot CLI |
+| Antigravity | `antigravity` | the Antigravity app and `agy` |
+| Claude Code | `claude-code` | terminal, desktop and IDE extensions |
+| Codex | `codex` | the Codex CLI and app |
 
 Then open the agent in your project and ask: *"Write the legacy-alchemy specs for this project."* It writes drafts; reviewing them with `legacy-alchemy run` needs Claude Code for now.
 

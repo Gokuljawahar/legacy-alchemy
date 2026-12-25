@@ -23,6 +23,8 @@ FILES = {
     "codex": (".codex/config.toml", SKILL),
     "antigravity": (".agents/mcp_config.json", SKILL),
     "kiro": (".kiro/settings/mcp.json", ".kiro/steering/legacy-alchemy.md"),
+    "cursor": (".cursor/mcp.json", SKILL),
+    "copilot": (".mcp.json", ".github/skills/legacy-alchemy/SKILL.md"),
 }
 EVERY = pytest.mark.parametrize("agent", sorted(FILES))
 
@@ -55,6 +57,14 @@ def _servers(path: Path) -> dict[str, Any]:
     if path.suffix == ".toml":
         return dict(tomllib.loads(text)["mcp_servers"])
     return dict(json.loads(text)["mcpServers"])
+
+
+@pytest.fixture(autouse=True)
+def home(tmp_path_factory: pytest.TempPathFactory, monkeypatch: Any) -> Path:
+    """An empty home folder, so this computer's own agents are not found."""
+    folder = tmp_path_factory.mktemp("home")
+    monkeypatch.setattr(Path, "home", lambda: folder)
+    return folder
 
 
 def _on_path(monkeypatch: pytest.MonkeyPatch, *commands: str) -> None:
@@ -102,7 +112,7 @@ def test_uninstall_leaves_an_empty_project_as_it_was(
     assert list(tmp_path.iterdir()) == []
 
 
-@pytest.mark.parametrize("agent", ["antigravity", "claude-code", "kiro"])
+@pytest.mark.parametrize("agent", sorted(set(FILES) - {"codex"}))
 def test_other_json_settings_survive(
     tmp_path: Path, runner: CliRunner, agent: str
 ) -> None:
@@ -209,6 +219,39 @@ def test_shared_instructions_stay_while_another_agent_needs_them(
     assert set(_tree(tmp_path)) == {".agents/mcp_config.json", SKILL}
     _ok(runner, "uninstall", tmp_path, "--agent", "antigravity")
     assert list(tmp_path.iterdir()) == []
+
+
+def test_a_shared_server_file_stays_while_another_agent_needs_it(
+    tmp_path: Path, runner: CliRunner
+) -> None:
+    """Claude Code and Copilot read the same .mcp.json."""
+    result = _ok(
+        runner, "install", tmp_path, "--agent", "claude-code", "--agent", "copilot"
+    )
+    assert "shared with Claude Code" in result.output
+    _ok(runner, "uninstall", tmp_path, "--agent", "claude-code")
+    assert set(_tree(tmp_path)) == set(FILES["copilot"])
+    _ok(runner, "uninstall", tmp_path, "--agent", "copilot")
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_every_agent_together_and_back(tmp_path: Path, runner: CliRunner) -> None:
+    everyone = [part for a in FILES for part in ("--agent", a)]
+    _ok(runner, "install", tmp_path, *everyone)
+    assert set(_tree(tmp_path)) == {name for files in FILES.values() for name in files}
+    _ok(runner, "uninstall", tmp_path, "--yes")
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_desktop_app_is_found_by_its_folder_in_the_home_folder(
+    tmp_path: Path, runner: CliRunner, monkeypatch: pytest.MonkeyPatch, home: Path
+) -> None:
+    """Apps such as Kiro and Cursor often add no command to PATH."""
+    _on_path(monkeypatch)
+    (home / ".kiro").mkdir()
+    (home / ".cursor").mkdir()
+    _ok(runner, "install", tmp_path, "--yes")
+    assert set(_tree(tmp_path)) == {*FILES["kiro"], *FILES["cursor"]}
 
 
 def test_uninstall_keeps_instructions_the_user_changed(

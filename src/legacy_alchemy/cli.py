@@ -525,7 +525,8 @@ def _install_options(command: Callable[..., None]) -> Callable[..., None]:
             "names",
             multiple=True,
             metavar="NAME",
-            help="claude-code, codex, antigravity or kiro. Can be repeated.",
+            help="claude-code, codex, antigravity, kiro, cursor or copilot. "
+            "Can be repeated.",
         ),
         click.argument(
             "workspace",

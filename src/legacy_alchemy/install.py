@@ -41,6 +41,7 @@ class Agent:
 
     label: str
     commands: Sequence[str]
+    home_folder: str
     mcp_file: str
     instructions_file: str
     next_step: str
@@ -63,6 +64,12 @@ class Step:
 def load_agents() -> dict[str, Agent]:
     text = (RESOURCES / "agents.toml").read_text(encoding="utf-8")
     return {name: Agent(**values) for name, values in tomllib.loads(text).items()}
+
+
+def _is_installed(agent: Agent) -> bool:
+    return (Path.home() / agent.home_folder).is_dir() or any(
+        shutil.which(command) for command in agent.commands
+    )
 
 
 def instructions(agent: Agent) -> str:
@@ -210,9 +217,14 @@ def _inside(ws: Path, name: str) -> Path:
     return path
 
 
-def _connected(ws: Path, agent: Agent) -> bool:
+def _has_server(ws: Path, agent: Agent) -> bool:
     path = _inside(ws, agent.mcp_file)
     return SERVER_NAME in _parse(path, _read(path)).get(_servers_key(path), {})
+
+
+def _shared(steps: Sequence[Step], path: Path) -> str:
+    """Why a file that an earlier agent already takes care of is kept."""
+    return next((f"shared with {s.agent}" for s in steps if s.path == path), "")
 
 
 def plan_install(
@@ -224,7 +236,9 @@ def plan_install(
         text = _read(path)
         entry = {**server, **agent.entry}
         current = _parse(path, text).get(_servers_key(path), {}).get(SERVER_NAME)
-        if current == entry:
+        if why := _shared(steps, path):
+            steps.append(Step(agent.label, path, "keep", why=why))
+        elif current == entry:
             steps.append(Step(agent.label, path, "keep", why="already connected"))
         elif current is not None and not force:
             why = "already connected with other settings; --force replaces them"
@@ -236,9 +250,7 @@ def plan_install(
 
         path = _inside(ws, agent.instructions_file)
         wanted = instructions(agent)
-        shared = [s.agent for s in steps if s.path == path]
-        if shared:
-            why = f"shared with {shared[0]}"
+        if why := _shared(steps, path):
             steps.append(Step(agent.label, path, "keep", why=why))
         elif not path.exists():
             steps.append(Step(agent.label, path, "create", wanted))
@@ -254,25 +266,35 @@ def plan_install(
 
 def plan_uninstall(ws: Path, agents: Sequence[Agent], force: bool) -> list[Step]:
     steps: list[Step] = []
+    # Agents share files, so one is connected only when it has both of its own.
     staying = [
-        a for a in load_agents().values() if a not in agents and _connected(ws, a)
+        a
+        for a in load_agents().values()
+        if a not in agents
+        and _has_server(ws, a)
+        and _inside(ws, a.instructions_file).exists()
     ]
+
+    def still_used(name: str) -> str:
+        users = [a.label for a in staying if name in (a.mcp_file, a.instructions_file)]
+        return f"still used by {', '.join(users)}" if users else ""
+
     for agent in agents:
         path = _inside(ws, agent.mcp_file)
-        if _connected(ws, agent):
-            new = _with_server(path, _read(path), None)
-            action = "remove" if new is None else "change"
-            steps.append(Step(agent.label, path, action, new, backup=new is not None))
+        if _has_server(ws, agent) and not _shared(steps, path):
+            if why := still_used(agent.mcp_file):
+                steps.append(Step(agent.label, path, "keep", why=why))
+            else:
+                new = _with_server(path, _read(path), None)
+                action = "remove" if new is None else "change"
+                backup = new is not None
+                steps.append(Step(agent.label, path, action, new, backup=backup))
 
         path = _inside(ws, agent.instructions_file)
-        if not path.exists() or any(s.path == path for s in steps):
+        if not path.exists() or _shared(steps, path):
             continue
-        users = [
-            a.label for a in staying if a.instructions_file == agent.instructions_file
-        ]
         edited = _read(path) != instructions(agent)
-        if users:
-            why = f"still used by {', '.join(users)}"
+        if why := still_used(agent.instructions_file):
             steps.append(Step(agent.label, path, "keep", why=why))
         elif edited and not force:
             why = "changed by hand or from another version; --force removes it"
@@ -380,9 +402,7 @@ def run_install(
     yes: bool = False,
 ) -> None:
     ws = _project(workspace)
-    installed = [
-        a for a in load_agents().values() if any(shutil.which(c) for c in a.commands)
-    ]
+    installed = [a for a in load_agents().values() if _is_installed(a)]
     agents = _choose(names, installed)
     # A bare command keeps the files portable, so they can be committed.
     command, args = absolute_server_command() if absolute_path else (SERVER_COMMAND, [])

@@ -122,7 +122,8 @@ Usage: main install [OPTIONS] [PROJECT_DIR]
   PROJECT_DIR defaults to the nearest folder with .git or .kiro.
 
 Options:
-  -a, --agent NAME  claude-code, codex, antigravity or kiro. Can be repeated.
+  -a, --agent NAME  claude-code, codex, antigravity, kiro, cursor or copilot.
+                    Can be repeated.
   --dry-run         Show the changes and stop.
   -y, --yes         Do not ask first.
   -f, --force       Replace our entry and instructions.
@@ -223,7 +224,8 @@ Usage: main uninstall [OPTIONS] [PROJECT_DIR]
   .legacy-alchemy/ stay.
 
 Options:
-  -a, --agent NAME  claude-code, codex, antigravity or kiro. Can be repeated.
+  -a, --agent NAME  claude-code, codex, antigravity, kiro, cursor or copilot.
+                    Can be repeated.
   --dry-run         Show the changes and stop.
   -y, --yes         Do not ask first.
   -f, --force       Also remove instructions you changed.
