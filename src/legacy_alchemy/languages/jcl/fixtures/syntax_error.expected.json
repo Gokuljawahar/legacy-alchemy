@@ -94,8 +94,9 @@
     "kind": "dataset",
     "name": "PROD.ACCT.MASTER"
    },
-   "op": "read",
-   "line": 3
+   "op": "access",
+   "line": 3,
+   "external": "INFILE"
   }
  ]
 }

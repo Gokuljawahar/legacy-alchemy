@@ -1267,90 +1267,6 @@
    "candidates": []
   },
   {
-   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.POSTPROC.POST",
-   "store": {
-    "kind": "dataset",
-    "name": "PROD.ACCT.LEDGER",
-    "qualifier": ""
-   },
-   "dst_ref": "PROD.ACCT.LEDGER",
-   "op": "write",
-   "line": 5,
-   "resolution": "exact",
-   "reason": "named-store",
-   "candidates": []
-  },
-  {
-   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP010",
-   "store": {
-    "kind": "dataset",
-    "name": "PROD.ACCT.MASTER",
-    "qualifier": ""
-   },
-   "dst_ref": "PROD.ACCT.MASTER",
-   "op": "read",
-   "line": 8,
-   "resolution": "exact",
-   "reason": "named-store",
-   "candidates": []
-  },
-  {
-   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP010",
-   "store": {
-    "kind": "dataset",
-    "name": "PROD.ACCT.REPORT",
-    "qualifier": ""
-   },
-   "dst_ref": "PROD.ACCT.REPORT",
-   "op": "write",
-   "line": 9,
-   "resolution": "exact",
-   "reason": "named-store",
-   "candidates": []
-  },
-  {
-   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP040",
-   "store": {
-    "kind": "dataset",
-    "name": "PROD.ACCT.REPORT",
-    "qualifier": ""
-   },
-   "dst_ref": "PROD.ACCT.REPORT",
-   "op": "update",
-   "line": 15,
-   "resolution": "exact",
-   "reason": "named-store",
-   "candidates": []
-  },
-  {
-   "src_id": "jcl/SORTPROC.prc::SORTPROC.SORT",
-   "store": {
-    "kind": "dataset",
-    "name": "PROD.ACCT.REPORT",
-    "qualifier": ""
-   },
-   "dst_ref": "PROD.ACCT.REPORT",
-   "op": "read",
-   "line": 3,
-   "resolution": "exact",
-   "reason": "named-store",
-   "candidates": []
-  },
-  {
-   "src_id": "jcl/SORTPROC.prc::SORTPROC.SORT",
-   "store": {
-    "kind": "dataset",
-    "name": "PROD.ACCT.SORTED",
-    "qualifier": ""
-   },
-   "dst_ref": "PROD.ACCT.SORTED",
-   "op": "write",
-   "line": 4,
-   "resolution": "exact",
-   "reason": "named-store",
-   "candidates": []
-  },
-  {
    "src_id": "pb/w_orders.srw::W_ORDERS.OF_SAVE",
    "store": {
     "kind": "table",
@@ -1430,6 +1346,90 @@
    "dst_ref": "D_ORDERS_GRID",
    "op": "access",
    "line": 48,
+   "resolution": "exact",
+   "reason": "named-store",
+   "candidates": []
+  },
+  {
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP010",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.MASTER",
+    "qualifier": ""
+   },
+   "dst_ref": "ACCTFILE",
+   "op": "access",
+   "line": 8,
+   "resolution": "exact",
+   "reason": "named-store",
+   "candidates": []
+  },
+  {
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP010",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.REPORT",
+    "qualifier": ""
+   },
+   "dst_ref": "REPORT",
+   "op": "write",
+   "line": 9,
+   "resolution": "exact",
+   "reason": "named-store",
+   "candidates": []
+  },
+  {
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.POSTPROC.POST",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.LEDGER",
+    "qualifier": ""
+   },
+   "dst_ref": "LEDGER",
+   "op": "write",
+   "line": 5,
+   "resolution": "exact",
+   "reason": "named-store",
+   "candidates": []
+  },
+  {
+   "src_id": "jcl/SORTPROC.prc::SORTPROC.SORT",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.REPORT",
+    "qualifier": ""
+   },
+   "dst_ref": "SORTIN",
+   "op": "access",
+   "line": 3,
+   "resolution": "exact",
+   "reason": "named-store",
+   "candidates": []
+  },
+  {
+   "src_id": "jcl/SORTPROC.prc::SORTPROC.SORT",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.SORTED",
+    "qualifier": ""
+   },
+   "dst_ref": "SORTOUT",
+   "op": "write",
+   "line": 4,
+   "resolution": "exact",
+   "reason": "named-store",
+   "candidates": []
+  },
+  {
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP040",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.REPORT",
+    "qualifier": ""
+   },
+   "dst_ref": "INFILE",
+   "op": "access",
+   "line": 15,
    "resolution": "exact",
    "reason": "named-store",
    "candidates": []

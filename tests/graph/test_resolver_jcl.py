@@ -41,13 +41,16 @@ def job(
     )
 
 
-def proc_file(path: str, name: str) -> ParsedFile:
+def proc_file(path: str, name: str, calls: tuple[CallSite, ...] = ()) -> ParsedFile:
     """A cataloged procedure member: a PROC statement and its steps."""
     entities = (
         Unit("module", Path(path).stem, path, Span(path, 1, 5), None),
         Unit("procedure", name, name, Span(path, 1, 5), path),
+        Unit("step", "S1", f"{name}.S1", Span(path, 2, 5), name),
     )
-    return ParsedFile(path=path, language="jcl", lines=5, entities=entities)
+    return ParsedFile(
+        path=path, language="jcl", lines=5, entities=entities, calls=calls
+    )
 
 
 def run(*files: ParsedFile) -> ResolvedProject:
@@ -126,6 +129,62 @@ def test_exec_proc_runs_the_cataloged_procedure() -> None:
         "procedure",
         "procs/SORTPROC.prc::SORTPROC",
     )
+
+
+def test_a_cataloged_procedure_has_the_name_of_its_file() -> None:
+    """JCL Reference, EXEC: "The member name or alias of a cataloged procedure".
+    The name on its PROC statement need not be unique."""
+    r = run(
+        job("j.jcl", "J", STEPS, calls=(proc("J.S1", "COPY", 2),)),
+        proc_file("procs/COPY.prc", "COPY"),
+        proc_file("procs/REPORT.prc", "COPY", calls=(proc("COPY.S1", "COPY", 3),)),
+    )
+    copy = ("exact", "procedure", "procs/COPY.prc::COPY")
+    expect(one(r, "CALLS", "J.S1", "COPY"), *copy)
+    expect(one(r, "CALLS", "COPY.S1", "COPY"), *copy)
+
+
+def test_the_name_on_the_proc_statement_does_not_count() -> None:
+    r = run(
+        job("j.jcl", "J", STEPS, calls=(proc("J.S1", "BLDBAT", 2),)),
+        proc_file("procs/BUILDBAT.prc", "BLDBAT"),
+    )
+    expect(one(r, "CALLS", "J.S1", "BLDBAT"), "unresolved", "procedure-not-in-project")
+
+
+def test_a_cataloged_procedure_needs_no_proc_statement() -> None:
+    entities = (
+        Unit("module", "NIGHT", "procs/night.prc", Span("procs/night.prc", 1, 5), None),
+        Unit("step", "S1", "S1", Span("procs/night.prc", 1, 5), "procs/night.prc"),
+    )
+    r = run(
+        job("j.jcl", "J", STEPS, calls=(proc("J.S1", "NIGHT", 2),)),
+        job("jobs/DAY.jcl", "K"),
+        ParsedFile(path="procs/night.prc", language="jcl", lines=5, entities=entities),
+    )
+    expect(
+        one(r, "CALLS", "J.S1", "NIGHT"),
+        "exact",
+        "procedure",
+        "procs/night.prc::procs/night.prc",
+    )
+
+
+def test_a_file_with_a_job_is_not_a_procedure() -> None:
+    r = run(
+        job("j.jcl", "J", STEPS, calls=(proc("J.S1", "K", 2),)),
+        job("K.jcl", "K", [("procedure", "K.K", 2, 4)]),
+    )
+    expect(one(r, "CALLS", "J.S1", "K"), "unresolved", "procedure-not-in-project")
+
+
+def test_a_step_often_has_the_name_of_its_procedure() -> None:
+    units = [("step", "J.P", 2, 5)]
+    r = run(
+        job("j.jcl", "J", units, calls=(proc("J.P", "P", 2),)),
+        proc_file("procs/P.prc", "P"),
+    )
+    expect(one(r, "CALLS", "J.P", "P"), "exact", "procedure", "procs/P.prc::P")
 
 
 def test_an_in_stream_procedure_wins_over_a_cataloged_one() -> None:

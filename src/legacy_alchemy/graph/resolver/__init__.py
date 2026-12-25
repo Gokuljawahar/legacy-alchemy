@@ -83,5 +83,5 @@ def resolve(
         edges=tuple(edges),
         dependencies=tuple(dependencies),
         diagnostics={f.path: f.diagnostics for f in project.files if f.diagnostics},
-        accesses=resolve_accesses(index),
+        accesses=resolve_accesses(index, edges, strategies),
     )
