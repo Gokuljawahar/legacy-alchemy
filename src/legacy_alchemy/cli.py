@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 import tomllib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -15,7 +15,7 @@ from rich.table import Table
 
 from legacy_alchemy import __version__
 from legacy_alchemy.init import CONFIG_FILE, LEGACY_DIR, is_initialized, run_init
-from legacy_alchemy.install import InstallError, run_install
+from legacy_alchemy.install import InstallError, run_install, run_uninstall
 
 console = Console()
 
@@ -510,51 +510,92 @@ def search(query: str, limit: int) -> None:
 
 
 # ---------------------------------------------------------------------------
-# install  — wire Legacy Alchemy into Kiro as an MCP server
+# install / uninstall: connect coding agents to a project
 # ---------------------------------------------------------------------------
 
 
+def _install_options(command: Callable[..., None]) -> Callable[..., None]:
+    for decorate in (
+        click.option("--yes", "-y", is_flag=True, help="Do not ask first."),
+        click.option("--dry-run", is_flag=True, help="Show the changes and stop."),
+        click.option(
+            "--agent",
+            "-a",
+            "names",
+            multiple=True,
+            metavar="NAME",
+            help="claude-code, codex, antigravity, kiro, cursor or copilot. "
+            "Can be repeated.",
+        ),
+        click.argument(
+            "workspace",
+            required=False,
+            default=None,
+            metavar="[PROJECT_DIR]",
+            type=click.Path(file_okay=False, path_type=Path),
+        ),
+    ):
+        command = decorate(command)
+    return command
+
+
 @main.command()
-@click.argument(
-    "workspace",
-    required=False,
-    default=None,
-    metavar="WORKSPACE_DIR",
-    type=click.Path(file_okay=False, path_type=Path),
-)
-@click.option(
-    "--force",
-    "-f",
-    is_flag=True,
-    help="Overwrite existing MCP entry and steering file.",
-)
+@_install_options
+@click.option("--force", "-f", is_flag=True, help="Replace our entry and instructions.")
 @click.option(
     "--absolute-path",
     is_flag=True,
-    help="Point the MCP entry at this environment's absolute server path "
-    "instead of the legacy-alchemy-mcp command on PATH.",
+    help="Use this environment's server path instead of the legacy-alchemy-mcp "
+    "command on PATH.",
 )
-def install(workspace: Path | None, force: bool, absolute_path: bool) -> None:
-    """Install Legacy Alchemy as a Kiro MCP server in WORKSPACE_DIR.
+def install(
+    workspace: Path | None,
+    names: tuple[str, ...],
+    dry_run: bool,
+    yes: bool,
+    force: bool,
+    absolute_path: bool,
+) -> None:
+    """Connect your coding agents to Legacy Alchemy in this project.
 
-    \b
-    What this does:
-      1. Writes .kiro/settings/mcp.json  — registers legacy-alchemy-mcp
-      2. Writes .kiro/steering/legacy-alchemy.md  — teaches Kiro agents
-         which tools exist and how to use them
+    Adds the MCP server to each agent's project configuration, with
+    instructions for using it. Without --agent it looks for installed agents,
+    shows the changes and asks. A file that is changed is backed up first.
 
-    WORKSPACE_DIR defaults to the nearest .kiro or .git root (cwd if none found).
-
-    \b
-    After installing, open Kiro's command palette → "MCP: Restart Servers"
-    then ask the agent:  "Analyse src/ with legacy-alchemy"
+    PROJECT_DIR defaults to the nearest folder with .git or .kiro.
     """
     try:
         run_install(
-            str(workspace) if workspace else None,
+            workspace,
+            names,
             force=force,
             absolute_path=absolute_path,
+            dry_run=dry_run,
+            yes=yes,
         )
+    except InstallError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
+@main.command()
+@_install_options
+@click.option(
+    "--force", "-f", is_flag=True, help="Also remove instructions you changed."
+)
+def uninstall(
+    workspace: Path | None,
+    names: tuple[str, ...],
+    dry_run: bool,
+    yes: bool,
+    force: bool,
+) -> None:
+    """Disconnect coding agents from Legacy Alchemy in this project.
+
+    Removes what `install` added and nothing else. The index and the specs in
+    .legacy-alchemy/ stay.
+    """
+    try:
+        run_uninstall(workspace, names, force=force, dry_run=dry_run, yes=yes)
     except InstallError as exc:
         raise click.ClickException(str(exc)) from exc
 

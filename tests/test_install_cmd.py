@@ -11,7 +11,10 @@ from click.testing import CliRunner
 
 from legacy_alchemy import install
 from legacy_alchemy.cli import main
-from legacy_alchemy.install import STEERING_CONTENT
+from legacy_alchemy.install import instructions, load_agents
+
+KIRO = ("--agent", "kiro")
+STEERING = instructions(load_agents()["kiro"])
 
 
 def _paths(ws: Path) -> tuple[Path, Path]:
@@ -24,7 +27,7 @@ def _paths(ws: Path) -> tuple[Path, Path]:
 def test_install_writes_mcp_json_and_steering(
     tmp_path: Path, runner: CliRunner
 ) -> None:
-    result = runner.invoke(main, ["install", str(tmp_path)])
+    result = runner.invoke(main, ["install", str(tmp_path), *KIRO])
     assert result.exit_code == 0, result.output
     mcp_json, steering = _paths(tmp_path)
     config = json.loads(mcp_json.read_text(encoding="utf-8"))
@@ -34,27 +37,27 @@ def test_install_writes_mcp_json_and_steering(
     assert "legacy-alchemy-mcp" in server["command"] or "mcp_server" in " ".join(
         server["args"]
     )
-    assert steering.read_text(encoding="utf-8") == STEERING_CONTENT
+    assert steering.read_text(encoding="utf-8") == STEERING
 
 
 def test_install_second_run_skips_without_force(
     tmp_path: Path, runner: CliRunner
 ) -> None:
-    runner.invoke(main, ["install", str(tmp_path)])
+    runner.invoke(main, ["install", str(tmp_path), *KIRO])
     mcp_json, steering = _paths(tmp_path)
     steering.write_text("edited by hand", encoding="utf-8", newline="\n")
-    result = runner.invoke(main, ["install", str(tmp_path)])
-    assert "already in mcp.json" in result.output
-    assert "Steering file already exists" in result.output
+    result = runner.invoke(main, ["install", str(tmp_path), *KIRO])
+    assert "already connected" in result.output
+    assert "changed by hand" in result.output
     assert steering.read_text(encoding="utf-8") == "edited by hand"
 
 
 def test_install_force_overwrites(tmp_path: Path, runner: CliRunner) -> None:
-    runner.invoke(main, ["install", str(tmp_path)])
+    runner.invoke(main, ["install", str(tmp_path), *KIRO])
     _, steering = _paths(tmp_path)
     steering.write_text("edited by hand", encoding="utf-8", newline="\n")
-    runner.invoke(main, ["install", str(tmp_path), "--force"])
-    assert steering.read_text(encoding="utf-8") == STEERING_CONTENT
+    runner.invoke(main, ["install", str(tmp_path), *KIRO, "--force"])
+    assert steering.read_text(encoding="utf-8") == STEERING
 
 
 def test_install_preserves_other_servers(tmp_path: Path, runner: CliRunner) -> None:
@@ -65,7 +68,7 @@ def test_install_preserves_other_servers(tmp_path: Path, runner: CliRunner) -> N
         encoding="utf-8",
         newline="\n",
     )
-    runner.invoke(main, ["install", str(tmp_path)])
+    runner.invoke(main, ["install", str(tmp_path), *KIRO])
     servers = json.loads(mcp_json.read_text(encoding="utf-8"))["mcpServers"]
     assert servers["other"] == {"command": "x"}
     assert "legacy-alchemy" in servers
@@ -85,7 +88,7 @@ def test_install_refuses_unusable_mcp_json_and_changes_nothing(
     mcp_json.write_text(content, encoding="utf-8", newline="\n")
     before = sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*"))
 
-    result = runner.invoke(main, ["install", str(tmp_path), "--force"])
+    result = runner.invoke(main, ["install", str(tmp_path), *KIRO, "--force"])
 
     assert result.exit_code != 0
     assert "mcp.json" in result.output
@@ -105,7 +108,7 @@ def test_install_backs_up_a_file_before_changing_it(
     steering.parent.mkdir(parents=True)
     steering.write_text("edited by hand", encoding="utf-8", newline="\n")
 
-    runner.invoke(main, ["install", str(tmp_path), "--force"])
+    runner.invoke(main, ["install", str(tmp_path), *KIRO, "--force"])
 
     backups = sorted(mcp_json.parent.glob("mcp.json.bak*"))
     assert [b.read_text(encoding="utf-8") for b in backups] == [original]
@@ -120,8 +123,8 @@ def test_install_backs_up_a_file_before_changing_it(
 def test_install_makes_no_backup_of_a_new_or_unchanged_file(
     tmp_path: Path, runner: CliRunner
 ) -> None:
-    runner.invoke(main, ["install", str(tmp_path)])
-    runner.invoke(main, ["install", str(tmp_path), "--force"])
+    runner.invoke(main, ["install", str(tmp_path), *KIRO])
+    runner.invoke(main, ["install", str(tmp_path), *KIRO, "--force"])
     assert list(tmp_path.rglob("*.bak*")) == []
 
 
@@ -129,7 +132,7 @@ def test_install_writes_a_portable_command_by_default(
     tmp_path: Path, runner: CliRunner
 ) -> None:
     """R4.5: no absolute virtual-environment path, so the file can be committed."""
-    runner.invoke(main, ["install", str(tmp_path)])
+    runner.invoke(main, ["install", str(tmp_path), *KIRO])
     mcp_json, _ = _paths(tmp_path)
     server = json.loads(mcp_json.read_text(encoding="utf-8"))["mcpServers"][
         "legacy-alchemy"
@@ -143,7 +146,7 @@ def test_install_warns_when_the_command_is_not_on_path(
     tmp_path: Path, runner: CliRunner, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(install.shutil, "which", lambda name: None)
-    result = runner.invoke(main, ["install", str(tmp_path)])
+    result = runner.invoke(main, ["install", str(tmp_path), *KIRO])
     assert result.exit_code == 0
     assert "not on PATH" in result.output
     assert "--absolute-path" in result.output
@@ -183,7 +186,7 @@ def test_install_absolute_path_option_writes_the_found_command(
         "absolute_server_command",
         lambda: ("C:\\My Env\\python.exe", ["-m", "legacy_alchemy.mcp_server"]),
     )
-    runner.invoke(main, ["install", str(tmp_path), "--absolute-path"])
+    runner.invoke(main, ["install", str(tmp_path), *KIRO, "--absolute-path"])
     mcp_json, _ = _paths(tmp_path)
     server = json.loads(mcp_json.read_text(encoding="utf-8"))["mcpServers"][
         "legacy-alchemy"
@@ -200,13 +203,6 @@ def test_repo_mcp_json_has_no_machine_specific_path() -> None:
     assert server["command"] == "legacy-alchemy-mcp"
 
 
-def test_steering_text_matches_repo_steering_file() -> None:
-    """The packaged text and `.kiro/steering/legacy-alchemy.md` are two copies
-    of one document (a drift risk noted in the Phase 1 analysis; T18 removes
-    the duplicate). Today they must at least agree on the tool table."""
+def test_repo_steering_file_is_the_packaged_text() -> None:
     repo_copy = Path(__file__).parents[1] / ".kiro" / "steering" / "legacy-alchemy.md"
-    if not repo_copy.exists():
-        return
-    for tool in ("la_init", "la_analyze", "la_status", "la_graph_query"):
-        assert tool in STEERING_CONTENT
-        assert tool in repo_copy.read_text(encoding="utf-8")
+    assert repo_copy.read_text(encoding="utf-8") == STEERING
