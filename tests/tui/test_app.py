@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 from click.testing import CliRunner
+from textual.message_pump import MessagePump
 from textual.pilot import Pilot
 from textual.widgets import Static
 
@@ -231,6 +232,24 @@ def test_quitting_asks_while_agents_work(project: Path) -> None:
 
     app = drive(project, script, respond=respond)
     assert not app.session.agents
+
+
+def test_the_clock_ends_with_the_line_it_updates(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It ticks each second. Closing in that moment must not end in an error."""
+    original = MessagePump.set_interval
+
+    def fast(self: MessagePump, _: float, *args: Any, **options: Any) -> Any:
+        return original(self, 0.001, *args, **options)
+
+    monkeypatch.setattr(MessagePump, "set_interval", fast)
+
+    async def script(app: SessionApp, pilot: Pilot[None]) -> None:
+        await pilot.pause()
+
+    for _ in range(5):
+        drive(project, script)
 
 
 def test_untrusted_text_has_no_effect(project: Path) -> None:
