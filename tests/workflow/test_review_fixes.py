@@ -3,6 +3,7 @@ All with the fake runner; no real agent is started."""
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -77,8 +78,12 @@ with project_lock(Path(sys.argv[1])):
 
 
 def hold_lock(legacy: Path) -> subprocess.Popen[str]:
+    # In a virtual environment on Windows, sys.executable only starts the real
+    # Python as a child: killing it returns before the child lets go of the lock.
+    python = getattr(sys, "_base_executable", sys.executable)
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
     proc = subprocess.Popen(
-        [sys.executable, "-c", HOLDER, str(legacy)], stdout=subprocess.PIPE, text=True
+        [python, "-c", HOLDER, str(legacy)], stdout=subprocess.PIPE, text=True, env=env
     )
     assert proc.stdout is not None and proc.stdout.readline().strip() == "locked"
     return proc
