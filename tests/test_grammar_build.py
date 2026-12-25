@@ -54,3 +54,11 @@ def test_a_kept_source_is_compiled_without_generating(
     assert not any("generate" in c for c in commands)
     assert any("-shared" in c for c in commands)
     assert grammars.is_built(SPEC)
+
+
+def test_a_grammar_runs_on_other_processors(commands: list[list[str]]) -> None:
+    """zig compiles for the processor of this machine unless told otherwise.
+    Such a library crashes with "illegal instruction" on an older one."""
+    grammars.build(SPEC)
+    [compile_command] = [c for c in commands if "-shared" in c]
+    assert "-mcpu=baseline" in compile_command
