@@ -41,6 +41,7 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 - COBOL and PowerBuilder are `beta`, not `validated`, until their accuracy on real code is hand-checked (`docs/LARGE_CODEBASES.md`).
 
 ### Fixed
+- Grammars are compiled for any processor of the platform. Before, a grammar built on a newer machine could crash Python on an older one ("illegal instruction").
 - Run costs now name the model. Claude Code's result has no top-level `model`; the model names are the keys of `modelUsage`. Several models are joined with `+`.
 - Each agent run records when the agent actually started (`agent_started_at`, schema 8), apart from when it was queued, so durations no longer include the wait for a free worker.
 - PowerBuilder: a call to an overloaded function goes to the version whose parameter count matches the call. When several versions match, the call is `unresolved` (`ambiguous-overload`) instead of going to the first one.
