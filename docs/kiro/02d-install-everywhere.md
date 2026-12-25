@@ -1,6 +1,6 @@
 # 02d. Install into any coding agent
 
-**Goal.** One command connects Legacy Alchemy to the coding agents a user already has: Claude Code, Codex, Antigravity and Kiro. Every one of them can then index a project and write draft specs through the `la_` tools, before the terminal session exists.
+**Goal.** One command connects Legacy Alchemy to the coding agents a user already has: Claude Code, Codex, Antigravity, Kiro, Cursor and GitHub Copilot, as desktop apps and as command-line programs. Every one of them can then index a project and write draft specs through the `la_` tools, before the terminal session exists.
 
 ```
 legacy-alchemy install                  # finds the agents, shows the changes, asks
@@ -22,6 +22,10 @@ Checked 2026-12-25 against the vendors' documentation and the installed programs
 | Codex | `.codex/config.toml`, read only in trusted projects | `.agents/skills/legacy-alchemy/SKILL.md` |
 | Antigravity | `.agents/mcp_config.json`, read only in trusted workspaces | `.agents/skills/legacy-alchemy/SKILL.md` |
 | Kiro | `.kiro/settings/mcp.json` | `.kiro/steering/legacy-alchemy.md`, as today |
+| Cursor | `.cursor/mcp.json` | `.agents/skills/legacy-alchemy/SKILL.md` |
+| GitHub Copilot (VS Code and CLI) | `.mcp.json`, shared with Claude Code | `.github/skills/legacy-alchemy/SKILL.md` |
+
+Cursor and Copilot are from the documentation only; neither was installed on the machine that checked the others. An app is found by its folder in the home folder, because it may not put a command on `PATH`.
 
 ## Steps
 

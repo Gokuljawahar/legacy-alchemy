@@ -509,8 +509,10 @@ The changes are planned first and written after: every file is read and checked,
 | Codex | `.codex/config.toml` | `.agents/skills/` |
 | Antigravity | `.agents/mcp_config.json` | `.agents/skills/` |
 | Kiro | `.kiro/settings/mcp.json` | `.kiro/steering/*.md` |
+| Cursor | `.cursor/mcp.json` | `.agents/skills/` |
+| GitHub Copilot | `.mcp.json` | `.github/skills/` |
 
-Formats checked on 2026-12-25 (`docs/kiro/02d-install-everywhere.md`). Cursor and VS Code follow when someone needs them.
+Formats checked on 2026-12-25 (`docs/kiro/02d-install-everywhere.md`). The files belong to the project, so the desktop app and the command-line program of an agent read the same ones.
 
 Prompts are written once in `resources/agents/` and rendered per host. Configuration refers to a command on `PATH` or `uvx`, never to an absolute virtual-environment path, so it can be committed. Deviation (task 4): `install --absolute-path` opts in to this environment's absolute server path, for users who cannot put `legacy-alchemy-mcp` on `PATH`; `install` warns when the command is not on `PATH`.
 
