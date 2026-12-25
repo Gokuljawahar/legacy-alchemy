@@ -135,7 +135,8 @@ class SessionApp(App[None]):
 
     def on_mount(self) -> None:
         self.set_class(self.settings["signs"] == "plain", "plain")
-        self.set_interval(1, self._show_busy)
+        # its own clock, so that it stops when the line goes
+        self.query_one("#busy").set_interval(1, self._show_busy)
         self.query_one("#scroll", VerticalScroll).anchor()
         self.query_one(Prompt).focus()
         if self._is_project():
