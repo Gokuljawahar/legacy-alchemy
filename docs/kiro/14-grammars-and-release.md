@@ -11,6 +11,7 @@
 5. Write down how users connect each agent, and with which kind of account. The maintainer first asks Anthropic whether starting the user's own Claude Code from this tool is allowed with a subscription; until then the README names the API key.
 6. Prepare PyPI publishing with trusted publishing. **The maintainer publishes, not you.**
 7. Test the installation from the built package on a clean machine for each system in CI: install, `init`, `index`, one query.
+8. Find a project by its `.legacy-alchemy` folder, not by its path. Today a project folder that was moved, renamed or copied says "Nothing is indexed yet", although its index and specs are still inside it. The specs cost money, so nobody should lose them that way.
 
 ## Open contributor pull requests
 
