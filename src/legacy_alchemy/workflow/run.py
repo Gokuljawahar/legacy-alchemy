@@ -127,6 +127,10 @@ class RunReport:
     #: the caller stopped it; the next run goes on
     stopped: bool = False
 
+    @property
+    def reasons(self) -> dict[str, str]:
+        return {m: p["reason"] for m, p in self.modules.items()}
+
 
 def _config(thread: str, options: Options) -> dict[str, Any]:
     return {
@@ -261,6 +265,19 @@ def _ended(options: Options, report: RunReport) -> RunReport:
     if event is not None:
         tell(options.on_event, event)
     return report
+
+
+def current_run(options: Options) -> RunReport | None:
+    """The run that is not finished, or None. Takes no lock and starts nothing,
+    so it can be asked while another process works."""
+    if not (options.legacy_dir / CHECKPOINT_DB).exists():
+        return None
+    budget = CallBudget(options.legacy_dir / CHECKPOINT_DB)
+    with _no_tracing(), _graph(options, budget, threading.Event()) as graph:
+        thread, snapshot, _previous = _threads(graph, options)
+        if not snapshot.values:
+            return None
+        return _report(graph, thread, options, budget)
 
 
 def run_specs(options: Options, stop: threading.Event | None = None) -> RunReport:

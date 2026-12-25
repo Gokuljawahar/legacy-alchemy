@@ -31,7 +31,7 @@ The screens are designed already: [`docs/design/`](../design/README.md). Look at
 | [x] | [02d Install into any agent](02d-install-everywhere.md) | one command connects Claude Code, Codex, Antigravity, Kiro, Cursor and Copilot | – |
 | [ ] | [14 Grammars and release](14-grammars-and-release.md) | installs in minutes, first PyPI release | 02c, 02d |
 | [x] | [03 Workflow events](03-workflow-events.md) | the multi-agent run reports live what it does | 02c |
-| [ ] | [04 Session engine](04-session-engine.md) | commands in, events out, no UI yet | 03 |
+| [x] | [04 Session engine](04-session-engine.md) | commands in, events out, no UI yet | 03 |
 | [ ] | [05 Terminal session](05-terminal-session.md) | `legacy-alchemy` opens an interactive session | 04 |
 | [ ] | [06 Agents in the session](06-agents-in-the-session.md) | start, watch, stop and approve agents on screen | 05 |
 | [ ] | [07 Talk to it](07-guide-chat.md) | ask questions in plain language, with cited answers | 05 |

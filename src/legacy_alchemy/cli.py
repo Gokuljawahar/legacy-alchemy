@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import sys
 import tomllib
+from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -270,27 +270,28 @@ def _specs() -> Iterator[Any]:
 @main.command()
 def status() -> None:
     """Show the state of every module's spec."""
-    with _specs() as views:
+    from legacy_alchemy.services.specs import ORDER
+
+    with _specs() as views:  # says what to do when nothing is indexed
         if views is None:
             return
-        summaries = views.overview()
-        counts = views.counts()
+    session, said = _session(Path.cwd() / LEGACY_DIR)
+    _submit(session, said, "/status")
+    rows = said[-1].rows
+    states = Counter(state for _, _, state, _, _ in rows)
     console.print()
-    console.print(f"  {counts['accepted']} of {len(summaries)} modules accepted")
-    for state, n in counts.items():
-        if n:
-            console.print(f"  {n:>5}  {_state(state)}")
+    console.print(f"  {said[-1].title}")
+    for state in ORDER:
+        if states[state]:
+            console.print(f"  {states[state]:>5}  {_state(state)}")
     detail = Table(header_style="bold cyan", title="Modules")
     detail.add_column("Module", no_wrap=False, max_width=50)
     detail.add_column("Lang", width=10)
     detail.add_column("Spec")
     detail.add_column("Rules", justify="right", width=6)
     detail.add_column("Why", style="dim")
-    for s in summaries:
-        why = s.reason or "; ".join(s.findings)
-        detail.add_row(
-            s.module_path, s.language or "—", _state(s.state), str(s.rules), why
-        )
+    for module, language, state, rules, why in rows:
+        detail.add_row(module, language, _state(state), rules, why)
     console.print()
     console.print(detail)
     console.print()
@@ -657,6 +658,38 @@ def _print_event(event: Any) -> None:
         console.print(f"  {line}", markup=False, highlight=False)
 
 
+def _session(
+    legacy_dir: Path, new_options: Callable[[], Any] | None = None, author: str = ""
+) -> tuple[Any, list[Any]]:
+    """A session that prints the workflow's events, and the list of what the
+    session itself said. The commands here say it in their own words."""
+    from legacy_alchemy.session import events
+    from legacy_alchemy.session.engine import Session
+
+    said: list[Any] = []
+
+    def emit(event: Any) -> None:
+        if isinstance(event, events.Text | events.Table | events.Problem):
+            said.append(event)
+        _print_event(event)
+
+    options = new_options or (lambda: _workflow_options(legacy_dir))
+    return Session(legacy_dir.parent, options, emit, author), said
+
+
+def _submit(session: Any, said: list[Any], line: str) -> None:
+    """Submit *line* and wait for its end; exit 1 when it failed."""
+    from legacy_alchemy.session.events import Problem
+
+    session.submit(line)
+    session.wait()
+    problems = [event.message for event in said if isinstance(event, Problem)]
+    for message in problems:
+        console.print(message, style="yellow", markup=False)
+    if problems:
+        raise click.exceptions.Exit(1)
+
+
 def _print_run(report: Any) -> None:
     table = Table(header_style="bold cyan")
     table.add_column("Module")
@@ -732,8 +765,6 @@ def run_cmd(
     Claude Code with your subscription. A stopped run resumes where it was.
     """
     from legacy_alchemy.services.query import STATE_DB
-    from legacy_alchemy.workflow.lock import RunLocked
-    from legacy_alchemy.workflow.run import run_specs
 
     legacy_dir = _require_init(Path.cwd())
     if not (legacy_dir / STATE_DB).exists():
@@ -742,27 +773,30 @@ def run_cmd(
             "first."
         )
         raise click.exceptions.Exit(1)
-    if not yes:
-        click.confirm(
-            "This starts Claude Code agents, which use your subscription. Continue?",
-            abort=True,
-        )
-    options = _workflow_options(
-        legacy_dir, workers, timeout, max_budget_usd, model, max_calls
+    session, said = _session(
+        legacy_dir,
+        lambda: _workflow_options(
+            legacy_dir, workers, timeout, max_budget_usd, model, max_calls
+        ),
     )
+    session.cost_agreed = yes
     try:
-        report = run_specs(replace(options, on_event=_print_event))
-    except RunLocked as exc:
-        console.print(f"[yellow]{exc}[/]")
-        raise click.exceptions.Exit(1) from exc
+        _submit(session, said, "/specs")
+        if session.question:
+            click.confirm(session.question.question, abort=True)
+            _submit(session, said, "yes")
     except KeyboardInterrupt as exc:
+        session.close()
         console.print(
             "\n[yellow]Stopped.[/] The running agents were stopped. "
             "[bold cyan]legacy-alchemy run[/] continues and makes the stopped "
             "calls again."
         )
         raise click.exceptions.Exit(130) from exc
-    _print_run(report)
+    if session.report:
+        _print_run(session.report)
+    else:
+        console.print(f"  {said[-1].markdown}")
 
 
 @main.command()
@@ -771,24 +805,11 @@ def run_cmd(
 @click.option("--reject", is_flag=True, help="Do not approve the specs.")
 def approve(author: str, reason: str, reject: bool) -> None:
     """Approve (or reject) the specs a run is waiting on. Not an MCP tool."""
-    from legacy_alchemy.workflow.lock import RunLocked
-    from legacy_alchemy.workflow.run import NothingToApprove, approve_specs
-
     legacy_dir = _require_init(Path.cwd())
-    try:
-        report = approve_specs(
-            _workflow_options(legacy_dir),
-            approve=not reject,
-            author=author,
-            reason=reason,
-        )
-    except NothingToApprove as exc:
-        console.print(
-            "[yellow]Nothing waits for approval.[/] Start one with "
-            "[bold cyan]legacy-alchemy run[/]."
-        )
-        raise click.exceptions.Exit(1) from exc
-    except RunLocked as exc:
-        console.print(f"[yellow]{exc}[/]")
-        raise click.exceptions.Exit(1) from exc
-    _print_run(report)
+    session, said = _session(legacy_dir, author=author)
+    _submit(session, said, f"/{'reject' if reject else 'approve'} {reason}")
+    _submit(session, said, "yes")
+    if session.question:  # it asks again
+        console.print("[yellow]The specs changed just now.[/] Look again.")
+        raise click.exceptions.Exit(1)
+    _print_run(session.report)

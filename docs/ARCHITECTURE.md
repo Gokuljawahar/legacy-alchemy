@@ -155,7 +155,7 @@ src/legacy_alchemy/
   services/      indexing.py  query.py  specs.py  estimate.py
   workflow/      stages/ (specs, then capabilities, design, plan, migrate)
                  runners/ (claude, acp, fake)  events.py  context.py  lock.py
-  session/       engine.py  commands.py  guide.py
+  session/       engine.py  commands.py  events.py  guide.py
   tui/           app.py  widgets/
   resources/     agents/*.md  agents/lenses/*.md
   cli.py  mcp_server.py  init.py  install.py
@@ -492,6 +492,8 @@ Rules:
 - Opening the session never starts an agent. The first command that costs money in a session says so and asks.
 - Quitting stops running agents cleanly. Reopening shows where the work stopped.
 - Without a terminal (a pipe, CI) `legacy-alchemy` prints help and exits. It never hangs.
+
+As built (prompt 04): `session/` is the engine without a screen. `Session.submit(line)` returns at once and every result is an event: a workflow event, or `Text`, `Table`, `Problem`, `ConfirmNeeded`, `Busy` or `Idle`. Quick commands run in the caller's thread, long ones in one background thread, so there is one run at a time and reading goes on. `ConfirmNeeded` comes before the first agents of a session and before an approval; only the next line `yes` answers it. An approval is for exactly the specs that were shown. The command table is `COMMANDS` in `commands.py`. `run`, `approve` and `status` use this engine.
 
 ### Scripted commands
 
