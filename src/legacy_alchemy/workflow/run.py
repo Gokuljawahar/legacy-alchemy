@@ -10,7 +10,7 @@ import sys
 import threading
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from legacy_alchemy.store.checkpoints import (
@@ -20,8 +20,15 @@ from legacy_alchemy.store.checkpoints import (
     TransientStoreError,
     checkpoint_connection,
 )
+from legacy_alchemy.workflow.events import (
+    Event,
+    GateReached,
+    LimitReached,
+    RunStopped,
+    tell,
+)
 from legacy_alchemy.workflow.lock import project_lock
-from legacy_alchemy.workflow.runners import Runner
+from legacy_alchemy.workflow.runners import Runner, RunnerStopped
 from legacy_alchemy.workflow.stages.specs import (
     ActInput,
     Options,
@@ -32,6 +39,7 @@ from legacy_alchemy.workflow.stages.specs import (
     _pause,
     _plan,
     _route,
+    run_started,
 )
 
 #: every variable langsmith reads to decide whether to trace
@@ -116,6 +124,8 @@ class RunReport:
     #: the limit saved with the run (None: none)
     max_calls: int | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+    #: the caller stopped it; the next run goes on
+    stopped: bool = False
 
 
 def _config(thread: str, options: Options) -> dict[str, Any]:
@@ -202,10 +212,11 @@ def _invoke(
     stop: threading.Event,
 ) -> None:
     """`graph.invoke` in a worker thread, so that Ctrl+C reaches this one at
-    once (a blocked wait may not see it, on Windows above all). On Ctrl+C the
-    agents are stopped, which Ctrl+C does not reach in their own process
-    group, no new call starts, and the KeyboardInterrupt goes on. The stopped
-    calls stay `started` in the checkpoint; the next `run` makes them again."""
+    once (a blocked wait may not see it, on Windows above all). Ctrl+C sets
+    *stop*, which the caller may also set from another thread. Then the agents
+    are stopped, which Ctrl+C does not reach in their own process group, and no
+    new call starts. The stopped calls stay `started` in the checkpoint; the
+    next `run` makes them again."""
     failure: list[BaseException] = []
 
     def work() -> None:
@@ -216,31 +227,57 @@ def _invoke(
 
     worker = threading.Thread(target=work, name="legacy-alchemy-run", daemon=True)
     worker.start()
-    try:
+    try:  # around the whole loop: Ctrl+C may arrive between two waits
         while worker.is_alive():
             worker.join(0.2)
+            if stop.is_set():
+                runner.stop()
     except KeyboardInterrupt:
         stop.set()
         runner.stop()
         while worker.is_alive():
             worker.join(0.2)
         raise
-    if failure:
+    if failure and not (stop.is_set() and isinstance(failure[0], RunnerStopped)):
         raise failure[0]
 
 
-def run_specs(options: Options) -> RunReport:
+def _ended(options: Options, report: RunReport) -> RunReport:
+    """Tell the watcher how the run ended."""
+    event: Event | None = None
+    if report.stopped:
+        event = RunStopped(thread=report.thread)
+    elif report.limit_reached:
+        event = LimitReached(
+            thread=report.thread, calls=report.calls, max_calls=report.max_calls
+        )
+    elif gate := report.awaiting_approval:
+        event = GateReached(
+            thread=report.thread,
+            accepted=tuple(gate["accepted"]),
+            needs_human=tuple(gate["needs_human"]),
+            waiting=tuple(gate["waiting"]),
+        )
+    if event is not None:
+        tell(options.on_event, event)
+    return report
+
+
+def run_specs(options: Options, stop: threading.Event | None = None) -> RunReport:
     """Run the spec workflow of the project in `options.legacy_dir`: resume
     the current run, or start a new one with a new plan. Stops at the
     approval pause, or at the run's call limit. One process at a time
     (RunLocked).
 
     The limit is saved with the run: `options.max_calls` replaces it, None
-    keeps it. A run at its limit makes no call until the limit is raised."""
+    keeps it. A run at its limit makes no call until the limit is raised.
+
+    Setting *stop* from another thread does what Ctrl+C does, and the report
+    says `stopped`."""
     from langgraph.types import Command
 
+    stop = stop or threading.Event()
     budget = CallBudget(options.legacy_dir / CHECKPOINT_DB)
-    stop = threading.Event()
     with (
         project_lock(options.legacy_dir),
         _no_tracing(),
@@ -250,21 +287,35 @@ def run_specs(options: Options) -> RunReport:
         config = _config(thread, options)
         pending = _pending(snapshot)
         if any(p.get("kind") == "approval" for p in pending):
-            return _report(graph, thread, options, budget)  # waits for `approve`
+            # waits for `approve`
+            return _ended(options, _report(graph, thread, options, budget))
         if not snapshot.values:
             budget.start(thread, options.max_calls)
         elif options.max_calls is not None:
             budget.set_limit(thread, options.max_calls)
         if any(p.get("kind") == "limit" for p in pending):
             if budget.get(thread).reached:
-                return _report(graph, thread, options, budget)
+                return _ended(options, _report(graph, thread, options, budget))
             payload: Any = Command(resume={"continue": True})
         elif snapshot.values:
             payload = None  # resume after a crash or Ctrl+C
         else:
             payload = {"carry": _carry_from(graph, previous, options)}
-        _invoke(graph, payload, config, options.runner, stop)
-        return _report(graph, thread, options, budget)
+        if snapshot.values.get("units"):  # a new run says so after planning
+            values = snapshot.values
+            tell(
+                options.on_event,
+                run_started(thread, values["modules"], values["waves"]),
+            )
+        try:
+            _invoke(graph, payload, config, options.runner, stop)
+        except KeyboardInterrupt:
+            tell(options.on_event, RunStopped(thread=thread))
+            raise
+        report = _report(graph, thread, options, budget)
+        finished = report.limit_reached or report.awaiting_approval is not None
+        stopped = stop.is_set() and not finished
+        return _ended(options, replace(report, stopped=stopped))
 
 
 def approve_specs(

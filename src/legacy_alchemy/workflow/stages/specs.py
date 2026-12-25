@@ -47,7 +47,8 @@ from __future__ import annotations
 
 import json
 import threading
-from collections.abc import Callable, Mapping
+import time
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict
@@ -77,6 +78,17 @@ from legacy_alchemy.store.checkpoints import (
 )
 from legacy_alchemy.store.models import CitationInput, RuleInput, SpecRow
 from legacy_alchemy.workflow import context as ctx
+from legacy_alchemy.workflow.events import (
+    AgentFinished,
+    AgentStarted,
+    ModuleDone,
+    OnEvent,
+    OutputRejected,
+    ReviewDone,
+    RunStarted,
+    WaveStarted,
+    tell,
+)
 from legacy_alchemy.workflow.runners import (
     Runner,
     RunnerError,
@@ -143,6 +155,8 @@ class Options:
     #: tests only: called after a spec is saved and committed, before the
     #: checkpoint (to kill the process exactly there)
     after_save: Callable[[str, int], None] | None = None
+    #: told what happens as it happens, from several threads at once
+    on_event: OnEvent | None = None
 
 
 def _new_progress(**over: Any) -> dict[str, Any]:
@@ -255,9 +269,17 @@ def _plan(options: Options) -> Callable[[SpecRunState], SpecRunState]:
             store.commit()
         finally:
             store.close()
+        tell(options.on_event, run_started(_thread(), modules, waves))
         return {"units": units, "depends": depends, "waves": waves, "modules": modules}
 
     return plan
+
+
+def run_started(
+    thread: str, modules: Mapping[str, Mapping[str, Any]], waves: Sequence[Any]
+) -> RunStarted:
+    done = sum(p["status"] in FINISHED for p in modules.values())
+    return RunStarted(thread=thread, modules=len(modules), waves=len(waves), done=done)
 
 
 # ---------------------------------------------------------------------------
@@ -306,6 +328,8 @@ def _thread() -> str:
 def _dispatch(
     options: Options, budget: CallBudget, stop: threading.Event
 ) -> Callable[..., SpecRunState]:
+    announced: list[list[int]] = []  # the wave the watcher knows about
+
     def dispatch(state: SpecRunState) -> SpecRunState:
         if stop.is_set():
             raise RunnerStopped("stopped (Ctrl+C)")
@@ -313,6 +337,17 @@ def _dispatch(
         if wave is None:
             return {"limited": False}
         mods = state["modules"]
+        if announced != [wave]:
+            announced[:] = [wave]
+            tell(
+                options.on_event,
+                WaveStarted(
+                    thread=_thread(),
+                    number=state["waves"].index(wave) + 1,
+                    of=len(state["waves"]),
+                    modules=sum(len(state["units"][u]) for u in wave),
+                ),
+            )
         spent = budget.get(_thread())
         left = None if spent.max_calls is None else spent.max_calls - spent.calls
         limited = False
@@ -356,9 +391,19 @@ def _dispatch(
         finally:
             store.close()
             graph.close()
+        for m, p in updates.items():
+            _tell_if_done(options, m, p)
         return {"modules": updates, "limited": limited}
 
     return dispatch
+
+
+def _tell_if_done(options: Options, module: str, p: Mapping[str, Any]) -> None:
+    if p["status"] in FINISHED:
+        done = ModuleDone(
+            thread=_thread(), module=module, status=p["status"], reason=p["reason"]
+        )
+        tell(options.on_event, done)
 
 
 def _analyst_data(
@@ -484,18 +529,59 @@ def _act(
                 store.begin_write()
                 store.runs.agent_started(run.id)
                 store.commit()
+                who: Any = {
+                    "thread": _thread(),
+                    "role": job["role"],
+                    "module": job["module"],
+                }
+                tell(options.on_event, AgentStarted(run_id=run.id, **who))
+                began = time.monotonic()
                 outcome = (
                     _analyse(options, store, run, root, job["module"])
                     if job["role"] == "analyst"
                     else _review(options, store, run, root, job["module"])
                 )
+                seconds = time.monotonic() - began
+                _tell_outcome(options, store, run, who, outcome, seconds)
             else:  # finished before a crash: read it back, do not repeat it
                 outcome = run.output or {"outcome": "invalid", "errors": [run.error]}
-            return {"modules": {job["module"]: _advance(progress, outcome)}}
+            progress = _advance(progress, outcome)
+            _tell_if_done(options, job["module"], progress)
+            return {"modules": {job["module"]: progress}}
         finally:
             store.close()
 
     return act
+
+
+def _tell_outcome(
+    options: Options,
+    store: Store,
+    run: Any,
+    who: Any,
+    outcome: Mapping[str, Any],
+    seconds: float,
+) -> None:
+    if options.on_event is None:
+        return
+    kind = str(outcome["outcome"])
+    [cost] = store.specs.costs(run.project_id, run.id)
+    usage = Usage(cost.input_tokens, cost.output_tokens, cost.cost_usd, cost.model)
+    finished = AgentFinished(
+        run_id=run.id, outcome=kind, usage=usage, seconds=seconds, **who
+    )
+    tell(options.on_event, finished)
+    if kind in ("invalid", "stale", "missing"):
+        errors = tuple(map(str, outcome.get("errors", ())))
+        tell(options.on_event, OutputRejected(errors=errors, **who))
+    elif kind in ("accepted", "rejected"):
+        review = ReviewDone(
+            thread=who["thread"],
+            module=who["module"],
+            verdict="accept" if kind == "accepted" else "reject",
+            findings=tuple(outcome.get("findings", ())),
+        )
+        tell(options.on_event, review)
 
 
 def _finish(

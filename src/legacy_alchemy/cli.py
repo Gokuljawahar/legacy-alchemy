@@ -6,6 +6,7 @@ import sys
 import tomllib
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -585,6 +586,36 @@ def _workflow_options(
     )
 
 
+def _print_event(event: Any) -> None:
+    """One line per event; called from several threads (Rich locks)."""
+    from legacy_alchemy.workflow import events as ev
+
+    line = ""
+    if isinstance(event, ev.RunStarted):
+        line = f"{event.modules} modules, {event.done} already done"
+    elif isinstance(event, ev.WaveStarted):
+        noun = "module" if event.modules == 1 else "modules"
+        line = f"Wave {event.number} of {event.of}: {event.modules} {noun}"
+    elif isinstance(event, ev.AgentStarted):
+        line = f"  ● {event.module}  {event.role.capitalize()}"
+    elif isinstance(event, ev.OutputRejected):
+        why = event.errors[0].splitlines()[0] if event.errors else "no reason given"
+        line = f"  ✗ {event.module}  {event.role.capitalize()} output rejected: {why}"
+    elif isinstance(event, ev.ReviewDone) and event.verdict == "reject":
+        line = f"  ✗ {event.module}  rejected: {'; '.join(event.findings)}"
+    elif isinstance(event, ev.ModuleDone):
+        sign, word = {
+            "accepted": ("✓", "accepted"),
+            "needs_human": ("◆", "needs you"),
+            "waiting": ("○", "waiting"),
+        }[event.status]
+        line = f"  {sign} {event.module}  {word}"
+        line += f": {event.reason}" if event.reason else ""
+    if line:
+        # agents' words and file names are not markup
+        console.print(f"  {line}", markup=False, highlight=False)
+
+
 def _print_run(report: Any) -> None:
     table = Table(header_style="bold cyan")
     table.add_column("Module")
@@ -679,7 +710,7 @@ def run_cmd(
         legacy_dir, workers, timeout, max_budget_usd, model, max_calls
     )
     try:
-        report = run_specs(options)
+        report = run_specs(replace(options, on_event=_print_event))
     except RunLocked as exc:
         console.print(f"[yellow]{exc}[/]")
         raise click.exceptions.Exit(1) from exc

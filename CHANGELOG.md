@@ -4,6 +4,7 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 
 ## Unreleased
 ### Added
+- `legacy-alchemy run` prints what happens while it works: each wave, each agent that starts, and each module that is accepted, rejected or needs you.
 - `legacy-alchemy run` writes and reviews a spec for every module with Claude Code: an Analyst and a Reviewer per module, read-only, up to `--workers` at once, dependencies first, a call cycle as one unit. A module with three invalid outputs or two rejected reviews needs a human, and the modules that depend on it wait; the others go on. A stopped or crashed run resumes without repeating finished modules. It asks before starting agents, because they use your subscription.
 - `legacy-alchemy approve --author NAME --reason "..."` (or `--reject`) answers the approval the run waits on. It is not an MCP tool. A spec whose source changed after its review is marked stale and not approved. With nothing waiting, it says so and exits 1.
 - `legacy-alchemy run --max-calls N` stops after N agent calls for the whole run, counted across resumes; a call whose process was killed counts. The limit is saved with the run: a plain `run` keeps it, and a higher `--max-calls` continues. One module takes at most 8 calls.

@@ -357,7 +357,7 @@ Every stage after indexing has the same shape: **plan the items, let one agent p
 | plan | capability | Planner | code checks | approve each task |
 | migrate | approved task | Migrator | Verifier | accept the diff |
 
-**Events.** The workflow reports what happens as it happens: run started, agent started, agent finished, output rejected, review verdict, gate reached, limit reached. They are plain dataclasses in `workflow/events.py`. The screen and the log read the same events, and nothing depends on receiving them: the store and the checkpoints remain the truth.
+**Events.** The workflow reports what happens as it happens: run started, agent started, agent finished, output rejected, review verdict, gate reached, limit reached. They are plain dataclasses in `workflow/events.py`. The screen and the log read the same events, and nothing depends on receiving them: the store and the checkpoints remain the truth. As built (prompt 03): `Options.on_event` receives them, from several threads at once; an agent counts as finished only after its result is committed; a watcher that fails is logged and the run goes on. `run_specs(options, stop)` takes a stop signal that does what Ctrl+C does.
 
 The workflow is a [LangGraph](https://github.com/langchain-ai/langgraph) graph. Its steps are normal Python functions, so a step can start a coding agent and needs no API key.
 

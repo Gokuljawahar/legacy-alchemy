@@ -28,7 +28,7 @@ The screens are designed already: [`docs/design/`](../design/README.md). Look at
 | [x] | [02 Remove the old pipeline](02-remove-old-pipeline.md) | about 1,500 fewer lines, one way to do each thing | 01 |
 | [x] | [02b Only legacy languages](02b-legacy-only.md) | Python removed, JCL added, CI tests the real parsers | 02 |
 | [x] | [02c Languages as plug-ins](02c-language-plugins.md) | a language is one folder; the core never changes for it | 02b |
-| [ ] | [03 Workflow events](03-workflow-events.md) | the multi-agent run reports live what it does | 02c |
+| [x] | [03 Workflow events](03-workflow-events.md) | the multi-agent run reports live what it does | 02c |
 | [ ] | [04 Session engine](04-session-engine.md) | commands in, events out, no UI yet | 03 |
 | [ ] | [05 Terminal session](05-terminal-session.md) | `legacy-alchemy` opens an interactive session | 04 |
 | [ ] | [06 Agents in the session](06-agents-in-the-session.md) | start, watch, stop and approve agents on screen | 05 |
