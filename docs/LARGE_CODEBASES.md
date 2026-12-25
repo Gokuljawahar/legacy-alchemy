@@ -53,6 +53,24 @@ Two GnuCOBOL runs took 45 s on a day the machine was slower. The commit before t
 
 **Linux sees one more file.** The GnuCOBOL checkout has `tools/JC-SQL-Precompiler/MYSQL-PROCEDURES.CPY` and `tools/JC-SQL-Precompiler/mysql-procedures.cpy`. Windows keeps only one of them, so `git status` shows it as modified there. The baseline was made on Windows. The run fails only when a number falls, so the extra copybook on Linux cannot fail it.
 
+## Ordinary COBOL files
+
+2026-12-25. `READ`, `WRITE`, `REWRITE` and `DELETE` on files declared with `SELECT` were not in the graph at all; only CICS and SQL were. A record names its file only through the `FD` above it. A file belongs to its program: two programs that both use the DD name `INFILE` are not connected, because only the JCL says which dataset that is.
+
+| Project | Statements found by a text search | Of these in the graph | File accesses in the graph with their file | File not known |
+|---|---|---|---|---|
+| CardDemo | 149 | 149 | 149 | 5 |
+| Bank-of-Z | 31 | 31 | 31 | 0 |
+| GnuCOBOL contributions | 1,443 | 813 | 378 | 654 |
+
+The last two columns also count CICS-free statements that the search pattern does not match, such as two on one line, `RELEASE` and `RETURN`. "File not known" is mostly source that is misread (free format, #29) and records in copybooks. It is reported as unresolved, never guessed.
+
+`python scripts/check_cobol_files.py` compares each of the 558 known files with a separate text scan that does not use our parser: **558 agree, 0 differ.** This was checked by a program, not by hand. Of these, 28 in GnuCOBOL are assigned to the whole source file, because its program was not recognised.
+
+The baseline for connected calls changed: Bank-of-Z 970 to 903, because its four Python files are no longer parsed since prompt 02b, and CardDemo 1,473 to 1,487, because of its JCL.
+
+Not recorded: `SORT ... USING` and `GIVING`, which the grammar does not tell apart, and `START`, which it does not know. `OPEN` and `CLOSE` are left out on purpose, because they do not say what is read or written.
+
 ## Accuracy
 
 50 connected edges per project, drawn with a fixed seed (`python scripts/large_codebases.py sample --seed N`) and checked by hand against the source. The verdicts, with locations only, are in `benchmarks/accuracy/seed-13.json`, `seed-14.json` and `seed-15.json`. The samples themselves contain source lines and stay in the local cache.

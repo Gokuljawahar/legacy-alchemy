@@ -67,6 +67,27 @@
 ; ---------------------------------------------------------------- batch files (SELECT … ASSIGN TO ddname)
 (select_statement . (_) @name) @definition.file
 
+; READ and DELETE name the file. WRITE, REWRITE and RELEASE name a record, and
+; the record belongs to the FD or SD above it. Not here: SORT ... USING/GIVING
+; (the grammar does not tell the two apart) and START (it does not know it).
+(read_statement . (WORD) @name) @reference.data.file.read.local
+(return_statement . (WORD) @name) @reference.data.file.read.local
+(delete_statement . (WORD) @name) @reference.data.file.delete.local
+(write_statement . (identifier . (WORD) @name)) @reference.data.file.write.record
+(release_statement . (identifier . (WORD) @name)) @reference.data.file.write.record
+(rewrite_statement . (identifier . (WORD) @name)) @reference.data.file.update.record
+
+(file_section) @store.break
+(file_section (fd_entry . (WORD) @name) @store.header)
+(file_section (data_description (level_number) @_l (entry_name (WORD) @name)) @store.record
+ (#match? @_l "^0?1$"))
+; a copybook or an unreadable part may hold the next FD
+(file_section (copy_statement) @store.break)
+(file_section (ERROR) @store.break)
+; The grammar reads a second program in one source file as a part of the first.
+(program_definition (ERROR) @store.end)
+(paragraph . (WORD) @_p (#match? @_p "(?i)^program-id$")) @store.end
+
 ; ---------------------------------------------------------------- DB2 tables
 (sql_select (WORD) @_k . (WORD) @name (#match? @_k "(?i)^(from|join)$")) @reference.data.table.read
 (sql_select (WORD) @_k . (WORD) @qualifier . "." . (WORD) @name (#match? @_k "(?i)^(from|join)$")) @reference.data.table.read

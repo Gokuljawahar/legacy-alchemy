@@ -34,7 +34,7 @@ The screens are designed already: [`docs/design/`](../design/README.md). Look at
 | [x] | [05 Terminal session](05-terminal-session.md) | `legacy-alchemy` opens an interactive session | 04 |
 | [x] | [05b What did we miss?](05b-what-did-we-miss.md) | which code no rule mentions, without a model | 04 |
 | [ ] | [09 Proof](09-proof.md) | evidence whether this beats plain Claude Code and Anthropic's modernization plugin | 05b |
-| [ ] | [15 Read COBOL properly](15-cobol-reading.md) | file reads and writes, copybooks, the open COBOL issues | 02c |
+| [ ] | [15 Read COBOL properly](15-cobol-reading.md) | file reads and writes (done), datasets, copybooks, the open COBOL issues | 02c |
 | [ ] | [14 Grammars and release](14-grammars-and-release.md) | installs in minutes, first PyPI release | 02c, 02d |
 | [ ] | [06 Agents in the session](06-agents-in-the-session.md) | start, watch, stop and approve agents on screen | 05 |
 | [ ] | [07 Talk to it](07-guide-chat.md) | ask questions in plain language, with cited answers | 05 |

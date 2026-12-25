@@ -4,13 +4,15 @@
 
 One pull request per part, in this order. Use `.agents/skills/add-language/SKILL.md`.
 
-## A. Files
+## A. Files (done on 2026-12-25)
 
-`READ`, `WRITE`, `REWRITE`, `DELETE`, `START` and `OPEN` on files declared with `SELECT` give no `ACCESSES` edge. Only CICS and SQL do. Found on 2026-12-25 with `/gaps`: a text search over CardDemo's programs finds 149 `READ`, `WRITE` and `REWRITE` statements outside `EXEC` blocks, in 12 programs, and the graph has none of them. In `CBTRN02C.cbl`, the paragraph that updates the account balance is not known to write anything, so `/impact` misses it too.
+`READ`, `WRITE`, `REWRITE` and `DELETE` on files declared with `SELECT` are `ACCESSES` edges now. Results and limits: `docs/LARGE_CODEBASES.md`.
 
-- `WRITE` and `REWRITE` name a **record**, not a file. The record belongs to the `FD` above it, and the `FD` to a `SELECT`. When the record is in a copybook that is not parsed, the file is unresolved, not guessed.
-- The `ASSIGN` name leads to the JCL `DD` statement and so to the dataset. Check what the JCL resolver already gives before adding anything.
-- Compare with a plain text search over the public samples and report both numbers.
+## A2. From the file to the dataset
+
+- The `ASSIGN` name is the DD name. In a step that runs the program, `//ACCTFILE DD DSN=...` says which dataset it is. The JCL query records the dataset but not the DD name. With it, programs that share a dataset are connected.
+- `/impact` follows calls and includes only, for SQL and CICS too. Let it answer "who else uses this table, file or dataset?".
+- `START` needs a change in the grammar. `SORT ... USING` and `GIVING` need one too, or they stay unrecorded.
 
 ## B. Copybooks
 

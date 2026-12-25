@@ -8,6 +8,10 @@ A store is identified by (kind, schema, name), so there is nothing to search:
 - written as a data item (`DATASET(WS-FILE)`): the rule of
   `strategy.variable_value`; a single constant VALUE gives a heuristic
   [constant-variable], everything else is unresolved
+- written as a record (`REWRITE ACCT-REC`): the file that declares it, exact
+  [record-of-file]; heuristic when the source was not read completely, since
+  the part that failed may declare the record again. Not declared, or under
+  two files: unresolved [store-not-declared]
 - not statically known: unresolved [dynamic-store]
 """
 
@@ -79,7 +83,16 @@ def resolve_accesses(index: Index) -> tuple[Access, ...]:
             src = caller_node(index, path, a.scope, a.line).node_id
             name, kind = a.store.name, a.store.kind
             qualifier = a.store.qualifier or ""
-            if a.form in ("name", "literal"):
+            if a.record is not None:
+                store: StoreRef | None = None
+                label: Resolution = "unresolved"
+                why = "store-not-declared"
+                if a.form == "name":
+                    store = StoreRef(kind, name, qualifier)
+                    label = "heuristic" if f.status == "partial" else "exact"
+                    why = "record-of-file"
+                out.append(Access(src, store, a.record, a.op, a.line, label, why))
+            elif a.form in ("name", "literal"):
                 out.append(
                     Access(
                         src,

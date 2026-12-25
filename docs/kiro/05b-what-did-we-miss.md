@@ -21,7 +21,7 @@
 - A part without a rule can be fine: opening a file, an exit paragraph.
 - A covered part can hold a second rule that nobody wrote down, and a citation of a whole program covers everything.
 - A module that could not be read completely may have more parts. The report says so.
-- "Known calls and data" is what the graph has. **`READ`, `WRITE`, `REWRITE`, `DELETE` and `START` on ordinary COBOL files are not in the graph yet**, only CICS and SQL. A batch paragraph that updates a master file is listed, but not as a writer. This is the first thing to fix in the COBOL work, because `/impact` misses it too.
+- "Known calls and data" is what the graph has. A `WRITE` whose record is in a copybook is listed with the record, because its file is not known.
 - Files in which nothing was recognised as code are counted by language and never called complete: copybooks, DataWindows and languages without an extraction query, such as PL/I today.
 - A spec whose source changed is not measured, because its line numbers mean nothing.
 
