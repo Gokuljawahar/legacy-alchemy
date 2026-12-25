@@ -1,7 +1,10 @@
 === legacy-alchemy
-Usage: main [OPTIONS] COMMAND [ARGS]...
+Usage: main [OPTIONS] [COMMAND] [ARGS]...
 
   Legacy Alchemy — transform legacy code into modernisation specs.
+
+  Without a command it opens the interactive session. The commands are for
+  scripts.
 
   Workflow:
     1. legacy-alchemy init            initialise project

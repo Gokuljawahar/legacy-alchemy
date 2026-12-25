@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -48,7 +49,10 @@ def test_ctrl_c_stops_the_agents_and_exits_130(
 ) -> None:
     run = runner.run
 
+    started = threading.Event()
+
     def held(request: RunRequest) -> Any:
+        started.set()
         assert runner.stopped.wait(20)
         return run(request)
 
@@ -59,6 +63,7 @@ def test_ctrl_c_stops_the_agents_and_exits_130(
     def press_once(self: Session, timeout: float | None = None) -> bool:
         if not pressed:
             pressed.append(1)
+            assert started.wait(20)
             raise KeyboardInterrupt
         return wait(self, timeout)
 

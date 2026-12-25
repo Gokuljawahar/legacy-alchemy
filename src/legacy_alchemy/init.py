@@ -62,6 +62,13 @@ def _write_ignore(cwd: Path) -> None:
         )
 
 
+def create_project(cwd: Path, name: str, description: str = "") -> None:
+    """The files of a project, without a word on the screen."""
+    _legacy_dir(cwd).mkdir(exist_ok=True)
+    _write_config(cwd, name, description)
+    _write_ignore(cwd)
+
+
 def run_init(
     directory: str | None, name: str | None, description: str, force: bool
 ) -> None:

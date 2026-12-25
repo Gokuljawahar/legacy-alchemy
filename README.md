@@ -37,8 +37,28 @@ uv pip install -e ".[dev]"
 legacy-alchemy grammars build cobol      # once per machine; needs Node.js, about 6 GB of free memory and 20+ minutes
 
 cd /path/to/your/project
+legacy-alchemy                           # opens the session and offers to create a project
+```
+
+In the session, `/` lists the commands:
+
+```
+/index src              read the source code
+/callers INTCALC        who calls it; /callees and /impact work the same way
+/specs src/billing      agents write and review specs; it says what that takes and asks first
+/status                 where every module stands
+/approve                look at the finished specs and accept them
+```
+
+You can keep working while agents run. Ctrl+C stops them, `/continue` goes on later, and Ctrl+D leaves. Asking questions in plain language is the next step and not built yet.
+
+## Commands for scripts
+
+```bash
 legacy-alchemy init
 legacy-alchemy index ./src
+legacy-alchemy run --yes
+legacy-alchemy approve --author NAME --reason "..."
 legacy-alchemy search interest
 ```
 
