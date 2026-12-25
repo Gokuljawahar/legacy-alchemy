@@ -1,8 +1,7 @@
 """Register a `QueryDrivenParser` for every catalog language with a query file.
 
 A language is added by its catalog entry, its `queries/<lang>.scm` and its
-fixtures; no Python file changes (R2.2). Python is not listed here: it keeps
-its `ast` parser, which is more precise.
+fixtures; no Python file changes (R2.2).
 """
 
 from __future__ import annotations

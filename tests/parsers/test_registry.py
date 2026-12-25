@@ -77,6 +77,7 @@ def test_default_registry_has_the_catalog_languages() -> None:
     # (task 6). `testlang` is the tests' own language, added by conftest.
     assert [p.language for p in all_parsers()] == [
         "cobol",
+        "jcl",
         "powerbuilder",
         "testlang",
     ]

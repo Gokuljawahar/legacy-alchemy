@@ -1,0 +1,101 @@
+{
+ "path": "syntax_error.jcl",
+ "language": "jcl",
+ "lines": 4,
+ "sha256": "",
+ "entities": [
+  {
+   "kind": "module",
+   "name": "syntax_error",
+   "qualified_name": "syntax_error.jcl",
+   "span": {
+    "path": "syntax_error.jcl",
+    "start_line": 1,
+    "end_line": 4
+   },
+   "parent": null,
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "job",
+   "name": "BROKEN",
+   "qualified_name": "BROKEN",
+   "span": {
+    "path": "syntax_error.jcl",
+    "start_line": 1,
+    "end_line": 4
+   },
+   "parent": "syntax_error.jcl",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "step",
+   "name": "STEP010",
+   "qualified_name": "BROKEN.STEP010",
+   "span": {
+    "path": "syntax_error.jcl",
+    "start_line": 2,
+    "end_line": 3
+   },
+   "parent": "BROKEN",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "step",
+   "name": "STEP020",
+   "qualified_name": "BROKEN.STEP020",
+   "span": {
+    "path": "syntax_error.jcl",
+    "start_line": 4,
+    "end_line": 4
+   },
+   "parent": "BROKEN",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  }
+ ],
+ "imports": [],
+ "calls": [
+  {
+   "caller": "BROKEN.STEP010",
+   "callee_text": "CBACT01C",
+   "line": 2,
+   "scope": "program"
+  },
+  {
+   "caller": "BROKEN.STEP020",
+   "callee_text": "CBACT02C",
+   "line": 4,
+   "scope": "program"
+  }
+ ],
+ "diagnostics": [
+  {
+   "path": "syntax_error.jcl",
+   "line": 3,
+   "message": "missing )"
+  }
+ ],
+ "data_accesses": [
+  {
+   "scope": "BROKEN.STEP010",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.MASTER"
+   },
+   "op": "read",
+   "line": 3
+  }
+ ]
+}

@@ -122,6 +122,49 @@ MUTATIONS = [
         "                if len(found) == 1:\n                    edges.append(",
         "                if found:\n                    edges.append(",
     ),
+    # -- JCL ------------------------------------------------------------------
+    Mutation(
+        "JCL: first of several programs taken instead of refusing",
+        "jcl.py",
+        "                    if len(found) == 1:\n",
+        "                    if found:\n",
+    ),
+    Mutation(
+        "JCL: program missing while COBOL is partial reported as not found",
+        "jcl.py",
+        '"partial-module" if partial else "program-not-in-project"',
+        '"program-not-in-project"',
+    ),
+    Mutation(
+        "JCL: in-stream procedure not preferred over a cataloged one",
+        "jcl.py",
+        "                    pick = here if here else found\n",
+        "                    pick = found\n",
+    ),
+    Mutation(
+        "JCL: first of several procedures taken instead of refusing",
+        "jcl.py",
+        "                    if len(pick) == 1:\n",
+        "                    if pick:\n",
+    ),
+    Mutation(
+        "JCL: EXEC PGM may reach a procedure",
+        "jcl.py",
+        '            elif language in self.languages and node.kind == "procedure":\n'
+        "                procedures.setdefault(node.entity.name, []).append(node)\n",
+        '            elif language in self.languages and node.kind == "procedure":\n'
+        "                procedures.setdefault(node.entity.name, []).append(node)\n"
+        "                programs.setdefault(node.entity.name, []).append(node)\n",
+    ),
+    Mutation(
+        "parser: an end statement (JCL PEND) does not close its unit",
+        "query_driven.py",
+        "                last = end if ekind == kind else siblings[index[end.id] - 1]\n"
+        "                break\n",
+        "                break\n",
+        folder="src/legacy_alchemy/parsers",
+        tests="tests/parsers",
+    ),
     # -- PowerBuilder (task 7) -----------------------------------------------
     Mutation(
         "PB: ambiguous object name guessed instead of refused",

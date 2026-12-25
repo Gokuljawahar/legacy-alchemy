@@ -98,6 +98,7 @@ def test_parser_versions_are_recorded(tmp_path: Path) -> None:
     # Every registered parser is recorded, used or not.
     assert parse_project(tmp_path).parser_versions == {
         "cobol": "7",
+        "jcl": "7",
         "powerbuilder": "7",
         "testlang": "1",
     }

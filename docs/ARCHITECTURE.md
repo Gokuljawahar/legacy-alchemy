@@ -22,7 +22,7 @@ A language belongs here when **business applications still run on it, few people
 
 | Tier | Languages | Why, and what stands in the way |
 |---|---|---|
-| **1. Now** | COBOL with copybooks, embedded SQL and CICS, and **JCL**; PowerBuilder with DataWindow | The largest legacy base, and one that few open tools serve. JCL says which programs run, in what order, on which files, so a mainframe system cannot be understood without it. It has a grammar but no query yet. |
+| **1. Now** | COBOL with copybooks, embedded SQL and CICS, and **JCL**; PowerBuilder with DataWindow | The largest legacy base, and one that few open tools serve. JCL says which programs run, in what order, on which files, so a mainframe system cannot be understood without it. |
 | **2. Next** | PL/SQL, VB6 | Contributor pull requests #43 and #44 exist. |
 | **3. When the grammar allows** | RPG with CL and DDS (IBM i), PL/I | RPG is wanted: 88% of the shops in Fortra's 2026 IBM i survey use it. But the only open grammar we found leaves 18.6% of lines in error, so the work starts there. |
 | **Welcome as contributions** | Delphi, Progress ABL, ABAP, HLASM, Fortran, Ada, ColdFusion | Not in the catalog until someone brings a query and fixtures. |

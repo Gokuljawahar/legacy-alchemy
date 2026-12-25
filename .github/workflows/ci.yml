@@ -14,7 +14,7 @@ concurrency:
 
 env:
   # grammars CI builds; a language with a query file that cannot parse fails
-  GRAMMARS: cobol powerbuilder
+  GRAMMARS: cobol powerbuilder jcl
 
 jobs:
   lint:
