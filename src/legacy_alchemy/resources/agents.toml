@@ -1,0 +1,39 @@
+# The coding agents `legacy-alchemy install` can connect. One table per agent:
+#   label              its name on the screen
+#   commands           programs that show it is installed
+#   mcp_file           project file that lists MCP servers (.json or .toml)
+#   instructions_file  where it finds resources/instructions.md
+#   next_step          what the user does after installing
+#   entry              optional: more keys for the server entry
+#   front_matter       optional: more lines at the top of the instructions
+# Formats checked 2026-12-25 against the vendors' documentation.
+
+[claude-code]
+label = "Claude Code"
+commands = ["claude"]
+mcp_file = ".mcp.json"
+instructions_file = ".claude/skills/legacy-alchemy/SKILL.md"
+next_step = "Start claude in this folder and approve the legacy-alchemy server."
+
+[codex]
+label = "Codex"
+commands = ["codex"]
+mcp_file = ".codex/config.toml"
+instructions_file = ".agents/skills/legacy-alchemy/SKILL.md"
+next_step = "Start codex in this folder and trust the project; otherwise it ignores the file."
+
+[antigravity]
+label = "Antigravity"
+commands = ["agy", "antigravity"]
+mcp_file = ".agents/mcp_config.json"
+instructions_file = ".agents/skills/legacy-alchemy/SKILL.md"
+next_step = "Open this folder in Antigravity and trust the workspace."
+
+[kiro]
+label = "Kiro"
+commands = ["kiro", "kiro-cli"]
+mcp_file = ".kiro/settings/mcp.json"
+instructions_file = ".kiro/steering/legacy-alchemy.md"
+next_step = "Restart the MCP servers: search MCP in the command palette."
+entry = { env = {}, disabled = false }
+front_matter = "inclusion: auto"
