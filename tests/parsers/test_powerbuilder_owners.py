@@ -14,7 +14,15 @@ import pytest
 from legacy_alchemy.parsers.registry import get_parser
 
 PARSER = get_parser("powerbuilder")
-FIXTURE = Path(__file__).parent / "fixtures" / "powerbuilder" / "menu_owners.srm"
+FIXTURE = (
+    Path(__file__).parents[2]
+    / "src"
+    / "legacy_alchemy"
+    / "languages"
+    / "powerbuilder"
+    / "fixtures"
+    / "menu_owners.srm"
+)
 
 pytestmark = pytest.mark.skipif(
     PARSER is None or not getattr(PARSER, "available", False),

@@ -11,12 +11,11 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from legacy_alchemy.parsers.base import ParsedFile, ParsedProject
-from legacy_alchemy.parsers.languages._extensions import NOT_LEGACY
 from legacy_alchemy.parsers.lookup import language_for, parse_bytes
 from legacy_alchemy.parsers.registry import ParserRegistry, default_registry
 
 # One implementation of `.legacyignore` for the scanner and this layer.
-from legacy_alchemy.scanner import _load_ignore_spec
+from legacy_alchemy.scanner import NOT_LEGACY, _load_ignore_spec
 
 
 def iter_source_files(

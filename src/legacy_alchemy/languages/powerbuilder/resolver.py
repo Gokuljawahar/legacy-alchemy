@@ -34,7 +34,6 @@ CALLS, by how the call is written:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import ClassVar
 
 from legacy_alchemy.core.model import CallSite
 from legacy_alchemy.graph.resolver.index import Index
@@ -66,8 +65,8 @@ class _Choice:
     candidates: tuple[str, ...] = ()
 
 
-class PowerBuilderStrategy:
-    languages: ClassVar[tuple[str, ...]] = ("powerbuilder",)
+class Resolver:
+    languages: tuple[str, ...] = ()  # set by legacy_alchemy.languages
 
     def resolve(self, index: Index) -> StrategyResult:
         self._index = index

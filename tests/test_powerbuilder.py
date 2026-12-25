@@ -11,10 +11,12 @@ from click.testing import CliRunner
 from legacy_alchemy import grammars
 from legacy_alchemy.cli import main
 from legacy_alchemy.core.model import ParsedFile
+from legacy_alchemy.languages import find_languages
+from legacy_alchemy.parsers.lookup import language_for
 from legacy_alchemy.parsers.project import parse_project
 from legacy_alchemy.parsers.query_driven import sql_tables
 from legacy_alchemy.parsers.registry import get_parser
-from legacy_alchemy.scanner import decode_source, detect_language
+from legacy_alchemy.scanner import decode_source
 
 WINDOW = """\
 HA$PBExportHeader$w_orders.srw
@@ -56,7 +58,7 @@ end event
 
 
 def _pb_built() -> bool:
-    return grammars.is_built(grammars.catalog().grammars["powerscript"])
+    return grammars.is_built(find_languages().languages["powerbuilder"].grammar)
 
 
 # ---------------------------------------------------------------------------
@@ -64,13 +66,13 @@ def _pb_built() -> bool:
 # ---------------------------------------------------------------------------
 
 
-def test_detect_language_from_catalog() -> None:
-    assert detect_language(Path("w_main.srw"), "") == "powerbuilder"
-    assert detect_language(Path("n_cst_app.SRU"), "") == "powerbuilder"
-    assert detect_language(Path("d_orders.srd"), "") == "datawindow"
-    assert detect_language(Path("prog.cbl"), "") == "cobol"
-    assert detect_language(Path("tool.py"), "") is None  # not a legacy language
-    assert detect_language(Path("notes.txt"), "") is None
+def test_language_comes_from_the_language_folders() -> None:
+    assert language_for("w_main.srw") == "powerbuilder"
+    assert language_for("n_cst_app.SRU") == "powerbuilder"
+    assert language_for("d_orders.srd") == "datawindow"
+    assert language_for("prog.cbl") == "cobol"
+    assert language_for("tool.py") is None  # not a legacy language
+    assert language_for("notes.txt") is None
 
 
 def test_decode_utf16_export() -> None:

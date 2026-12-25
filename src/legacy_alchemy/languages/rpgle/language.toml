@@ -1,0 +1,13 @@
+# RPG IV / RPGLE (IBM i). Read by legacy_alchemy.languages; see the add-language skill.
+label = "RPG IV / RPGLE (IBM i)"
+family = "ibm_i"
+extensions = [".rpgle", ".sqlrpgle", ".rpgleinc", ".rpg", ".sqlrpg"]
+status = "experimental"
+notes = "18.6% lines in error on SJLennon + IBM ibmi-company_system (65 members)."
+
+[grammar]
+id = "rpgle"
+repo = "https://github.com/barrettotte/treesitter-ibmi.git"
+commit = "141c2ea8f43e9ab68e4d1fe593afec9e4f971564"
+path = "grammars/rpgle"
+license = "MIT"

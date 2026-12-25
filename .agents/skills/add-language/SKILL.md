@@ -5,14 +5,13 @@ description: Add or improve support for a legacy language such as PL/SQL, VB6, J
 
 # Add or improve a language
 
-A language needs a catalog entry, a query file and fixtures. It should not need new Python.
+A language is one folder, `src/legacy_alchemy/languages/<id>/`; copy `jcl/`. It holds `language.toml` (settings, grammar pinned to a commit), `query.scm`, an optional `resolver.py` with a class `Resolver`, and `fixtures/`. Nothing else changes.
 
-1. **Catalog.** Look in `src/legacy_alchemy/languages/catalog.toml`. It lists only tiers 1 to 3 of section 1 of `docs/ARCHITECTURE.md`. For another legacy language, start from `docs/LANGUAGES.md`, which keeps the grammars, licences and error rates found so far, and agree in an issue before adding it back. Python, Java and C# are not legacy languages; never add them. A new grammar needs a permissive licence (MIT, BSD, ISC or Apache-2.0) and a pinned commit.
-2. **Build it.** `legacy-alchemy grammars build <language>`. Some grammars must be generated first, which needs Node, several GB of memory and possibly 20 minutes or more. Do not kill it early.
-3. **Write a sample.** Small, synthetic and realistic. Never copy proprietary code. Include a definition, a nested definition, a local call, a call to another program, an include if the language has one, and a data read and write.
-4. **List the expected facts by hand, from the sample, before writing the query.** Otherwise the test only records whatever the query happens to return.
-5. **Inspect the syntax tree** of the sample to learn the real node names. Do not guess them. `node-types.json` is saved next to the built grammar.
-6. **Write** `src/legacy_alchemy/languages/queries/<language>.scm`. Capture names are documented at the top of `src/legacy_alchemy/parsing.py`, or in `src/legacy_alchemy/parsers/query_driven.py` if that file exists. `cobol.scm` and `powerbuilder.scm` are examples.
-7. **Test.** If `query_driven.py` exists, add `basic.<ext>` and `basic.expected.json` under `tests/parsers/fixtures/<language>/`, plus a file with a syntax error; the conformance suite finds them. Otherwise follow `tests/test_powerbuilder.py`.
-8. Compare the output with your list from step 4. Explain every difference. Do not edit the expected facts to match a wrong result.
-9. State known gaps in the pull request. Leave the catalog status `experimental` unless it was measured on a real application.
+1. Only tiers 1 to 3 of `docs/ARCHITECTURE.md` section 1 get a folder; for others, start from `docs/LANGUAGES.md` and an issue. Never Python, Java or C#. Grammar licence: MIT, BSD, ISC or Apache-2.0.
+2. `legacy-alchemy grammars build <id>`. Generating can take 20+ minutes and several GB; do not stop it.
+3. Write a small sample of your own (never proprietary code) as `fixtures/basic.<ext>`, plus `fixtures/syntax_error.<ext>`.
+4. **List the expected facts by hand before writing the query.**
+5. Take node names from `node-types.json` next to the built grammar; do not guess. Capture names are at the top of `parsers/query_driven.py`.
+6. `UPDATE_SNAPSHOTS=1 pytest tests/parsers --no-cov`, then compare the `.expected.json` files with your list and explain every difference.
+7. In your own package, name the folder's package in the entry point group `legacy_alchemy.languages`.
+8. State known gaps in the pull request; keep `status = "experimental"` until measured on a real application.

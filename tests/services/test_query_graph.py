@@ -8,12 +8,13 @@ from pathlib import Path
 import pytest
 
 from legacy_alchemy import grammars
+from legacy_alchemy.languages import find_languages
 from legacy_alchemy.services.indexing import index_project
 from legacy_alchemy.services.query import QueryService
 from legacy_alchemy.store import open_store
 
 pytestmark = pytest.mark.skipif(
-    not grammars.is_built(grammars.catalog().grammars["cobol"]),
+    not grammars.is_built(find_languages().languages["cobol"].grammar),
     reason="run `legacy-alchemy grammars build cobol`",
 )
 

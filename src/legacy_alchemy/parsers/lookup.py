@@ -9,29 +9,26 @@ import dataclasses
 import hashlib
 from pathlib import PurePosixPath
 
-from legacy_alchemy import grammars
+from legacy_alchemy.languages import find_languages
 from legacy_alchemy.parsers.base import ParsedFile
-from legacy_alchemy.parsers.languages._extensions import EXTENSION_LANGUAGES
 from legacy_alchemy.parsers.registry import ParserRegistry, default_registry
-from legacy_alchemy.scanner import decode_source
+from legacy_alchemy.scanner import EXTRA_LANGUAGES, decode_source
 
 
 def language_for(path: str, registry: ParserRegistry | None = None) -> str | None:
-    """Language of *path*: a registered parser wins, then the extension table."""
+    """Language of *path*: a registered parser wins, then a language without
+    a parser, then the table of other languages."""
     reg = registry or default_registry()
     parser = reg.get_parser_for(path)
     if parser is not None:
         return parser.language
     suffix = PurePosixPath(path).suffix.lower()
-    known = EXTENSION_LANGUAGES.get(suffix)
-    if known is not None:
-        return known
-    # Catalog languages without a parser (copybooks, JCL ...) are still listed,
-    # so their files exist as nodes (a COPY can then resolve to one).
-    for spec in sorted(grammars.catalog().languages.values(), key=lambda s: s.id):
-        if suffix in (e.lower() for e in spec.extensions):
-            return spec.id
-    return None
+    # Languages without a parser (copybooks ...) are still listed, so their
+    # files exist as nodes (a COPY can then resolve to one).
+    for lang in sorted(find_languages().languages.values(), key=lambda s: s.id):
+        if suffix in lang.extensions:
+            return lang.id
+    return EXTRA_LANGUAGES.get(suffix)
 
 
 def parse_bytes(

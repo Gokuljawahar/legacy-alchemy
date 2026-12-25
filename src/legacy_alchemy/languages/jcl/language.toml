@@ -1,0 +1,12 @@
+# JCL (z/OS job control). Read by legacy_alchemy.languages; see the add-language skill.
+label = "JCL (z/OS job control)"
+family = "mainframe"
+extensions = [".jcl", ".prc", ".proc", ".jcls", ".cntl"]
+status = "experimental"
+notes = "0.0% lines in error on CardDemo, zopeneditor-sample, moshix/mvs (91 members)."
+
+[grammar]
+id = "jcl"
+repo = "https://github.com/Simon-Peleska/tree-sitter-jcl.git"
+commit = "0f02d274cd86f55ec3d84a39da3a77a0c33e0f89"
+license = "MIT"

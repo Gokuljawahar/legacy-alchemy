@@ -1,0 +1,12 @@
+# PowerBuilder (PowerScript objects). Read by legacy_alchemy.languages; see the add-language skill.
+label = "PowerBuilder (PowerScript objects)"
+family = "client_server"
+extensions = [".sru", ".srw", ".srm", ".srs", ".sra", ".srf", ".srp", ".srj", ".srx", ".srq"]
+status = "beta"
+notes = "0.0% lines in error on PFC 2017 + pbjson (300 objects, 240k lines)."
+
+[grammar]
+id = "powerscript"
+repo = "https://github.com/pb-shrugged/tree-sitter-powerscript.git"
+commit = "568093b9e0c8c13056a617d3286312014cf2ef1b"
+license = "MIT"

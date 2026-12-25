@@ -10,6 +10,7 @@ from click.testing import CliRunner
 
 from legacy_alchemy import grammars
 from legacy_alchemy.cli import main
+from legacy_alchemy.languages import find_languages
 from legacy_alchemy.services.query import open_query
 
 PROGRAM_A = """\
@@ -34,7 +35,7 @@ PROGRAM_B = """\
 
 
 def _cobol_built() -> bool:
-    return grammars.is_built(grammars.catalog().grammars["cobol"])
+    return grammars.is_built(find_languages().languages["cobol"].grammar)
 
 
 @pytest.fixture

@@ -1,0 +1,13 @@
+# COBOL (IBM Enterprise, CICS, DB2). Read by legacy_alchemy.languages; see the add-language skill.
+label = "COBOL (IBM Enterprise, CICS, DB2)"
+family = "mainframe"
+extensions = [".cbl", ".cob", ".cobol", ".pco", ".sqb"]
+status = "beta"
+notes = "0.5% lines in error on AWS CardDemo + IBM zopeneditor-sample (49 programs)."
+blank_leading_lines = "(?i)^(?:.{6} +| *)(?:CBL|PROCESS)(?=[\\s,(]|$)"
+
+[grammar]
+id = "cobol"
+repo = "https://github.com/Spantree/tree-sitter-cobol-enterprise.git"
+commit = "86a2c479cb7e299e8dc3bb9db7a346502335d21e"
+license = "MIT"

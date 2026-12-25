@@ -1,0 +1,13 @@
+# DDS display file (IBM i). Read by legacy_alchemy.languages; see the add-language skill.
+label = "DDS display file (IBM i)"
+family = "ibm_i"
+extensions = [".dspf"]
+status = "experimental"
+notes = "1.7% lines in error on 13 display files."
+
+[grammar]
+id = "dds_dspf"
+repo = "https://github.com/barrettotte/treesitter-ibmi.git"
+commit = "141c2ea8f43e9ab68e4d1fe593afec9e4f971564"
+path = "grammars/dds/dspf"
+license = "MIT"
