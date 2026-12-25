@@ -56,10 +56,14 @@ def use_replacement_for_unencodable_output() -> None:
             continue
 
 
-@click.group()
+@click.group(invoke_without_command=True)
 @click.version_option(version=__version__, prog_name="legacy-alchemy")
-def main() -> None:
+@click.pass_context
+def main(ctx: click.Context) -> None:
     """Legacy Alchemy — transform legacy code into modernisation specs.
+
+    Without a command it opens the interactive session. The commands are for
+    scripts.
 
     \b
     Workflow:
@@ -70,6 +74,15 @@ def main() -> None:
       5. legacy-alchemy status          the state of every module's spec
     """
     use_replacement_for_unencodable_output()
+    if ctx.invoked_subcommand is not None:
+        return
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        click.echo(ctx.get_help())
+        return
+    from legacy_alchemy.tui.app import open_session  # loads Textual: only here
+
+    project = Path.cwd()
+    open_session(project, lambda: _workflow_options(project / LEGACY_DIR))
 
 
 # ---------------------------------------------------------------------------
@@ -630,30 +643,9 @@ def _workflow_options(
 
 def _print_event(event: Any) -> None:
     """One line per event; called from several threads (Rich locks)."""
-    from legacy_alchemy.workflow import events as ev
+    from legacy_alchemy.session.events import describe
 
-    line = ""
-    if isinstance(event, ev.RunStarted):
-        line = f"{event.modules} modules, {event.done} already done"
-    elif isinstance(event, ev.WaveStarted):
-        noun = "module" if event.modules == 1 else "modules"
-        line = f"Wave {event.number} of {event.of}: {event.modules} {noun}"
-    elif isinstance(event, ev.AgentStarted):
-        line = f"  ● {event.module}  {event.role.capitalize()}"
-    elif isinstance(event, ev.OutputRejected):
-        why = event.errors[0].splitlines()[0] if event.errors else "no reason given"
-        line = f"  ✗ {event.module}  {event.role.capitalize()} output rejected: {why}"
-    elif isinstance(event, ev.ReviewDone) and event.verdict == "reject":
-        line = f"  ✗ {event.module}  rejected: {'; '.join(event.findings)}"
-    elif isinstance(event, ev.ModuleDone):
-        sign, word = {
-            "accepted": ("✓", "accepted"),
-            "needs_human": ("◆", "needs you"),
-            "waiting": ("○", "waiting"),
-        }[event.status]
-        line = f"  {sign} {event.module}  {word}"
-        line += f": {event.reason}" if event.reason else ""
-    if line:
+    if line := describe(event):
         # agents' words and file names are not markup
         console.print(f"  {line}", markup=False, highlight=False)
 

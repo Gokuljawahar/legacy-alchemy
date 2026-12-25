@@ -16,7 +16,8 @@ from legacy_alchemy.services.query import (
     open_query,
 )
 from legacy_alchemy.services.specs import MARKER, open_specs
-from legacy_alchemy.session.events import ConfirmNeeded, Table, Text
+from legacy_alchemy.session.events import ConfirmNeeded, Table, Text, count
+from legacy_alchemy.session.project import named
 from legacy_alchemy.store import open_store
 from legacy_alchemy.workflow.run import (
     NothingToApprove,
@@ -162,6 +163,18 @@ def status(s: Session, _argument: str) -> None:
     s.emit(Table(title, ("Module", "Lang", "Spec", "Rules", "Why"), rows))
 
 
+def problems(s: Session, _argument: str) -> None:
+    with open_query(s.legacy_dir) as graph:
+        partial = graph.partial_files()
+    if not partial:
+        return s.emit(Text("Every file could be read completely."))
+    title = (
+        f"{count(len(partial), 'file')} could not be read completely. What is in them "
+    )
+    title += "and not shown elsewhere is unknown, not absent."
+    s.emit(Table(title, ("Where", "Why"), tuple(partial.items())))
+
+
 def spec(s: Session, name: str) -> None:
     with open_specs(s.legacy_dir) as views:
         module = views.find(name)
@@ -202,16 +215,18 @@ def index(s: Session, folder: str) -> None:
         stats, partial = graph.stats(), graph.partial_files()
     if not stats["files"]:
         raise UserError(f"No file of a supported legacy language in `{source}`.")
-    languages = ", ".join(f"{name} {n}" for name, n in stats["languages"].items())
+    languages = ", ".join(
+        f"{name} {n}" for name, n in named(stats["languages"]).items()
+    )
     lost = stats["calls_seen"] - stats["calls_resolved"]
     lines = [
-        f"{stats['files']} files: {languages}. {len(done.parsed)} of them new or "
+        f"{count(stats['files'], 'file')}: {languages}. {len(done.parsed)} new or "
         f"changed.",
         f"{stats['symbols']} units. {stats['calls_resolved']} calls connected, "
         f"{lost} not.",
     ]
     if partial:
-        lines.append(f"{len(partial)} files could not be fully parsed:")
+        lines.append(f"{count(len(partial), 'file')} could not be read completely:")
         lines.append(
             "\n".join(f"- `{p}`: {w}" for p, w in list(partial.items())[:MANY])
         )
@@ -219,7 +234,11 @@ def index(s: Session, folder: str) -> None:
 
 
 def _run(s: Session, options: Options) -> None:
-    s.report = run_specs(replace(options, on_event=s.emit), stop=s.stop)
+    s.agents = True
+    try:
+        s.report = run_specs(replace(options, on_event=s.emit), stop=s.stop)
+    finally:
+        s.agents = False
 
 
 def _confirm(
@@ -229,15 +248,17 @@ def _confirm(
     many calls the run may still make."""
     from legacy_alchemy.session.engine import Question
 
+    if s.stop.is_set():
+        s.emit(Text("Stopped before any agent started."))
+        return None
     if s.cost_agreed or not modules:
         _run(s, options)
         return None
     calls = modules * MAX_CALLS_PER_MODULE
     if limit is not None:
         calls = min(calls, limit)
-    noun = "module" if modules == 1 else "modules"
     ask = f"This starts agents ({options.runner.name}), which use your subscription. "
-    ask += f"{modules} {noun}, at most {calls} calls. Continue?"
+    ask += f"{count(modules, 'module')}, at most {count(calls, 'call')}. Continue?"
 
     def agreed() -> None:
         s.cost_agreed = True
@@ -303,7 +324,10 @@ def stop(s: Session, _argument: str) -> None:
     if s.wait(0):
         raise UserError("Nothing is running.")
     s.stop.set()
-    s.emit(Text("Stopping. `/continue` goes on later; nothing is paid for twice."))
+    if s.agents:
+        s.emit(Text("Stopping. `/continue` goes on later; nothing is paid for twice."))
+    else:
+        s.emit(Text(f"`{s.busy}` ends by itself in a moment."))
 
 
 def _decide(s: Session, approve: bool, reason: str) -> Question:
@@ -317,7 +341,7 @@ def _decide(s: Session, approve: bool, reason: str) -> Question:
     shown = spec_versions(options, run.modules)
     waiting = run.awaiting_approval
     rows = [
-        (m, f"{v.rules} rules", "" if v.current else "changed since, not decided")
+        (m, count(v.rules, "rule"), "" if v.current else "changed since, not decided")
         for m, v in shown.items()
     ]
     for state, word in (("needs_human", "needs you"), ("waiting", "waiting")):
@@ -363,7 +387,7 @@ def reject(s: Session, reason: str) -> Question:
 def show_help(s: Session, _argument: str) -> None:
     rows = tuple(
         (f"/{name} {c.argument}".rstrip(), c.help, "starts agents" if c.costs else "")
-        for name, c in COMMANDS.items()
+        for name, c in s.commands.items()
     )
     s.emit(Table("Commands", ("Command", "What it does", ""), rows))
 
@@ -389,5 +413,6 @@ COMMANDS: dict[str, Command] = {
     "callers": Command(callers, "who calls a unit", "<unit>"),
     "callees": Command(callees, "what a unit calls", "<unit>"),
     "impact": Command(impact, "what a change affects", "<unit>"),
+    "problems": Command(problems, "files that could not be read completely"),
     "help": Command(show_help, "this list"),
 }

@@ -11,12 +11,13 @@ from __future__ import annotations
 import difflib
 import logging
 import threading
-from collections.abc import Callable
+from collections import ChainMap
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from legacy_alchemy.services.query import NoIndex
-from legacy_alchemy.session.commands import COMMANDS, UserError
+from legacy_alchemy.session.commands import COMMANDS, Command, UserError
 from legacy_alchemy.session.events import (
     Busy,
     ConfirmNeeded,
@@ -52,14 +53,21 @@ class Session:
         new_options: Callable[[], Options],
         emit: Callable[[SessionEvent], None],
         author: str,
+        more_commands: Mapping[str, Command] | None = None,
     ) -> None:
         """*new_options* is called for each run, because a runner that was
-        stopped stays stopped. *author* signs approvals."""
+        stopped stays stopped. *author* signs approvals. *more_commands* are
+        the screen's own, such as `/quit`."""
         self.project = project
         self.legacy_dir = project / ".legacy-alchemy"
         self.new_options = new_options
         self.emit = emit
         self.author = author
+        self.commands = ChainMap(dict(more_commands or {}), COMMANDS)
+        #: where the screen lets `logging` write
+        self.log_file: Path | None = None
+        #: agents are running now
+        self.agents = False
         #: the user agreed once in this session that agents cost money
         self.cost_agreed = False
         #: how the last run or approval ended
@@ -99,17 +107,23 @@ class Session:
             pass
         return True
 
+    @property
+    def busy(self) -> str:
+        """The line whose work goes on in the background, or ""."""
+        return self._busy
+
     def close(self) -> None:
-        """Stop the agents and wait until they are gone."""
+        """Stop the agents and wait until they are gone. Other work is only
+        waited for briefly: it saves all or nothing."""
         self._question = None
         self.stop.set()
-        self.wait()
+        self.wait(None if self.agents else 2)
 
     def _command(self, line: str) -> None:
         name, _, argument = line[1:].partition(" ")
-        command = COMMANDS.get(name)
+        command = self.commands.get(name)
         if command is None:
-            near = difflib.get_close_matches(name, COMMANDS, n=1)
+            near = difflib.get_close_matches(name, self.commands, n=1)
             hint = f"Did you mean `/{near[0]}`?" if near else "`/help` lists them."
             self.emit(Problem(f"There is no command `/{name}`. {hint}"))
             return
@@ -137,9 +151,9 @@ class Session:
 
     def _work(self, action: Action) -> None:
         question = self._guarded(action)
-        # not busy any more before the question, so that it can be answered
-        with self._lock:
+        with self._lock:  # from here on the question can be answered
             self._busy = ""
+            self._question = question or self._question
         self.emit(Idle())
         self._ask(question)
         with self._lock:
@@ -160,5 +174,8 @@ class Session:
             self.emit(Problem(str(exc)))
         except Exception as exc:  # the session outlives a failing command
             logging.getLogger(__name__).exception("a command failed")
-            self.emit(Problem(f"Something went wrong: {exc}. The session goes on."))
+            where = f" Details are in {self.log_file}." if self.log_file else ""
+            self.emit(
+                Problem(f"Something went wrong: {exc}. The session goes on.{where}")
+            )
         return None

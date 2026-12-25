@@ -30,8 +30,9 @@ LAYERS = {
     "services": 2,
     "workflow": 3,  # runners and the LangGraph workflow
     "session": 4,  # the engine; knows no screen
-    "cli": 5,
-    "mcp_server": 5,
+    "tui": 5,
+    "cli": 6,
+    "mcp_server": 6,
     "install": 5,
     "init": 5,
     "__init__": 5,

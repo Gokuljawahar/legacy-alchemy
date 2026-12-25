@@ -32,7 +32,7 @@ The screens are designed already: [`docs/design/`](../design/README.md). Look at
 | [ ] | [14 Grammars and release](14-grammars-and-release.md) | installs in minutes, first PyPI release | 02c, 02d |
 | [x] | [03 Workflow events](03-workflow-events.md) | the multi-agent run reports live what it does | 02c |
 | [x] | [04 Session engine](04-session-engine.md) | commands in, events out, no UI yet | 03 |
-| [ ] | [05 Terminal session](05-terminal-session.md) | `legacy-alchemy` opens an interactive session | 04 |
+| [x] | [05 Terminal session](05-terminal-session.md) | `legacy-alchemy` opens an interactive session | 04 |
 | [ ] | [06 Agents in the session](06-agents-in-the-session.md) | start, watch, stop and approve agents on screen | 05 |
 | [ ] | [07 Talk to it](07-guide-chat.md) | ask questions in plain language, with cited answers | 05 |
 | [ ] | [08 Cost and limits](08-cost-and-limits.md) | estimate before, spending during, hard limit | 06 |

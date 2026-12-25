@@ -22,6 +22,7 @@ dependencies = [
     "mcp[cli]>=2.0,<3",    # mcp.server.mcpserver.MCPServer is 2.x; tested 2.0 to 2.4
     "sqlite-utils>=3.36",
     "relate-db>=1.2",
+    "textual>=8.2,<9",     # the interactive session; imported only when it opens
     "tree-sitter>=0.25",   # parsing.py needs Query/QueryCursor (0.25+ API)
     "ziglang>=0.13",       # C compiler used by grammars.py to build tree-sitter grammars
 ]

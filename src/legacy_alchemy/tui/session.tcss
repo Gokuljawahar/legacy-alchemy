@@ -1,0 +1,35 @@
+Screen { background: $background; color: $foreground; }
+
+#top { height: 1; padding: 0 2; background: $surface; }
+#top Static { width: auto; }
+#top #gap { width: 1fr; }
+.narrow #facts { display: none; }
+
+#scroll { height: 1fr; scrollbar-size-vertical: 1;
+          scrollbar-color: $line; scrollbar-background: $background; }
+/* never shorter than the screen, or the anchor pushes it down */
+#talk { height: auto; min-height: 100%; padding: 1 2 0 2; }
+#talk > * { height: auto; margin: 0 0 1 2; max-width: 92; }
+#talk > .said { margin: 0 0 1 0; }
+#talk > .events { margin: 0 0 0 2; }
+#talk > .card { padding: 0 2; background: $surface; border-left: thick $you; }
+
+Markdown { padding: 0; }
+MarkdownBlock { margin: 0 0 1 0; }
+MarkdownBlock:last-child { margin: 0; }
+MarkdownBlock > .code_inline { background: $background; color: $run; }
+MarkdownHeader, MarkdownH1, MarkdownH2, MarkdownH3 {
+    color: $foreground; text-style: bold; content-align: left middle; }
+MarkdownBullet { color: $dim; }
+
+#busy, #choices { height: auto; padding: 0 4; color: $dim; display: none; }
+#busy.on, #choices.on { display: block; }
+
+#ask { height: auto; min-height: 3; max-height: 10; margin: 0 2; padding: 0 1;
+       border: round $line; background: $background; }
+#ask:focus { border: round $you; }
+.plain #ask { border: ascii $line; }
+.plain #ask:focus { border: ascii $you; }
+#ask .text-area--placeholder { color: $dim; }
+#ask .text-area--cursor-line { background: $background; }
+#keys { height: 1; padding: 0 4; color: $dim; }
