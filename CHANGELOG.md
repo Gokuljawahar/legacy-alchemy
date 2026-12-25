@@ -4,6 +4,8 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 
 ## Unreleased
 ### Added
+- `legacy-alchemy install` connects Claude Code, Codex, Antigravity, Cursor and GitHub Copilot as well as Kiro, in their apps and in the terminal. Without `--agent` it finds the installed ones, shows the changes and asks; before, it always wrote the Kiro files. `--dry-run` only shows the changes.
+- `legacy-alchemy uninstall` removes what `install` added and keeps files you edited.
 - `legacy-alchemy run` writes and reviews a spec for every module with Claude Code: an Analyst and a Reviewer per module, read-only, up to `--workers` at once, dependencies first, a call cycle as one unit. A module with three invalid outputs or two rejected reviews needs a human, and the modules that depend on it wait; the others go on. A stopped or crashed run resumes without repeating finished modules. It asks before starting agents, because they use your subscription.
 - `legacy-alchemy approve --author NAME --reason "..."` (or `--reject`) answers the approval the run waits on. It is not an MCP tool. A spec whose source changed after its review is marked stale and not approved. With nothing waiting, it says so and exits 1.
 - `legacy-alchemy run --max-calls N` stops after N agent calls for the whole run, counted across resumes; a call whose process was killed counts. The limit is saved with the run: a plain `run` keeps it, and a higher `--max-calls` continues. One module takes at most 8 calls.
@@ -37,6 +39,7 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 - COBOL and PowerBuilder are `beta`, not `validated`, until their accuracy on real code is hand-checked (`docs/LARGE_CODEBASES.md`).
 
 ### Fixed
+- Grammars are compiled for any processor of the platform. Before, a grammar built on a newer machine could crash Python on an older one ("illegal instruction").
 - Run costs now name the model. Claude Code's result has no top-level `model`; the model names are the keys of `modelUsage`. Several models are joined with `+`.
 - Each agent run records when the agent actually started (`agent_started_at`, schema 8), apart from when it was queued, so durations no longer include the wait for a free worker.
 - PowerBuilder: a call to an overloaded function goes to the version whose parameter count matches the call. When several versions match, the call is `unresolved` (`ambiguous-overload`) instead of going to the first one.

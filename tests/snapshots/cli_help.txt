@@ -15,17 +15,18 @@ Options:
   --help     Show this message and exit.
 
 Commands:
-  analyze   Another name for `index`.
-  approve   Approve (or reject) the specs a run is waiting on.
-  grammars  List and build the tree-sitter grammars used to parse legacy...
-  index     Parse SOURCE_DIR into the code graph (deterministic, no model).
-  info      Show project configuration and what the index holds.
-  init      Initialise a legacy-alchemy project (like git init).
-  install   Install Legacy Alchemy as a Kiro MCP server in WORKSPACE_DIR.
-  run       Write and review a spec for every module with Claude Code.
-  search    Find units by name, and specs by purpose or rule statement.
-  spec      Browse and export the specs the agents wrote.
-  status    Show the state of every module's spec.
+  analyze    Another name for `index`.
+  approve    Approve (or reject) the specs a run is waiting on.
+  grammars   List and build the tree-sitter grammars used to parse legacy...
+  index      Parse SOURCE_DIR into the code graph (deterministic, no model).
+  info       Show project configuration and what the index holds.
+  init       Initialise a legacy-alchemy project (like git init).
+  install    Connect your coding agents to Legacy Alchemy in this project.
+  run        Write and review a spec for every module with Claude Code.
+  search     Find units by name, and specs by purpose or rule statement.
+  spec       Browse and export the specs the agents wrote.
+  status     Show the state of every module's spec.
+  uninstall  Disconnect coding agents from Legacy Alchemy in this project.
 
 === legacy-alchemy analyze
 Usage: main analyze [OPTIONS] SOURCE_DIR
@@ -110,25 +111,25 @@ Options:
   --help                  Show this message and exit.
 
 === legacy-alchemy install
-Usage: main install [OPTIONS] WORKSPACE_DIR
+Usage: main install [OPTIONS] [PROJECT_DIR]
 
-  Install Legacy Alchemy as a Kiro MCP server in WORKSPACE_DIR.
+  Connect your coding agents to Legacy Alchemy in this project.
 
-  What this does:
-    1. Writes .kiro/settings/mcp.json  — registers legacy-alchemy-mcp
-    2. Writes .kiro/steering/legacy-alchemy.md  — teaches Kiro agents
-       which tools exist and how to use them
+  Adds the MCP server to each agent's project configuration, with instructions
+  for using it. Without --agent it looks for installed agents, shows the changes
+  and asks. A file that is changed is backed up first.
 
-  WORKSPACE_DIR defaults to the nearest .kiro or .git root (cwd if none found).
-
-  After installing, open Kiro's command palette → "MCP: Restart Servers"
-  then ask the agent:  "Analyse src/ with legacy-alchemy"
+  PROJECT_DIR defaults to the nearest folder with .git or .kiro.
 
 Options:
-  -f, --force      Overwrite existing MCP entry and steering file.
-  --absolute-path  Point the MCP entry at this environment's absolute server
-                   path instead of the legacy-alchemy-mcp command on PATH.
-  --help           Show this message and exit.
+  -a, --agent NAME  claude-code, codex, antigravity, kiro, cursor or copilot.
+                    Can be repeated.
+  --dry-run         Show the changes and stop.
+  -y, --yes         Do not ask first.
+  -f, --force       Replace our entry and instructions.
+  --absolute-path   Use this environment's server path instead of the legacy-
+                    alchemy-mcp command on PATH.
+  --help            Show this message and exit.
 
 === legacy-alchemy run
 Usage: main run [OPTIONS]
@@ -213,6 +214,22 @@ Usage: main status [OPTIONS]
 
 Options:
   --help  Show this message and exit.
+
+=== legacy-alchemy uninstall
+Usage: main uninstall [OPTIONS] [PROJECT_DIR]
+
+  Disconnect coding agents from Legacy Alchemy in this project.
+
+  Removes what `install` added and nothing else. The index and the specs in
+  .legacy-alchemy/ stay.
+
+Options:
+  -a, --agent NAME  claude-code, codex, antigravity, kiro, cursor or copilot.
+                    Can be repeated.
+  --dry-run         Show the changes and stop.
+  -y, --yes         Do not ask first.
+  -f, --force       Also remove instructions you changed.
+  --help            Show this message and exit.
 
 === legacy-alchemy --version
 legacy-alchemy, version 0.1.0
