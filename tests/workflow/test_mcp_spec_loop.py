@@ -86,6 +86,19 @@ def test_a_written_spec_is_a_draft_that_the_next_run_reviews(tmp_path: Path) -> 
     assert report.modules["base.tl"]["status"] == "accepted"
 
 
+def test_the_agent_learns_what_its_spec_leaves_out(tmp_path: Path) -> None:
+    make_project(tmp_path, {"a.tl": "def a\ncall b\ndef b\n", "b.tl": "def c\n"})
+    d = str(tmp_path)
+    out = _write(d, "a.tl", good_spec("a.tl"))
+    missed = [{"name": "a.b", "location": "a.tl:3-4", "does": []}]
+    assert out["not_cited"] == missed
+    [a, b] = json.loads(m.la_gaps(d))
+    assert (a["state"], a["parts"], a["not_cited"]) == ("checked", 2, missed)
+    assert (b["state"], b["not_cited"]) == ("no spec", [])
+    assert [c["module"] for c in json.loads(m.la_gaps(d, "b.tl"))] == ["b.tl"]
+    assert "error" in json.loads(m.la_gaps(d, "nowhere"))
+
+
 def test_a_module_an_active_run_works_on_is_not_offered(tmp_path: Path) -> None:
     legacy = make_project(tmp_path, FILES)
     seen: list[list[str]] = []

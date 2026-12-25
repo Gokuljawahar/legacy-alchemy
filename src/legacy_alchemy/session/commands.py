@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
+from legacy_alchemy.services.coverage import Coverage, coverage
 from legacy_alchemy.services.indexing import index_project
 from legacy_alchemy.services.query import (
     STATE_DB,
+    CodePart,
     Link,
     NoIndex,
     QueryService,
@@ -173,6 +176,84 @@ def problems(s: Session, _argument: str) -> None:
     )
     title += "and not shown elsewhere is unknown, not absent."
     s.emit(Table(title, ("Where", "Why"), tuple(partial.items())))
+
+
+def gaps(s: Session, name: str) -> None:
+    with open_specs(s.legacy_dir) as views:
+        found = coverage(views)
+        module = views.find(name) or name.replace("\\", "/")
+    if not found:
+        return s.emit(
+            Text("There is no code to check yet. `/index <folder>` reads it.")
+        )
+    if name:
+        one = next((c for c in found if c.module_path == module), None)
+        if one is None:
+            raise UserError(f"There is no file `{name}`. `/status` lists the modules.")
+        return _gaps_of(s, one)
+    checked = [c for c in found if c.state == "checked"]
+    missed = sum(len(c.uncited) for c in checked)
+    if missed:
+        rows = [
+            (c.module_path, _not_cited(c), _some_of(c.uncited))
+            for c in sorted(checked, key=lambda c: -len(c.uncited))
+            if c.uncited
+        ]
+        title = f"{missed} of {count(sum(c.parts for c in checked), 'part')} "
+        title += "are in no rule. /gaps <module> lists them"
+        s.emit(Table(title, ("Module", "Missing", "For example"), _some(rows)))
+    elif checked:
+        s.emit(Text(f"Every part of {count(len(checked), 'module')} is in a rule."))
+    unknown = []
+    for state, words in (("no spec", "no spec yet"), ("outdated", "an outdated spec")):
+        if n := sum(c.state == state for c in found):
+            unknown.append(f"- {count(n, 'module')} with {words}")
+    if odd := Counter(c.language for c in found if c.state == "unknown"):
+        kinds = ", ".join(f"{n} {name}" for name, n in named(odd).items())
+        files = count(odd.total(), "file")
+        unknown.append(f"- {files} with nothing it could recognise as code: {kinds}")
+    if n := sum(bool(c.unread) and c.state != "unknown" for c in found):
+        unknown.append(f"- {count(n, 'module')} not read completely, see `/problems`")
+    if unknown:
+        s.emit(Text("Not checked, or only in part:\n\n" + "\n".join(unknown)))
+
+
+def _not_cited(c: Coverage) -> str:
+    return f"{len(c.uncited)} of {c.parts}"
+
+
+def _short(part: CodePart) -> str:
+    """Without the program or window, which the table names already."""
+    return part.name.partition(".")[2] or part.name
+
+
+def _known(part: CodePart) -> str:
+    """ "writes ACCTFILE; calls CALC-FEE, LOG-ERROR" """
+    by_verb: dict[str, list[str]] = {}
+    for verb, _, what in (d.partition(" ") for d in part.does):
+        by_verb.setdefault(verb, []).append(what)
+    return "; ".join(f"{verb} {', '.join(what)}" for verb, what in by_verb.items())
+
+
+def _some_of(parts: tuple[CodePart, ...]) -> str:
+    return ", ".join(_short(p) for p in parts[:3]) + (" …" if parts[3:] else "")
+
+
+def _gaps_of(s: Session, c: Coverage) -> None:
+    if c.state == "unknown":
+        raise UserError(f"`{c.module_path}` can not be checked: {c.unread}.")
+    if c.state != "checked":
+        what = "no spec yet" if c.state == "no spec" else "an outdated spec"
+        raise UserError(f"`{c.module_path}` has {what}. `/specs {c.module_path}`")
+    if c.uncited:
+        rows = _some((_short(p), p.lines, _known(p)) for p in c.uncited)
+        title = f"{_not_cited(c)} parts of {c.module_path} are in no rule"
+        s.emit(Table(title, ("Part", "Lines", "Known calls and data"), rows))
+        s.emit(Text("Some need no rule, such as opening a file. Look at the others."))
+    else:
+        s.emit(Text(f"Every part of `{c.module_path}` is in a rule."))
+    if c.unread:
+        s.emit(Text(f"There may be more: the file has {c.unread}."))
 
 
 def spec(s: Session, name: str) -> None:
@@ -340,10 +421,16 @@ def _decide(s: Session, approve: bool, reason: str) -> Question:
     # a mapping of what is shown: the decision is for exactly this
     shown = spec_versions(options, run.modules)
     waiting = run.awaiting_approval
-    rows = [
-        (m, count(v.rules, "rule"), "" if v.current else "changed since, not decided")
-        for m, v in shown.items()
-    ]
+    with open_specs(s.legacy_dir) as views:
+        missing = {c.module_path: c for c in coverage(views) if c.uncited}
+
+    def note(module: str, current: bool) -> str:
+        if not current:
+            return "changed since, not decided"
+        c = missing.get(module)
+        return f"{_not_cited(c)} parts not cited, see /gaps {module}" if c else ""
+
+    rows = [(m, count(v.rules, "rule"), note(m, v.current)) for m, v in shown.items()]
     for state, word in (("needs_human", "needs you"), ("waiting", "waiting")):
         rows += [(m, word, run.reasons.get(m, "")) for m in waiting[state]]
     s.emit(
@@ -409,6 +496,7 @@ COMMANDS: dict[str, Command] = {
     "reject": Command(reject, "send the specs back", "<reason>", background=True),
     "status": Command(status, "where every module stands"),
     "spec": Command(spec, "read a spec", "<module>"),
+    "gaps": Command(gaps, "code that no rule mentions", "[module]"),
     "rules": Command(rules, "search the rules", "<text>"),
     "callers": Command(callers, "who calls a unit", "<unit>"),
     "callees": Command(callees, "what a unit calls", "<unit>"),

@@ -19,7 +19,7 @@ its generation is behind the index (cypher/relate_export.py).
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,6 +38,9 @@ _FILE_EDGE_KINDS = ("CALLS", "INCLUDES")
 # Running one of these runs the units inside it. Using any other container (a
 # class, a window) only may run a given member.
 _RUNS_ITS_PARTS = frozenset({"program", "section"})
+#: kinds that hold or declare something and run no code of their own
+_NO_CODE = frozenset({"module", "object", "control", "file", "class", "package", "job"})
+_WRITES = frozenset({"write", "update", "delete"})
 
 
 class NoIndex(LookupError):
@@ -111,6 +114,62 @@ class Impact:
     blind_spots: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class CodePart:
+    """The smallest unit that runs code: a paragraph, function, event or step.
+    Or the code of a larger unit that is in none of its parts, of which only
+    the calls and data accesses are known."""
+
+    name: str
+    path: str
+    start_line: int
+    end_line: int
+    #: what the graph knows: "writes ACCTFILE", "reads RATES", "calls CALC-FEE"
+    does: tuple[str, ...]
+    #: the known lines, when the part is not one block
+    only: tuple[int, ...] = ()
+
+    @property
+    def lines(self) -> str:
+        """ "12-20", or "3-5,9" when the part is not one block."""
+        if not self.only:
+            return f"{self.start_line}-{self.end_line}"
+        blocks: list[list[int]] = []
+        for n in self.only:
+            if blocks and n == blocks[-1][-1] + 1:
+                blocks[-1].append(n)
+            else:
+                blocks.append([n])
+        return ",".join(f"{b[0]}-{b[-1]}" if b[1:] else f"{b[0]}" for b in blocks)
+
+    @property
+    def location(self) -> str:
+        return f"{self.path}:{self.lines}"
+
+    def touches(self, start: int, end: int) -> bool:
+        if self.only:
+            return any(start <= n <= end for n in self.only)
+        return start <= self.end_line and end >= self.start_line
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "location": self.location,
+            "does": list(self.does),
+        }
+
+
+def _does(edges: Iterable[EdgeRow]) -> tuple[str, ...]:
+    said = []
+    for e in edges:
+        if e.kind == "CALLS":
+            said.append(f"calls {e.dst_ref}")
+        else:
+            verb = "writes" if e.op in _WRITES else "reads"
+            said.append(f"{verb} {e.dst_store.name if e.dst_store else e.dst_ref}")
+    return tuple(sorted(set(said), key=lambda s: (s[0] == "c", s[0] == "r", s)))
+
+
 def _ref(e: EntityRow) -> UnitRef:
     return UnitRef(
         e.node_id, e.kind, e.name, e.qualified_name, e.path, e.start_line, e.end_line
@@ -141,6 +200,7 @@ class QueryService:
                 self._units[e.node_id] = e
         self._edges: list[EdgeRow] = store.edges.for_project(project_id)
         self._fg: nx.DiGraph | None = None
+        self._work_of: dict[str, list[EdgeRow]] | None = None
         self._legacy_dir = legacy_dir
 
     # -- lifecycle ------------------------------------------------------------
@@ -278,6 +338,42 @@ class QueryService:
             return tuple(sorted((u for i in ids if (u := self.unit(i))), key=_order))
 
         return Impact(target, refs(certain), refs(likely), tuple(blind))
+
+    def _work(self) -> dict[str, list[EdgeRow]]:
+        """Calls and data accesses by the unit they are in."""
+        if self._work_of is None:
+            self._work_of = {}
+            for e in self._edges:
+                if e.kind in ("CALLS", "ACCESSES"):
+                    self._work_of.setdefault(e.src_node_id, []).append(e)
+        return self._work_of
+
+    def code_parts(self, path: str) -> list[CodePart]:
+        """The parts of a file that run code, in source order."""
+        units = self._by_file.get(path, [])
+        parents = {e.parent_id for e in units if e.kind not in _NO_CODE}
+        out = []
+        for e in units:
+            work = self._work().get(e.node_id, [])
+            if e.id not in parents and e.kind not in _NO_CODE:
+                part = (e.qualified_name, path, e.start_line, e.end_line, _does(work))
+                out.append(CodePart(*part))
+                continue
+            inner = [(u.start_line, u.end_line) for u in units if u.parent_id == e.id]
+            own = [
+                x
+                for x in work
+                # a control names its DataWindow: a declaration, not code
+                if (x.kind == "CALLS" or e.kind not in _NO_CODE)
+                and not any(a <= x.line <= b for a, b in inner)
+            ]
+            if own:
+                lines = tuple(sorted({x.line for x in own}))
+                name = f"{e.qualified_name} (outside its parts)"
+                out.append(
+                    CodePart(name, path, lines[0], lines[-1], _does(own), only=lines)
+                )
+        return sorted(out, key=lambda p: (p.start_line, p.end_line))
 
     # -- files ----------------------------------------------------------------
 

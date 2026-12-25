@@ -9,6 +9,7 @@ Tools exposed:
   la_status        — the state of every module's spec, as JSON
   la_spec_list     — the current spec of every module that has one
   la_spec_read     — one spec as Markdown
+  la_gaps          — the code that no rule of a spec cites
   la_spec_next     — modules that still need a spec, dependencies first
   la_spec_context  — the Analyst input for one module, as a run gives it
   la_spec_write    — validate and save a spec written by the calling agent
@@ -43,6 +44,7 @@ from legacy_alchemy.contracts.specs import (
 )
 from legacy_alchemy.init import LEGACY_DIR, is_initialized, run_init
 from legacy_alchemy.scanner import source_lines
+from legacy_alchemy.services.coverage import citations_of, coverage, uncited
 from legacy_alchemy.services.indexing import index_project
 from legacy_alchemy.services.query import STATE_DB, NoIndex, QueryService, load_query
 from legacy_alchemy.services.specs import SpecViews
@@ -260,6 +262,41 @@ def la_spec_list(directory: str) -> str:
 
 @mcp.tool(
     description=(
+        "What did the specs miss? Per module the parts (paragraphs, functions, "
+        "events, steps) that no business rule cites, known writers of data first. "
+        "Computed from the graph, no model. A part may need no rule, such as "
+        "opening a file: read it and decide. State 'no spec' or 'outdated': not "
+        "checked. 'unknown': nothing in the file was recognised as code, read it "
+        "yourself. 'unread': why a file was not read completely."
+    )
+)
+def la_gaps(directory: str, relative_path: str = "") -> str:
+    """Args:
+    directory:     Absolute path to the initialised project root.
+    relative_path: Only this module. Empty: all modules.
+    """
+    with _specs(directory) as views:
+        found = coverage(views) if views else []
+    found = [c for c in found if relative_path in ("", c.module_path)]
+    if not found:
+        return json.dumps({"error": "No such module. Run la_analyze first."})
+    return json.dumps(
+        [
+            {
+                "module": c.module_path,
+                "state": c.state,
+                "parts": c.parts,
+                "not_cited": [p.to_dict() for p in c.uncited],
+                "unread": c.unread,
+            }
+            for c in found
+        ],
+        indent=2,
+    )
+
+
+@mcp.tool(
+    description=(
         "Read the current spec of a module as Markdown, with every rule's id, "
         "statement, confidence and path:start-end citations. Get the module "
         "from la_spec_list."
@@ -393,11 +430,14 @@ def la_spec_write(directory: str, relative_path: str, content: str) -> str:
                 indent=2,
             )
         remaining = sum(1 for s in views.overview() if s.state in _TO_WRITE)
+        body = spec.model_dump(mode="json")
+        _parts, missed = uncited(graph, relative_path, citations_of(body))
     return json.dumps(
         {
             "saved": True,
             "spec_id": outcome["spec_id"],
             "rules": len(spec.rules),
+            "not_cited": [p.to_dict() for p in missed],
             "remaining": remaining,
         },
         indent=2,

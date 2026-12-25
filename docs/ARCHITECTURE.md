@@ -14,7 +14,7 @@ legacy source ──► facts (graph) ──► module specs ──► capabilit
                   deterministic     agent + citation   agent + human        human approves    agent     verified
 ```
 
-General code-graph tools stop at the graph. The difference here is the right-hand side: **a rule in the new system can be traced back to the legacy lines it came from.**
+Others lead from legacy code to new code as well: Anthropic's modernization plugin, Microsoft's open-source agents, AWS Transform. The difference here is what can be shown about a spec, by code and not by a model: **which lines each rule comes from, which code no rule mentions, and whether the source has changed since.** Any coding agent can use that through MCP, whoever writes the spec.
 
 ### What counts as legacy
 
@@ -152,7 +152,7 @@ Existing packages keep their names; renaming them is work without a benefit.
 ```
 src/legacy_alchemy/
   core/  contracts/  parsers/  languages/  graph/  store/  cypher/     as today, except languages/
-  services/      indexing.py  query.py  specs.py  estimate.py
+  services/      indexing.py  query.py  specs.py  coverage.py  estimate.py
   workflow/      stages/ (specs, then capabilities, design, plan, migrate)
                  runners/ (claude, acp, fake)  events.py  context.py  lock.py
   session/       engine.py  commands.py  events.py  guide.py
@@ -611,6 +611,7 @@ COBOL proves the quality, because public samples exist. PowerBuilder is where th
 | A16 | One protocol (ACP) to talk to agents, instead of a runner for each | far less code of our own; Kiro is supported natively | a young protocol; read-only access must be proven per agent. The Claude Code runner stays until then |
 | A17 | **Microkernel**: languages, agents, lenses and stages are plug-ins around a small core | add a language or an agent without changing the core; contributors work in one folder | the interfaces must stay stable |
 | A18 | The look is designed first and written down in [`docs/design/`](design/README.md) | a professional and accessible product, not a side effect | screens are checked against it |
+| A19 | **Completeness before conversion**: `services/coverage.py` lists the code that no rule cites | a spec that leaves something out looks like a complete one, and general tools do not report it | paragraphs that need no rule are listed too |
 | A8 | COBOL first, then PowerBuilder | COBOL has public sample applications to measure against; PowerBuilder is where fewest others are | other languages wait |
 
 ## 14. Main risks

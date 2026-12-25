@@ -17,8 +17,8 @@ There are no API keys and no telemetry. Source code is seen only by the agent yo
 
 | Language | State |
 |---|---|
-| PowerBuilder | units are indexed; calls and data access are extracted but **not in the graph yet** |
-| COBOL | same as PowerBuilder, and automated tests are still needed |
+| PowerBuilder | units, calls and data access are in the graph. 738 of 755 files of a large open-source library are read completely |
+| COBOL | units, calls, copybook includes and data access are in the graph. Many real programs are read only in part, and the tool says which; copybooks are not parsed yet |
 | JCL | jobs, procedures and steps are indexed; `EXEC PGM=X` connects a step to the COBOL program X, and DD statements give datasets read or written. Experimental |
 | PL/SQL, VB6, RPG with CL and DDS, PL/I | a [language folder](src/legacy_alchemy/languages) with its grammar; the extraction query is still needed. [Contributions welcome](CONTRIBUTING.md#add-a-language) |
 
@@ -46,6 +46,7 @@ In the session, `/` lists the commands:
 /index src              read the source code
 /callers INTCALC        who calls it; /callees and /impact work the same way
 /specs src/billing      agents write and review specs; it says what that takes and asks first
+/gaps                   the code that no business rule mentions
 /status                 where every module stands
 /approve                look at the finished specs and accept them
 ```

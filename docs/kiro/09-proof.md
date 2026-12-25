@@ -1,6 +1,6 @@
-# 09. Proof: is this better than a plain coding agent?
+# 09. Proof: is this better than what people already have?
 
-**Goal.** Find out before building more. A plain Claude Code session can also read COBOL. If Legacy Alchemy is not clearly better at something, the design must change.
+**Goal.** Find out before building more. A plain Claude Code session can also read COBOL, and Anthropic's `code-modernization` plugin extracts rules with citations that a second agent checks. If Legacy Alchemy is not clearly better at something, the design must change.
 
 This prompt adds almost no product code. It prepares a fair test that the maintainer runs.
 
@@ -9,7 +9,8 @@ This prompt adds almost no product code. It prepares a fair test that the mainta
 - **Sample:** 5 to 8 connected programs from one public COBOL application already pinned in `scripts/large_codebases.py`. Choose programs that share copybooks and call each other. Give the reasons for the choice.
 - **The answer key comes first.** Kiro prepares a list of candidate business rules with source lines. The maintainer, or someone who knows COBOL, checks and corrects it **before any run**. It is committed first and not changed afterwards, except for errors, which are listed.
 - **A:** plain Claude Code in the source folder, with one good prompt asking for the same spec format. Write that prompt as well as you can. A weak opponent proves nothing.
-- **B:** Legacy Alchemy `/specs`.
+- **B:** Claude Code with Anthropic's [`code-modernization`](https://claude.com/marketplace/plugins/code-modernization) plugin, only its steps up to the extracted rules, at a fixed version. This is the opponent that matters.
+- **C:** Legacy Alchemy `/specs`.
 - Same model, three runs each.
 - **A second, smaller sample in PowerBuilder**, from the PFC project already used in `docs/BENCHMARKS.md`: 3 connected objects. Large vendors already serve COBOL, so this shows whether we help where they do not.
 
@@ -19,7 +20,8 @@ This prompt adds almost no product code. It prepares a fair test that the mainta
 |---|---|
 | Rules found | of the answer key, checked by a person |
 | Wrong rules | statements the code does not support |
-| Citations that support the rule | sample of 30 per side, checked by a person without knowing the side |
+| Rules missed without a warning | of the answer key: neither found, nor in the open questions, nor in any list of gaps the tool itself gives |
+| Citations that support the rule | sample of 30 per tool, checked by a person without knowing the tool |
 | Cost, tokens, time | reported by the agent |
 | Same result each time | rules found in all three runs |
 | After changing one copybook | what must be redone, and its cost |

@@ -187,6 +187,8 @@ class ReviewerInput(_Contract):
     run_id: RunId
     spec: AnalystOutput
     files: tuple[ContextFile, ...] = Field(min_length=1)
+    #: parts of the module that no rule cites (services/coverage.py)
+    not_cited: tuple[dict[str, Any], ...] = ()
 
     @model_validator(mode="after")
     def _not_the_author(self) -> ReviewerInput:
