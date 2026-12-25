@@ -1,0 +1,13 @@
+# PowerBuilder DataWindow. Read by legacy_alchemy.languages; see the add-language skill.
+label = "PowerBuilder DataWindow"
+family = "client_server"
+extensions = [".srd"]
+status = "experimental"
+notes = "9.2% lines in error on PFC 2017 (165 DataWindows)."
+
+[grammar]
+id = "datawindow"
+repo = "https://github.com/pb-shrugged/tree-sitter-datawindow.git"
+commit = "c824efa5500902832f2bec7e7be0f7b06ad9a1cc"
+path = "grammars/datawindow_syntax"
+license = "MIT"

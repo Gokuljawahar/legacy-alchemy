@@ -114,7 +114,9 @@ def index_project(
             cacheable.add(rel)
     stage("parsed")
 
-    resolved = resolve(ParsedProject(root=str(root), files=tuple(files)))
+    resolved = resolve(
+        ParsedProject(root=str(root), files=tuple(files)), reg.resolvers()
+    )
     stage("resolved")
 
     on_disk = {f.path for f in files}

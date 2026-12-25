@@ -5,6 +5,7 @@ from __future__ import annotations
 import codecs
 import hashlib
 import json
+import re
 from pathlib import Path
 
 from legacy_alchemy.parsers.base import ParsedProject
@@ -96,12 +97,15 @@ def test_parser_output_carries_no_dependency_classification(tmp_path: Path) -> N
 def test_parser_versions_are_recorded(tmp_path: Path) -> None:
     make_tree(tmp_path, {"m.tl": ""})
     # Every registered parser is recorded, used or not.
-    assert parse_project(tmp_path).parser_versions == {
-        "cobol": "7",
-        "jcl": "7",
-        "powerbuilder": "7",
+    versions = parse_project(tmp_path).parser_versions
+    assert versions == {
+        "cobol": versions["cobol"],
+        "jcl": versions["jcl"],
+        "powerbuilder": versions["powerbuilder"],
         "testlang": "1",
     }
+    # the engine version, then one that changes with query.scm or language.toml
+    assert all(re.fullmatch(r"7-[0-9a-f]{12}", versions[k]) for k in ("cobol", "jcl"))
 
 
 def test_project_round_trips_through_json(tmp_path: Path) -> None:
@@ -124,7 +128,7 @@ def test_language_for_prefers_parser_then_extension_table() -> None:
     assert language_for("README.md") is None
 
 
-def test_language_for_falls_back_to_the_catalog() -> None:
+def test_language_for_falls_back_to_languages_without_a_parser() -> None:
     """Copybooks have no parser but must be listed, so COPY can resolve."""
     assert language_for("copy/CVACT01Y.cpy") == "copybook"
     assert language_for("jcl/RUN.JCL") == "jcl"

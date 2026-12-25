@@ -1,4 +1,4 @@
-﻿# Kiro prompts
+# Kiro prompts
 
 Each numbered file is one Kiro session and one pull request. They follow the revised [architecture](../ARCHITECTURE.md) and replace the open tasks of `.kiro/specs/platform-v1/tasks.md`.
 
@@ -27,7 +27,7 @@ The screens are designed already: [`docs/design/`](../design/README.md). Look at
 | [x] | [01 One spec system](01-one-spec-system.md) | `run` results show up in `status` and `spec list` | – |
 | [x] | [02 Remove the old pipeline](02-remove-old-pipeline.md) | about 1,500 fewer lines, one way to do each thing | 01 |
 | [x] | [02b Only legacy languages](02b-legacy-only.md) | Python removed, JCL added, CI tests the real parsers | 02 |
-| [ ] | [02c Languages as plug-ins](02c-language-plugins.md) | a language is one folder; the core never changes for it | 02b |
+| [x] | [02c Languages as plug-ins](02c-language-plugins.md) | a language is one folder; the core never changes for it | 02b |
 | [ ] | [03 Workflow events](03-workflow-events.md) | the multi-agent run reports live what it does | 02c |
 | [ ] | [04 Session engine](04-session-engine.md) | commands in, events out, no UI yet | 03 |
 | [ ] | [05 Terminal session](05-terminal-session.md) | `legacy-alchemy` opens an interactive session | 04 |

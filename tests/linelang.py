@@ -21,7 +21,6 @@ from __future__ import annotations
 from pathlib import PurePosixPath
 from typing import ClassVar
 
-from legacy_alchemy.graph import resolver
 from legacy_alchemy.graph.resolver.index import Index
 from legacy_alchemy.graph.resolver.strategy import (
     StrategyResult,
@@ -138,8 +137,8 @@ class LineLangStrategy:
 
 
 def register_line_language(registry: ParserRegistry | None = None) -> None:
-    """Add the test language to *registry* and to the resolver (once per process)."""
-    (registry or default_registry()).add(LineLangParser)
-    if not any(isinstance(s, LineLangStrategy) for s in resolver.STRATEGIES):
-        resolver.STRATEGIES = (*resolver.STRATEGIES, LineLangStrategy())
-        resolver.resolve.__defaults__ = (resolver.STRATEGIES,)
+    """Add the test language's parser and resolver to *registry* (default: the
+    process-wide one), once."""
+    reg = registry or default_registry()
+    if reg.get_parser(LANGUAGE) is None:
+        reg.add(LineLangParser(), LineLangStrategy())

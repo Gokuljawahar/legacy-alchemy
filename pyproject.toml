@@ -45,12 +45,14 @@ legacy-alchemy-mcp = "legacy_alchemy.mcp_server:serve"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/legacy_alchemy"]
+# language.toml and query.scm are package data; fixtures are for the tests only
+exclude = ["src/legacy_alchemy/languages/*/fixtures"]
 
 [tool.ruff]
 src = ["src"]
 line-length = 88
 # Fixtures are inputs for parsers: deliberately odd or broken code, never reformatted.
-extend-exclude = ["tests/fixtures", "tests/parsers/fixtures"]
+extend-exclude = ["tests/fixtures", "tests/parsers/fixtures", "src/legacy_alchemy/languages/*/fixtures"]
 
 [tool.ruff.lint]
 select = ["B", "C4", "E", "F", "I", "UP"]

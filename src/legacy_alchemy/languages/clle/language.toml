@@ -1,0 +1,13 @@
+# CL / CLLE (IBM i control language). Read by legacy_alchemy.languages; see the add-language skill.
+label = "CL / CLLE (IBM i control language)"
+family = "ibm_i"
+extensions = [".clle", ".clp", ".cl"]
+status = "experimental"
+notes = "14.3% lines in error on SJLennon (46 members)."
+
+[grammar]
+id = "clle"
+repo = "https://github.com/barrettotte/treesitter-ibmi.git"
+commit = "141c2ea8f43e9ab68e4d1fe593afec9e4f971564"
+path = "grammars/cl"
+license = "MIT"

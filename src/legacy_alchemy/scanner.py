@@ -1,4 +1,5 @@
-"""Reading source files: `.legacyignore`, decoding and language detection.
+"""Reading source files: `.legacyignore`, decoding, and file kinds that are
+not a plug-in language.
 
 Walking and parsing live in `parsers/project.py`; this module holds the
 helpers they and the source readers share.
@@ -6,26 +7,19 @@ helpers they and the source readers share.
 - `.legacyignore` uses pathspec gitignore semantics.
 - `decode_source` handles UTF-8 and UTF-16 byte order marks (PowerBuilder
   exports), then UTF-8, then Windows-1252.
-- When several catalog languages share an extension, the first whose
-  ``content_pattern`` matches the start of the file wins.
 """
 
 from __future__ import annotations
 
 import codecs
-import re
-from functools import cache
 from pathlib import Path
 from typing import Any
 
 import pathspec
 
-from legacy_alchemy import grammars
-
 IGNORE_FILE = ".legacyignore"
 
-# Languages outside the catalog. Python is parsed with ``ast``; the others are
-# inventoried (counted, hashed) but not parsed.
+# Other languages: inventoried (counted, hashed) but not parsed.
 EXTRA_LANGUAGES: dict[str, str] = {
     ".js": "javascript",
     ".ts": "typescript",
@@ -41,32 +35,12 @@ EXTRA_LANGUAGES: dict[str, str] = {
     ".vb": "vb",
 }
 
-_HEAD_BYTES = 4096
-
-
-@cache
-def _content_patterns() -> dict[str, re.Pattern[str]]:
-    return {
-        lid: re.compile(spec.content_pattern)
-        for lid, spec in grammars.catalog().languages.items()
-        if spec.content_pattern
-    }
-
-
-def detect_language(path: Path, head: str) -> str | None:
-    """Language id for *path* (``head`` = first few KB of its text), or None."""
-    candidates = grammars.catalog().by_extension().get(path.suffix.lower(), [])
-    if len(candidates) > 1:
-        patterns = _content_patterns()
-        for lid in candidates:
-            pat = patterns.get(lid)
-            if pat is not None and pat.search(head):
-                return lid
-        unpatterned = [lid for lid in candidates if lid not in patterns]
-        return unpatterned[0] if unpatterned else candidates[0]
-    if candidates:
-        return candidates[0]
-    return EXTRA_LANGUAGES.get(path.suffix.lower())
+#: Suffixes of languages that are not legacy languages. Their files are not
+#: indexed, and `index` says so.
+NOT_LEGACY: dict[str, str] = {
+    ".py": "Python",
+    ".pyw": "Python",
+}
 
 
 def decode_source(data: bytes) -> str:

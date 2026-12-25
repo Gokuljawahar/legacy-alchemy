@@ -20,7 +20,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-RESOLVER = ROOT / "src" / "legacy_alchemy" / "graph" / "resolver"
 
 
 @dataclass(frozen=True)
@@ -56,39 +55,44 @@ MUTATIONS = [
     # -- COBOL (task 7) ------------------------------------------------------
     Mutation(
         "COBOL: ambiguous paragraph guessed instead of refused",
-        "cobol.py",
+        "resolver.py",
         "        if len(found) == 1:\n"
         '            return edge("CALLS", src, text, line, '
         'found[0], "exact", "perform")',
         '        if found:\n            return edge("CALLS", src, text, line, '
         'found[0], "exact", "perform")',
+        folder="src/legacy_alchemy/languages/cobol",
     ),
     Mutation(
         "COBOL: same-section rule for repeated paragraph names dropped",
-        "cobol.py",
+        "resolver.py",
         "if section is not None and len(same) == 1:",
         "if False:",
+        folder="src/legacy_alchemy/languages/cobol",
     ),
     Mutation(
         "COBOL: PERFORM may reach another program in the same file",
-        "cobol.py",
+        "resolver.py",
         "            and ancestor_of_kind(index, n, _PROGRAM) is program\n",
         "",
+        folder="src/legacy_alchemy/languages/cobol",
     ),
     Mutation(
         "COBOL: paragraph missing from a partial file reported as not found",
-        "cobol.py",
+        "resolver.py",
         'if index.files[path].status == "partial"',
         "if False",
+        folder="src/legacy_alchemy/languages/cobol",
     ),
     Mutation(
         "COBOL: ambiguous PROGRAM-ID guessed instead of refused",
-        "cobol.py",
+        "resolver.py",
         "        if len(found) == 1:\n"
         '            return edge("CALLS", src, text, line, '
         "found[0], found_label, found_reason)",
         '        if found:\n            return edge("CALLS", src, text, line, '
         "found[0], found_label, found_reason)",
+        folder="src/legacy_alchemy/languages/cobol",
     ),
     Mutation(
         "variable target: reassigned variable treated as its VALUE",
@@ -98,9 +102,10 @@ MUTATIONS = [
     ),
     Mutation(
         "COBOL: CALL through a constant variable labelled exact",
-        "cobol.py",
+        "resolver.py",
         'found.value, found.reason, "heuristic")',
         'found.value, found.reason, "exact")',
+        folder="src/legacy_alchemy/languages/cobol",
     ),
     Mutation(
         "variable target: assignment from a non-literal ignored",
@@ -118,43 +123,49 @@ MUTATIONS = [
     ),
     Mutation(
         "COBOL: ambiguous copybook guessed instead of refused",
-        "cobol.py",
+        "resolver.py",
         "                if len(found) == 1:\n                    edges.append(",
         "                if found:\n                    edges.append(",
+        folder="src/legacy_alchemy/languages/cobol",
     ),
     # -- JCL ------------------------------------------------------------------
     Mutation(
         "JCL: first of several programs taken instead of refusing",
-        "jcl.py",
+        "resolver.py",
         "                    if len(found) == 1:\n",
         "                    if found:\n",
+        folder="src/legacy_alchemy/languages/jcl",
     ),
     Mutation(
         "JCL: program missing while COBOL is partial reported as not found",
-        "jcl.py",
+        "resolver.py",
         '"partial-module" if partial else "program-not-in-project"',
         '"program-not-in-project"',
+        folder="src/legacy_alchemy/languages/jcl",
     ),
     Mutation(
         "JCL: in-stream procedure not preferred over a cataloged one",
-        "jcl.py",
+        "resolver.py",
         "                    pick = here if here else found\n",
         "                    pick = found\n",
+        folder="src/legacy_alchemy/languages/jcl",
     ),
     Mutation(
         "JCL: first of several procedures taken instead of refusing",
-        "jcl.py",
+        "resolver.py",
         "                    if len(pick) == 1:\n",
         "                    if pick:\n",
+        folder="src/legacy_alchemy/languages/jcl",
     ),
     Mutation(
         "JCL: EXEC PGM may reach a procedure",
-        "jcl.py",
+        "resolver.py",
         '            elif language in self.languages and node.kind == "procedure":\n'
         "                procedures.setdefault(node.entity.name, []).append(node)\n",
         '            elif language in self.languages and node.kind == "procedure":\n'
         "                procedures.setdefault(node.entity.name, []).append(node)\n"
         "                programs.setdefault(node.entity.name, []).append(node)\n",
+        folder="src/legacy_alchemy/languages/jcl",
     ),
     Mutation(
         "parser: an end statement (JCL PEND) does not close its unit",
@@ -168,74 +179,85 @@ MUTATIONS = [
     # -- PowerBuilder (task 7) -----------------------------------------------
     Mutation(
         "PB: ambiguous object name guessed instead of refused",
-        "powerbuilder.py",
+        "resolver.py",
         "        if len(found) == 1:\n            return edge(k, src, text, line, "
         'found[0], "exact", reason)',
         "        if found:\n            return edge(k, src, text, line, "
         'found[0], "exact", reason)',
+        folder="src/legacy_alchemy/languages/powerbuilder",
     ),
     Mutation(
         "PB: super:: also searches the caller's own object",
-        "powerbuilder.py",
+        "resolver.py",
         "ancestors = self._chain(owner)[1:]",
         "ancestors = self._chain(owner)",
+        folder="src/legacy_alchemy/languages/powerbuilder",
     ),
     Mutation(
         "PB: event found by name only, labelled exact",
-        "powerbuilder.py",
+        "resolver.py",
         '"CALLS", src, text, line, found, "heuristic", "event-by-name"',
         '"CALLS", src, text, line, found, "exact", "event-by-name"',
+        folder="src/legacy_alchemy/languages/powerbuilder",
     ),
     Mutation(
         "PB: redefinition in a descendant ignored",
-        "powerbuilder.py",
+        "resolver.py",
         "            if self._overridden(found, text, kinds):",
         "            if False:",
+        folder="src/legacy_alchemy/languages/powerbuilder",
     ),
     Mutation(
         "PB: `parent` outside a control taken as the object",
-        "powerbuilder.py",
+        "resolver.py",
         'return obj if owner is not None and owner.kind == "control" else None',
         "return obj",
+        folder="src/legacy_alchemy/languages/powerbuilder",
     ),
     Mutation(
         "PB: receiver of unknown type guessed as the object",
-        "powerbuilder.py",
+        "resolver.py",
         "            if len(controls) == 1:\n                return controls[0]\n"
         "        return None",
         "            if len(controls) == 1:\n                return controls[0]\n"
         "        return obj",
+        folder="src/legacy_alchemy/languages/powerbuilder",
     ),
     # -- PowerBuilder overloads -------------------------------------------------
     Mutation(
         "PB: first of several fitting overloads taken instead of refusing",
-        "powerbuilder.py",
+        "resolver.py",
         "            if len(fit) == 1:\n",
         "            if fit:\n",
+        folder="src/legacy_alchemy/languages/powerbuilder",
     ),
     Mutation(
         "PB: parameter count ignored when choosing an overload",
-        "powerbuilder.py",
+        "resolver.py",
         "                or len(n.entity.parameters) == arg_count\n",
         "                or True\n",
+        folder="src/legacy_alchemy/languages/powerbuilder",
     ),
     Mutation(
         "PB: an overload in a descendant treated as an override",
-        "powerbuilder.py",
+        "resolver.py",
         "if params is None or theirs is None or theirs == params:",
         "if True:",
+        folder="src/legacy_alchemy/languages/powerbuilder",
     ),
     Mutation(
         "PB: a call without the Event keyword allowed to reach an event",
-        "powerbuilder.py",
+        "resolver.py",
         "            kinds = _FUNCTIONS\n",
         "            kinds = _MEMBERS\n",
+        folder="src/legacy_alchemy/languages/powerbuilder",
     ),
     Mutation(
         "PB: an event call chooses among events like an overload",
-        "powerbuilder.py",
+        "resolver.py",
         "        if kinds == _EVENTS:\n",
         "        if False:\n",
+        folder="src/legacy_alchemy/languages/powerbuilder",
     ),
     Mutation(
         "PB parser: an on X.create block left in the unit around it, not in X",

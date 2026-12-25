@@ -57,23 +57,23 @@ Options:
 
 Commands:
   build  Fetch and compile grammars.
-  list   Show every catalog language, its grammar and whether it is built.
+  list   Show every language, its grammar and whether it is built.
 
 === legacy-alchemy grammars build
 Usage: main grammars build [OPTIONS] [NAMES]...
 
-  Fetch and compile grammars. NAMES are grammar or language ids (e.g.
-  powerscript, powerbuilder, cobol).
+  Fetch and compile grammars. NAMES are language or grammar ids (e.g. cobol,
+  powerbuilder, powerscript).
 
 Options:
-  --all        Build every grammar in the catalog.
+  --all        Build every language's grammar.
   -f, --force  Rebuild even if already built.
   --help       Show this message and exit.
 
 === legacy-alchemy grammars list
 Usage: main grammars list [OPTIONS]
 
-  Show every catalog language, its grammar and whether it is built.
+  Show every language, its grammar and whether it is built.
 
 Options:
   --help  Show this message and exit.

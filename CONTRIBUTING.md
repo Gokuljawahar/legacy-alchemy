@@ -88,9 +88,7 @@ UPDATE_SNAPSHOTS=1 pytest tests/test_snapshots.py tests/test_expected_output.py 
 
 ## Add a language
 
-Follow [the add-language procedure](.agents/skills/add-language/SKILL.md). It is written for people as well as agents.
-
-The catalog lists only the languages in tiers 1 to 3 of section 1 of [the architecture](docs/ARCHITECTURE.md). For any other legacy language, start with [docs/LANGUAGES.md](docs/LANGUAGES.md): it lists the grammars, licences and error rates found so far. Python, Java and C# are not legacy languages and are not parsed.
+A language is one folder in `src/legacy_alchemy/languages/`. Follow [the add-language procedure](.agents/skills/add-language/SKILL.md); it is written for people as well as agents. For a language without a folder, start with [docs/LANGUAGES.md](docs/LANGUAGES.md).
 
 ## Licence and samples
 

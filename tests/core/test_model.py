@@ -12,6 +12,7 @@ from legacy_alchemy.parsers import base
 
 CORE = Path(m.__file__).parent
 FIXTURES = Path(__file__).parents[1] / "parsers" / "fixtures"
+LANGUAGES = Path(__file__).parents[2] / "src" / "legacy_alchemy" / "languages"
 
 
 def roundtrip(pf: m.ParsedFile) -> m.ParsedFile:
@@ -185,8 +186,10 @@ def test_new_fields_at_their_default_are_not_serialised() -> None:
     assert d["diagnostics"][0] == {"path": "a.py", "line": 1, "message": "bad"}
 
 
-def test_committed_python_expected_files_load_and_reserialise_identically() -> None:
-    files = sorted(FIXTURES.rglob("*.expected.json"))
+def test_committed_expected_files_load_and_reserialise_identically() -> None:
+    files = sorted(FIXTURES.rglob("*.expected.json")) + sorted(
+        LANGUAGES.glob("*/fixtures/*.expected.json")
+    )
     assert files
     for path in files:
         data = json.loads(path.read_text(encoding="utf-8"))

@@ -16,8 +16,6 @@ anywhere in the project.
 
 from __future__ import annotations
 
-from typing import ClassVar
-
 from legacy_alchemy.graph.resolver.index import Index
 from legacy_alchemy.graph.resolver.model import Edge, Node
 from legacy_alchemy.graph.resolver.strategy import (
@@ -34,8 +32,8 @@ def _ids(nodes: list[Node]) -> tuple[str, ...]:
     return tuple(sorted(n.node_id for n in nodes))
 
 
-class JclStrategy:
-    languages: ClassVar[tuple[str, ...]] = ("jcl",)
+class Resolver:
+    languages: tuple[str, ...] = ()  # set by legacy_alchemy.languages
 
     def resolve(self, index: Index) -> StrategyResult:
         programs: dict[str, list[Node]] = {}

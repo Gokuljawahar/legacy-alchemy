@@ -1,0 +1,12 @@
+# Oracle PL/SQL. Read by legacy_alchemy.languages; see the add-language skill.
+label = "Oracle PL/SQL"
+family = "database"
+extensions = [".pks", ".pkb", ".pck", ".pls", ".plb", ".tps", ".tpb", ".fnc", ".trg", ".sql", ".ddl"]
+status = "experimental"
+notes = "4.8% lines in error on utPLSQL + oracle db-sample-schemas (300 files)."
+
+[grammar]
+id = "plsql"
+repo = "https://github.com/njank/tree-sitter-plsql.git"
+commit = "07c7accfd5fb8c58f00abd61dd6b8141376ba6be"
+license = "MIT"

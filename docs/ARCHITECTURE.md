@@ -36,7 +36,7 @@ A language is listed in the product only when it works. A tier 3 language is not
 3. The user is in control: stage, cost and impact are visible before and during the work (section 9).
 4. Several agents work in parallel, and any supported agent can be used.
 5. Existing, tested tools are used wherever they fit (section 12).
-6. Adding a language takes a catalog entry, a query file and fixtures.
+6. Adding a language takes one folder: settings, a query file and fixtures.
 7. A run can stop at any point and resume, including with a different agent.
 8. A human approves specs, design and tasks. Agents cannot approve their own work.
 
@@ -162,7 +162,7 @@ src/legacy_alchemy/
 
 plug-in folder:  languages/cobol/     language.toml  query.scm  resolver.py
                  languages/plsql/     language.toml  query.scm
-                 replaces catalog.toml, queries/ and graph/resolver/<language>.py
+                 (as built, prompt 02c; a language's fixtures/ are in the folder too)
 
 removed:         agents/orchestrator.py  agents/archaeologist.py  agents/spec_writer.py
                  agents/lenses.py (the Markdown lenses stay)  store/progress.py
@@ -230,12 +230,14 @@ As built (task 7): `graph/resolver/strategy.py` defines `ResolverStrategy`; `pyt
 
 ### Adding a language
 
-1. Catalog entry: extensions, grammar repository pinned to a commit, licence, case sensitivity.
-2. `queries/<language>.scm` using the documented capture names.
-3. Fixtures with `expected.json`. The conformance suite picks them up.
-4. Optional resolver strategy.
+As built (prompt 02c): a language is one folder, `languages/<id>/` or in another package.
 
-External packages can register through the `legacy_alchemy.parsers` entry point. **Grammar distribution.** Users should never compile a grammar. CI builds the pinned commits for each platform and publishes them as wheels, for example `legacy-alchemy-grammars-cobol`, installed with `pip install legacy-alchemy[cobol]`. Local builds stay available for contributors and unlisted platforms. Each wheel includes the grammar's licence.
+1. `language.toml`: label, extensions, case sensitivity, status, and the grammar repository pinned to a commit with its licence.
+2. `query.scm` using the documented capture names.
+3. `fixtures/` with `expected.json`. The contract suite picks them up.
+4. Optional `resolver.py` with a class `Resolver`.
+
+`legacy_alchemy.languages.find_languages()` finds them all; other packages add folders through the `legacy_alchemy.languages` entry point group. A folder that cannot be read is skipped with its reason, and the others still work. A parser's version includes a hash of its `language.toml` and `query.scm`, so changing either parses the files again. **Grammar distribution.** Users should never compile a grammar. CI builds the pinned commits for each platform and publishes them as wheels, for example `legacy-alchemy-grammars-cobol`, installed with `pip install legacy-alchemy[cobol]`. Local builds stay available for contributors and unlisted platforms. Each wheel includes the grammar's licence.
 
 Maturity is measured, not declared:
 

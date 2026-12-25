@@ -1,0 +1,7 @@
+# COBOL copybook. Read by legacy_alchemy.languages; see the add-language skill.
+label = "COBOL copybook"
+family = "mainframe"
+extensions = [".cpy", ".copy", ".cblcpy"]
+status = "experimental"
+notes = "Indexed as COPY targets; record layouts are read through the including program."
+included_only = true

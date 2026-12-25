@@ -166,6 +166,9 @@ def index_cmd(source: Path | None, force: bool) -> None:
         partial = graph.partial_files()
     console.print()
     console.print(f"  Indexed {root}")
+    from legacy_alchemy.languages import find_languages
+
+    _print_language_errors(find_languages().errors)
     if not stats["files"]:
         console.print("  [yellow]No supported source files found.[/]")
         _print_not_legacy(report.not_legacy)
@@ -374,10 +377,11 @@ def grammars_group() -> None:
 
 @grammars_group.command(name="list")
 def grammars_list() -> None:
-    """Show every catalog language, its grammar and whether it is built."""
+    """Show every language, its grammar and whether it is built."""
     from legacy_alchemy import grammars
+    from legacy_alchemy.languages import find_languages
 
-    cat = grammars.catalog()
+    found = find_languages()
     table = Table(show_header=True, header_style="bold cyan", title="Languages")
     table.add_column("Language")
     table.add_column("Extensions", max_width=34)
@@ -385,65 +389,59 @@ def grammars_list() -> None:
     table.add_column("Query")
     table.add_column("Built")
     table.add_column("Status")
-    for lang in cat.languages.values():
+    for lang in found.languages.values():
         built = "—"
         if lang.grammar:
             built = (
-                "[green]yes[/]"
-                if grammars.is_built(cat.grammars[lang.grammar])
-                else "[yellow]no[/]"
-            )
-        query = "—"
-        if lang.query:
-            query = (
-                "[green]yes[/]"
-                if (grammars.QUERIES_DIR / lang.query).exists()
-                else "[red]missing[/]"
+                "[green]yes[/]" if grammars.is_built(lang.grammar) else "[yellow]no[/]"
             )
         table.add_row(
             lang.label,
             " ".join(lang.extensions),
-            lang.grammar or "—",
-            query,
+            lang.grammar.id if lang.grammar else "—",
+            "[green]yes[/]" if lang.query else "—",
             built,
             lang.status,
         )
-    for u in cat.unsupported.values():
-        table.add_row(
-            f"[dim]{u.label}[/]",
-            " ".join(u.extensions),
-            "—",
-            "—",
-            "—",
-            "[dim]not parsed[/]",
-        )
     console.print()
     console.print(table)
+    _print_language_errors(found.errors)
     console.print(f"\n  [dim]Cache:[/] {grammars.home() / 'grammars'}\n")
+
+
+def _print_language_errors(errors: dict[str, str]) -> None:
+    for where, why in errors.items():
+        console.print(f"  [yellow]Language skipped:[/] {where}: {why}")
 
 
 @grammars_group.command(name="build")
 @click.argument("names", nargs=-1)
 @click.option(
-    "--all", "build_all", is_flag=True, help="Build every grammar in the catalog."
+    "--all", "build_all", is_flag=True, help="Build every language's grammar."
 )
 @click.option("--force", "-f", is_flag=True, help="Rebuild even if already built.")
 def grammars_build(names: tuple[str, ...], build_all: bool, force: bool) -> None:
-    """Fetch and compile grammars. NAMES are grammar or language ids
-    (e.g. powerscript, powerbuilder, cobol)."""
+    """Fetch and compile grammars. NAMES are language or grammar ids
+    (e.g. cobol, powerbuilder, powerscript)."""
     from legacy_alchemy import grammars
+    from legacy_alchemy.languages import find_languages
 
-    cat = grammars.catalog()
+    specs = {
+        lang.grammar.id: lang.grammar
+        for lang in find_languages().languages.values()
+        if lang.grammar
+    }
+    by_language = {
+        lang.id: lang.grammar.id
+        for lang in find_languages().languages.values()
+        if lang.grammar
+    }
     if build_all:
-        ids = list(cat.grammars)
+        ids = list(specs)
     else:
         ids = []
         for n in names:
-            gid = (
-                n
-                if n in cat.grammars
-                else (cat.languages[n].grammar if n in cat.languages else None)
-            )
+            gid = n if n in specs else by_language.get(n)
             if not gid:
                 console.print(f"[red]Unknown grammar or language:[/] {n}")
                 sys.exit(1)
@@ -455,9 +453,10 @@ def grammars_build(names: tuple[str, ...], build_all: bool, force: bool) -> None
             "See [bold cyan]legacy-alchemy grammars list[/]."
         )
         sys.exit(1)
-
     results = grammars.build_many(
-        ids, force=force, log=lambda m: console.print(f"  [dim]{m}[/]")
+        [specs[g] for g in ids],
+        force=force,
+        log=lambda m: console.print(f"  [dim]{m}[/]"),
     )
     failed = {g: r for g, r in results.items() if r != "ok"}
     for gid in ids:

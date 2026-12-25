@@ -37,7 +37,6 @@ COPY M resolves to a copybook file whose name without suffix is M.
 from __future__ import annotations
 
 from pathlib import PurePosixPath
-from typing import ClassVar
 
 from legacy_alchemy.core.model import CallSite, ValueBinding
 from legacy_alchemy.graph.resolver.index import Index
@@ -60,8 +59,8 @@ def _ids(nodes: list[Node]) -> tuple[str, ...]:
     return tuple(sorted(n.node_id for n in nodes))
 
 
-class CobolStrategy:
-    languages: ClassVar[tuple[str, ...]] = ("cobol",)
+class Resolver:
+    languages: tuple[str, ...] = ()  # set by legacy_alchemy.languages
 
     def resolve(self, index: Index) -> StrategyResult:
         files = [
