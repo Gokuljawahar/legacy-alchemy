@@ -158,12 +158,17 @@ class SpecViews:
         return hits[0] if len(hits) == 1 else None
 
     def search(self, text: str, limit: int = 20) -> list[dict[str, str]]:
-        """Units whose name contains *text*, then current specs whose purpose
-        or rule statements do. Case does not matter."""
-        hits = [
+        """Units whose name contains *text*, then what `search_specs` finds."""
+        units = [
             {"kind": u.kind, "where": u.location, "match": u.qualified_name}
             for u in self.graph.find_units(text, limit=limit)
         ]
+        return (units + self.search_specs(text))[:limit]
+
+    def search_specs(self, text: str) -> list[dict[str, str]]:
+        """Current specs whose purpose or rule statements contain *text*. Case
+        does not matter."""
+        hits = []
         needle = text.lower()
         for path in modules(self.graph):
             spec = self.current(path)
@@ -179,7 +184,7 @@ class SpecViews:
                     hits.append(
                         {"kind": "rule", "where": where, "match": r["statement"]}
                     )
-        return hits[:limit]
+        return hits
 
     def render(self, spec: SpecRow) -> str:
         """The spec as Markdown: every rule with its id, statement,

@@ -1,7 +1,8 @@
 """Dependency rules between layers (ARCHITECTURE.md section 3).
 
     interfaces (cli, mcp_server, install, init)
-        -> workflow -> services -> adapters (parsers, graph, store, cypher ...)
+        -> session -> workflow -> services
+            -> adapters (parsers, graph, store, cypher ...)
             -> core
 
 A module may import its own layer and the layers below it, never above. `core`
@@ -28,11 +29,12 @@ LAYERS = {
     "contracts": 1,  # Pydantic models; core stays standard library only
     "services": 2,
     "workflow": 3,  # runners and the LangGraph workflow
-    "cli": 4,
-    "mcp_server": 4,
-    "install": 4,
-    "init": 4,
-    "__init__": 4,
+    "session": 4,  # the engine; knows no screen
+    "cli": 5,
+    "mcp_server": 5,
+    "install": 5,
+    "init": 5,
+    "__init__": 5,
 }
 
 
@@ -80,6 +82,14 @@ def test_core_never_imports_contracts() -> None:
         if _layer_of(target) == "contracts"
     ]
     assert offenders == []
+
+
+def test_the_session_knows_no_screen() -> None:
+    """The terminal, scripts and tests share it (docs/kiro, prompt 04)."""
+    for path in sorted((SRC / "session").rglob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        for screen in ("textual", "rich", "click"):
+            assert f"import {screen}" not in text and f"from {screen}" not in text
 
 
 def test_no_module_imports_a_higher_layer() -> None:

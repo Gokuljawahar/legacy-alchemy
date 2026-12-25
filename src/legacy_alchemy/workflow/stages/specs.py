@@ -71,7 +71,7 @@ from legacy_alchemy.contracts.specs import (
 )
 from legacy_alchemy.services import specs as spec_views
 from legacy_alchemy.services.indexing import index_project
-from legacy_alchemy.services.query import STATE_DB, QueryService, load_query
+from legacy_alchemy.services.query import STATE_DB, NoIndex, QueryService, load_query
 from legacy_alchemy.store import Store, open_store
 from legacy_alchemy.store.checkpoints import (
     CallBudget,
@@ -155,6 +155,9 @@ class Options:
     #: tests only: called after a spec is saved and committed, before the
     #: checkpoint (to kill the process exactly there)
     after_save: Callable[[str, int], None] | None = None
+    #: only modules under this path, and what they depend on ("": all). For a
+    #: new run; one that goes on keeps the modules it started with
+    path: str = ""
     #: told what happens as it happens, from several threads at once
     on_event: OnEvent | None = None
 
@@ -182,7 +185,7 @@ def _new_progress(**over: Any) -> dict[str, Any]:
 def _source_root(store: Store, legacy_dir: Path) -> Path:
     project = store.projects.get_by_root(str(legacy_dir.parent.resolve()))
     if project is None:
-        raise RuntimeError("the project has not been analyzed yet")
+        raise NoIndex("the project has not been analyzed yet")
     return Path(project.source_root or project.root_path)
 
 
@@ -227,26 +230,112 @@ def _carried(
     return _new_progress(feedback=list(carry))
 
 
+def _index(options: Options) -> None:
+    store = open_store(options.legacy_dir / STATE_DB, backup=False)
+    try:
+        root = _source_root(store, options.legacy_dir)
+        index_project(store, root, project_root=options.legacy_dir.parent)
+    finally:
+        store.close()
+
+
+def _select(options: Options, graph: QueryService) -> tuple[Any, list[str]]:
+    """(the file graph of the modules a run takes, those of them that only
+    came along because another one depends on them)."""
+    import networkx as nx
+
+    mods = spec_views.modules(graph)
+    fg = graph.file_graph().subgraph(mods).copy()
+    fg.add_nodes_from(mods)
+    if not options.path:
+        return fg, []
+    given = options.path.replace("\\", "/").strip("/")
+    names = {given}
+    # typed from the project folder, while modules start at the source folder
+    full = (options.legacy_dir.parent / given).resolve()
+    if full.is_relative_to(graph.source_root.resolve()):
+        names.add(full.relative_to(graph.source_root.resolve()).as_posix())
+    if "." in names:
+        return fg, []
+    named = {m for m in mods if any(m == n or m.startswith(f"{n}/") for n in names)}
+    needed = {d for m in named for d in nx.descendants(fg, m)} - named
+    return fg.subgraph(named | needed).copy(), sorted(needed)
+
+
+@dataclass(frozen=True)
+class Preview:
+    """What a new run would take. No agent runs for it."""
+
+    modules: tuple[str, ...]
+    #: of these, the ones no one asked for but others depend on
+    added: tuple[str, ...]
+    #: of these, the ones without a current spec
+    todo: tuple[str, ...]
+    #: of these, the ones with a current spec that no one approved yet
+    undecided: tuple[str, ...]
+
+
+def preview(options: Options) -> Preview:
+    _index(options)
+    graph = load_query(options.legacy_dir)
+    try:
+        selected, added = _select(options, graph)
+        todo, undecided = [], []
+        for m in sorted(selected):
+            specs = graph.store.specs.for_module(graph.project_id, m)
+            done = specs and specs[-1].status in ("accepted", "approved")
+            if not (done and _is_current(graph.store, graph.source_root, specs[-1])):
+                todo.append(m)
+            elif specs[-1].status == "accepted":
+                undecided.append(m)
+        mods = tuple(sorted(selected))
+        return Preview(mods, tuple(added), tuple(todo), tuple(undecided))
+    finally:
+        graph.close()
+
+
+@dataclass(frozen=True)
+class SpecVersion:
+    spec_id: int
+    rules: int
+    #: the source is still what the spec was written from
+    current: bool
+
+
+def spec_versions(
+    options: Options, modules: Mapping[str, Mapping[str, Any]]
+) -> dict[str, SpecVersion]:
+    """The accepted specs of a run as they are now, to notice a change between
+    showing them and approving them."""
+    out = {}
+    graph = load_query(options.legacy_dir)
+    try:
+        for m, p in sorted(modules.items()):
+            if p["status"] != "accepted":
+                continue
+            spec = graph.store.specs.get(p["spec_id"])
+            if spec is not None:
+                current = _is_current(graph.store, graph.source_root, spec)
+                out[m] = SpecVersion(spec.id, len(spec.body["rules"]), current)
+    finally:
+        graph.close()
+    return out
+
+
 def _plan(options: Options) -> Callable[[SpecRunState], SpecRunState]:
     def plan(state: SpecRunState) -> SpecRunState:
         if state.get("units"):
             return {}  # resumed: the plan is in the checkpoint
         import networkx as nx
 
-        store = open_store(options.legacy_dir / STATE_DB, backup=False)
-        try:
-            root = _source_root(store, options.legacy_dir)
-            index_project(store, root, project_root=options.legacy_dir.parent)
-        finally:
-            store.close()
+        _index(options)
         graph = load_query(options.legacy_dir)
         try:
-            pid = graph.project_id
-            mods = spec_views.modules(graph)
-            fg = graph.file_graph().subgraph(mods).copy()
+            pid, root = graph.project_id, graph.source_root
+            fg, _added = _select(options, graph)
         finally:
             graph.close()
-        fg.add_nodes_from(mods)
+        mods = sorted(fg)
         blocks = nx.condensation(fg)  # a -> b: a depends on b; a cycle is a block
         members: dict[int, list[str]] = {}
         for path, block in blocks.graph["mapping"].items():
