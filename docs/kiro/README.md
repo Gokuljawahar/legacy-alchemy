@@ -14,7 +14,7 @@ Each numbered file is one Kiro session and one pull request. They follow the rev
 3. Do the "Try it yourself" part of the prompt by hand. If it does not work, do not merge.
 4. Merge, tick the box below, then start the next one.
 
-Go in order, one at a time. 02b is three pull requests.
+Go in the order of the table, one at a time. The numbers are names: 14 now comes early, because an installer helps nobody while the package is not on PyPI and the COBOL grammar takes 20 minutes to build. 02b is three pull requests. 02d does not touch the language files, so it can run next to 02c.
 
 ## What it will look like
 
@@ -28,6 +28,8 @@ The screens are designed already: [`docs/design/`](../design/README.md). Look at
 | [x] | [02 Remove the old pipeline](02-remove-old-pipeline.md) | about 1,500 fewer lines, one way to do each thing | 01 |
 | [x] | [02b Only legacy languages](02b-legacy-only.md) | Python removed, JCL added, CI tests the real parsers | 02 |
 | [x] | [02c Languages as plug-ins](02c-language-plugins.md) | a language is one folder; the core never changes for it | 02b |
+| [x] | [02d Install into any agent](02d-install-everywhere.md) | one command connects Claude Code, Codex, Antigravity, Kiro, Cursor and Copilot | – |
+| [ ] | [14 Grammars and release](14-grammars-and-release.md) | installs in minutes, first PyPI release | 02c, 02d |
 | [x] | [03 Workflow events](03-workflow-events.md) | the multi-agent run reports live what it does | 02c |
 | [x] | [04 Session engine](04-session-engine.md) | commands in, events out, no UI yet | 03 |
 | [ ] | [05 Terminal session](05-terminal-session.md) | `legacy-alchemy` opens an interactive session | 04 |
@@ -40,8 +42,7 @@ The screens are designed already: [`docs/design/`](../design/README.md). Look at
 | [ ] | [11 Design and plan](11-design-and-plan.md) | target architecture and approved tasks | 10 |
 | [ ] | [12 Migrate and verify](12-migrate-and-verify.md) | one COBOL program becomes tested Java | 11 |
 | [ ] | [13 Any agent](13-any-agent.md) | Kiro and others can also write and review specs | 07 |
-| [ ] | [14 Grammars and release](14-grammars-and-release.md) | installs in minutes, first PyPI release | 09 |
 
-After 07 you have the product you described: a session like Claude Code with several agents behind it. After 12 it modernizes code. 13 and 14 can be done any time after what they need.
+After 07 you have the product you described: a session like Claude Code with several agents behind it. After 12 it modernizes code. 13 can be done any time after what it needs.
 
 Prompts 10 to 12 are less detailed on purpose. What 09 teaches should change them, so review them first.

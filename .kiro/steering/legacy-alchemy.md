@@ -9,7 +9,7 @@ description: Legacy Alchemy is available as an MCP server in this workspace. Use
 Legacy Alchemy parses code and builds a code graph in plain Python. It never
 calls an LLM: **you write the specs**, from the context its tools return.
 
-It parses legacy languages only: COBOL with copybooks and PowerBuilder today.
+It parses legacy languages only: COBOL with copybooks, JCL and PowerBuilder today.
 Python, Java and C# are not legacy languages; `la_analyze` lists Python files
 under `not_a_legacy_language` and does not index them.
 
