@@ -200,11 +200,14 @@ def build(
     log(f"{spec.id}: compiling {', '.join(s.name for s in sources)}")
     # -Wno-error=implicit-function-declaration: some upstream scanners omit
     # <ctype.h>; clang >= 16 rejects that by default, older compilers accepted it.
+    # -mcpu=baseline: zig's default is the processor of this machine, and a
+    # library copied to an older one (a CI cache, a wheel) then crashes.
     _run(
         [
             *compiler,
             "-shared",
             "-O2",
+            "-mcpu=baseline",
             "-fPIC",
             "-w",
             "-Wno-error=implicit-function-declaration",
