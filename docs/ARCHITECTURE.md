@@ -57,7 +57,7 @@ Checked against `main` at tag `pre-architecture-reset` (2026-12-24).
 | Python as a source language | Its own parser, resolver and import rules: about 1,200 lines. Much of the test suite uses Python files as samples, partly because CI can parse nothing else. | Remove (A15). |
 | Catalog | 19 languages listed, 2 usable. | List only what works or is being worked on (section 1). |
 | Graph | SQLite answers every product read. Relate is a copy, rebuilt on demand for Cypher. | Keep (A3). Nothing depends on Relate except `la_graph_cypher`. |
-| Multi-agent | LangGraph runs Analyst and Reviewer agents in parallel, with resume and approval (`workflow/specs.py`). | Works, but hard to notice: it is reached only through `run`, and shows nothing until it ends. |
+| Multi-agent | LangGraph runs Analyst and Reviewer agents in parallel, with resume and approval (`workflow/run.py`, `workflow/stages/specs.py`). | Works, but hard to notice: it is reached only through `run`, and shows nothing until it ends. |
 | Specs | **Two systems that do not share data.** `run` saves reviewed specs in the `specs` tables. `analyze`, `status`, `spec list` and the `la_spec_*` tools use the older `agents/` pipeline: Markdown files and the `modules` table. | After a successful `run`, `spec list` prints "No specs generated yet". Remove the older one first (section 7). |
 | "Agents" without a model | `agents/orchestrator.py` and `agents/archaeologist.py` are plain Python steps named after agents. `ask` prints checklists and calls no agent. | Remove. An agent is something a model runs (section 8). |
 | Interface | 14 one-shot commands. No session, no conversation. | Section 10. |
@@ -347,7 +347,7 @@ The conversation is not a LangGraph graph: the agent program already keeps it. L
 
 ### Orchestration with LangGraph
 
-Every stage after indexing has the same shape: **plan the items, let one agent produce each, check it in code, let another agent review it, stop for the user.** Specs are the first stage. When the second one (capabilities) is built, the shared part is extracted from `workflow/specs.py`, not before: two real cases show what is really common.
+Every stage after indexing has the same shape: **plan the items, let one agent produce each, check it in code, let another agent review it, stop for the user.** Specs are the first stage. When the second one (capabilities) is built, the shared part is extracted from `workflow/stages/specs.py`, not before: two real cases show what is really common.
 
 | Stage | Item | Producer | Reviewer | Gate |
 |---|---|---|---|---|
@@ -357,7 +357,7 @@ Every stage after indexing has the same shape: **plan the items, let one agent p
 | plan | capability | Planner | code checks | approve each task |
 | migrate | approved task | Migrator | Verifier | accept the diff |
 
-**Events.** The workflow reports what happens as it happens: run started, agent started, agent finished, output rejected, review verdict, gate reached, limit reached. They are plain dataclasses in `workflow/events.py`. The screen and the log read the same events, and nothing depends on receiving them: the store and the checkpoints remain the truth.
+**Events.** The workflow reports what happens as it happens: run started, agent started, agent finished, output rejected, review verdict, gate reached, limit reached. They are plain dataclasses in `workflow/events.py`. The screen and the log read the same events, and nothing depends on receiving them: the store and the checkpoints remain the truth. As built (prompt 03): `Options.on_event` receives them, from several threads at once; an agent counts as finished only after its result is committed; a watcher that fails is logged and the run goes on. `run_specs(options, stop)` takes a stop signal that does what Ctrl+C does.
 
 The workflow is a [LangGraph](https://github.com/langchain-ai/langgraph) graph. Its steps are normal Python functions, so a step can start a coding agent and needs no API key.
 
@@ -379,7 +379,7 @@ index ─► estimate ─► [approve budget] ─► specs, wave by wave ─► 
 
 This was tested on Windows on 2026-12-22 with LangGraph 1.3.5 and stand-in agents: four parallel workers, one step failing once, and the process killed midway. The run resumed without repeating finished modules, then waited for approval.
 
-As built (task 17): `workflow/specs.py`, a graph of four steps. `plan` reads the index once: the modules, the file dependency graph condensed so a call cycle is one unit, and the waves, dependencies first. `dispatch` starts an `agent_runs` row for each ready module of the current wave, so the run id is in the checkpoint before the agent starts; a unit that depends on a module needing a human waits. `act` (one `Send` per module, `max_concurrency` = `--workers`) makes one agent call, validates it, hashes the module and every cited file on disk again, and saves the spec or review; a run that already finished is read back instead of repeated, so a kill between saving and checkpointing neither repeats the agent nor adds an attempt. `approve` pauses with `interrupt` until `legacy-alchemy approve` resumes it. Checkpoints live in `.legacy-alchemy/workflow.db` (`SqliteSaver`); `RetryPolicy` retries a busy database. Each step's writes take the write lock first (`Store.begin_write`), since in WAL mode a read-then-write transaction fails at once instead of waiting. `langgraph` is imported only when a run starts, and hosted tracing is forced off unless `LEGACY_ALCHEMY_TRACING=1`.
+As built (task 17): `workflow/stages/specs.py`, run by `workflow/run.py`, a graph of four steps. `plan` reads the index once: the modules, the file dependency graph condensed so a call cycle is one unit, and the waves, dependencies first. `dispatch` starts an `agent_runs` row for each ready module of the current wave, so the run id is in the checkpoint before the agent starts; a unit that depends on a module needing a human waits. `act` (one `Send` per module, `max_concurrency` = `--workers`) makes one agent call, validates it, hashes the module and every cited file on disk again, and saves the spec or review; a run that already finished is read back instead of repeated, so a kill between saving and checkpointing neither repeats the agent nor adds an attempt. `approve` pauses with `interrupt` until `legacy-alchemy approve` resumes it. Checkpoints live in `.legacy-alchemy/workflow.db` (`SqliteSaver`); `RetryPolicy` retries a busy database. Each step's writes take the write lock first (`Store.begin_write`), since in WAL mode a read-then-write transaction fails at once instead of waiting. `langgraph` is imported only when a run starts, and hosted tracing is forced off unless `LEGACY_ALCHEMY_TRACING=1`.
 
 As built (review of tasks 16 and 17): `run` and `approve` hold `.legacy-alchemy/workflow.lock`, an OS file lock (`msvcrt` or `fcntl`) that is released when the process dies, so a second process exits with a message instead of calling the same agent again. Each plan is its own LangGraph thread (`specs-1`, `specs-2`, ...). A `run` after an approval re-indexes and plans again: a spec that is accepted or approved and still matches the module and every cited file is kept without a call, a changed spec is marked `stale` and redone, needs-human modules are tried again, and a module rejected at approval is redone with the rejection reason as feedback. `approve` hashes each module and its cited files again and marks changed specs `stale` instead of approving them; with nothing waiting it exits 1 and starts nothing. A Reviewer timeout or error repeats only the review. A missing source file sends that module to a human and the others go on. Every call, including a failed one, gets a `run_costs` row with the usage it reported, otherwise NULL. `--max-calls N` caps agent calls for the whole plan. The count and the limit are in `workflow.db` beside the run's checkpoints (`store/checkpoints.py`, table `la_call_budget`); a call is counted and committed before its agent starts, so a call whose process is killed counts. At the limit the run pauses with an `interrupt`; a plain `run` keeps the saved limit and makes no call, and only a higher `--max-calls` continues. Ctrl+C stops the running agents through `Runner.stop` (they are in their own process group and do not get Ctrl+C), starts no new one, and leaves the stopped calls for the next `run`; the graph runs in a worker thread so that Ctrl+C reaches the main thread at once on Windows too. A spec counts as current only when the module and every file the Analyst was given, cited or not, hash as they did. Worst case per module: 2 retries after a source change + 2 invalid outputs + 1 rejected review + 2 saved specs + the final call = 8 calls (`MAX_CALLS_PER_MODULE`).
 
@@ -497,24 +497,22 @@ Rules:
 
 For CI and scripts only, each a thin call into the same engine: `init`, `index` (`analyze` stays as an alias), `run`, `approve`, `status`, `spec list|show|export`, `search`, `grammars`, `install`. Read commands accept `--json`. New features go to the session first and get a command only when a script needs one.
 
-### Host adapters
+### Installing into a coding agent
 
-```python
-class HostAdapter(Protocol):
-    name: str
-    def detect(self, workspace: Path) -> bool: ...
-    def plan(self, workspace: Path, scope: Scope) -> list[FileChange]: ...
-```
+`legacy-alchemy install` connects the coding agents of a project to our MCP server and gives them instructions. The agents differ only in data (which file, which format, which folder), so each is an entry in `resources/agents.toml` and there is no adapter class.
 
-Adapters only **describe** changes. One shared writer applies them: merge JSON, back up the file, never discard a file it cannot parse, support `--dry-run`, and record what it wrote so that `uninstall` removes only that.
+The changes are planned first and written after: every file is read and checked, then shown, then written with a backup. A file that cannot be parsed stops everything. `--dry-run` shows the plan. `uninstall` finds our server entry by its name and our instructions by their content, so no record of what was written is needed; a file the user edited is kept.
 
-| Host | MCP configuration | Instructions | Format checked |
-|---|---|---|---|
-| Kiro | `.kiro/settings/mcp.json` | `.kiro/steering/*.md` | yes |
-| Claude Code | `.mcp.json` | skill or `CLAUDE.md` section | MCP path only |
-| VS Code Copilot | `.mcp.json` | `AGENTS.md` | MCP path only |
-| Cursor, Codex | to confirm against current docs | to confirm | **no** |
-| Generic | printed snippet | `AGENTS.md` section | – |
+| Agent | MCP configuration | Instructions |
+|---|---|---|
+| Claude Code | `.mcp.json` | `.claude/skills/` |
+| Codex | `.codex/config.toml` | `.agents/skills/` |
+| Antigravity | `.agents/mcp_config.json` | `.agents/skills/` |
+| Kiro | `.kiro/settings/mcp.json` | `.kiro/steering/*.md` |
+| Cursor | `.cursor/mcp.json` | `.agents/skills/` |
+| GitHub Copilot | `.mcp.json` | `.github/skills/` |
+
+Formats checked on 2026-12-25 (`docs/kiro/02d-install-everywhere.md`). The files belong to the project, so the desktop app and the command-line program of an agent read the same ones.
 
 Prompts are written once in `resources/agents/` and rendered per host. Configuration refers to a command on `PATH` or `uvx`, never to an absolute virtual-environment path, so it can be committed. Deviation (task 4): `install --absolute-path` opts in to this environment's absolute server path, for users who cannot put `legacy-alchemy-mcp` on `PATH`; `install` warns when the command is not on `PATH`.
 
@@ -545,7 +543,7 @@ The existing `la_` tools remain. New: `la_graph_callers`, `la_graph_callees`, `l
 
 **Compatibility.** Python 3.11+, on Linux, macOS and Windows. All file access states UTF-8 explicitly; legacy source is decoded by detection, with EBCDIC configured explicitly.
 
-**Testing.** Unit tests for core, conformance per language, contract tests per tool and host adapter, snapshots of the CLI and MCP surface, crash and resume tests for the workflow, and one end-to-end scenario with a fake agent so that CI needs no model.
+**Testing.** Unit tests for core, conformance per language, contract tests per tool, an install and uninstall test per coding agent, snapshots of the CLI and MCP surface, crash and resume tests for the workflow, and one end-to-end scenario with a fake agent so that CI needs no model.
 
 ## 12. Reuse before building
 
@@ -559,7 +557,7 @@ Rule: **write only what is specific to understanding and migrating legacy code.*
 | Tables and columns in SQL | **sqlglot** | in use since task 14 for embedded SELECT and INSERT text (`parsers/query_driven.sql_tables`). Host variables such as `:WS-ID` are rewritten first and `SELECT ... INTO` targets removed; a statement it cannot read gives a warning and no tables. COBOL `EXEC SQL` tables still come from the grammar |
 | Parsing | **tree-sitter** | in use |
 | Ready-made grammars | **tree-sitter-language-pack** (MIT, prebuilt wheels), per language | Checked 2026-12-24 at 426 grammars: it has `abl`, `ada`, `cfml`, `fortran` and `pascal`. It has no PowerBuilder, PL/SQL, VB6, RPG or JCL (`vb` is VB.NET). Its COBOL grammar failed on a CICS and SQL sample that ours parsed, so COBOL keeps ours |
-| Talking to coding agents | **Agent Client Protocol**, with its Python SDK `agent-client-protocol` (Apache-2.0) | An open protocol for driving coding agents: sessions, streamed answers, MCP servers, permission requests. Kiro CLI, Gemini CLI and Copilot CLI speak it themselves; Codex and Claude have adapters. One client instead of one runner per agent (A16). To be proven in prompt 07 |
+| Talking to coding agents | **Agent Client Protocol**, with its Python SDK `agent-client-protocol` (Apache-2.0) | An open protocol for driving coding agents: sessions, streamed answers, MCP servers, permission requests. Kiro CLI, Gemini CLI, Copilot CLI and Antigravity CLI (`agy acp`) speak it themselves; Codex and Claude have adapters. One client instead of one runner per agent (A16). To be proven in prompt 07 |
 | Isolating parallel changes | **git worktrees** | built into git |
 | Interactive session | **Textual** | MIT, by the authors of Rich, supports Windows, has a test driver (`run_test`) and streaming Markdown. Checked 2026-12-24: 8.2.8 needs `rich>=14.2`, and we use 15.0 |
 | A ready-made agent terminal | not **Toad** | It is what we want to look like (Textual and ACP, by the author of Textual), but it is AGPL-3.0, needs Python 3.14 and does not run on Windows without WSL. Learn from its design; copy no code, since we are MIT |
@@ -598,7 +596,7 @@ COBOL proves the quality, because public samples exist. PowerBuilder is where th
 | A4 | **LangGraph runs the workflow. Replaces the custom work queue** | parallel steps, retries, checkpoints and approvals already exist and are tested | about 40 installed packages including its dependencies; tracing must be switched off |
 | A5 | Rules are structured records with ids | traceability and coverage | stricter spec format; existing specs need conversion |
 | A6 | Only a person approves, in the session or with `approve`; never an MCP tool | clear accountability | an extra step |
-| A7 | Host adapters return a change plan | safe, testable, reversible | a small abstraction |
+| A7 | `install` plans its changes before writing; a coding agent is an entry in `resources/agents.toml` | safe, testable, reversible; a new agent needs no code | an agent with an unusual format needs code after all |
 | A9 | User control (stage, cost, impact) comes before conversion | it is the main reason to use the product | conversion arrives later |
 | A10 | **The session is the product; commands are for scripts. Replaces the command list as the main interface** | users want to ask, start, watch and approve in one place | a UI to maintain; Textual is a new dependency |
 | A11 | The session engine emits events and knows no UI | the terminal, tests and a later web view share it | one more layer |

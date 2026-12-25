@@ -49,7 +49,7 @@ from legacy_alchemy.services.specs import SpecViews
 from legacy_alchemy.store import open_store
 from legacy_alchemy.store.checkpoints import latest_modules
 from legacy_alchemy.workflow.lock import RunLocked, project_lock
-from legacy_alchemy.workflow.specs import HOST_AGENT, save_spec, start_host_run
+from legacy_alchemy.workflow.stages.specs import HOST_AGENT, save_spec, start_host_run
 
 mcp = MCPServer(
     name="legacy-alchemy",

@@ -1194,10 +1194,11 @@ class SqliteSpecs(_Repo):
         assert row is not None
         return self._cost(row)
 
-    def costs(self, project_id: int) -> list[CostRow]:
+    def costs(self, project_id: int, run_id: int | None = None) -> list[CostRow]:
         rows = self._all(
-            f"SELECT {self._COST_COLS} FROM run_costs WHERE project_id = ? ORDER BY id",
-            (project_id,),
+            f"SELECT {self._COST_COLS} FROM run_costs WHERE project_id = ? "
+            "AND (? IS NULL OR run_id = ?) ORDER BY id",
+            (project_id, run_id, run_id),
         )
         return [self._cost(r) for r in rows]
 

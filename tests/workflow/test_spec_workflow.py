@@ -11,8 +11,8 @@ from typing import Any
 import pytest
 
 from legacy_alchemy.store import open_store
+from legacy_alchemy.workflow.run import approve_specs, run_specs
 from legacy_alchemy.workflow.runners import RunRequest
-from legacy_alchemy.workflow.specs import approve_specs, run_specs
 
 from .helpers import agents, make_project, options, payload
 
@@ -212,7 +212,7 @@ def test_tracing_is_off_and_nothing_goes_over_the_network(
 def test_langgraph_is_imported_only_when_a_workflow_runs() -> None:
     code = (
         "import sys\n"
-        "import legacy_alchemy.workflow.specs, legacy_alchemy.cli\n"
+        "import legacy_alchemy.workflow.run, legacy_alchemy.cli\n"
         "print('langgraph' in sys.modules)\n"
     )
     out = subprocess.run(

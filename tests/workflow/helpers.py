@@ -13,7 +13,7 @@ from click.testing import CliRunner
 from legacy_alchemy.cli import main
 from legacy_alchemy.contracts.specs import module_key
 from legacy_alchemy.workflow.runners import FakeRunner, RunRequest
-from legacy_alchemy.workflow.specs import Options
+from legacy_alchemy.workflow.stages.specs import Options
 
 #: base <- a ; c <-> d (a call cycle) <- e
 FILES = {

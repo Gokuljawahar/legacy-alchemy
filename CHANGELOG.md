@@ -4,6 +4,7 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 
 ## Unreleased
 ### Added
+- `legacy-alchemy run` prints what happens while it works: each wave, each agent that starts, and each module that is accepted, rejected or needs you.
 - `legacy-alchemy install` connects Claude Code, Codex, Antigravity, Cursor and GitHub Copilot as well as Kiro, in their apps and in the terminal. Without `--agent` it finds the installed ones, shows the changes and asks; before, it always wrote the Kiro files. `--dry-run` only shows the changes.
 - `legacy-alchemy uninstall` removes what `install` added and keeps files you edited.
 - `legacy-alchemy run` writes and reviews a spec for every module with Claude Code: an Analyst and a Reviewer per module, read-only, up to `--workers` at once, dependencies first, a call cycle as one unit. A module with three invalid outputs or two rejected reviews needs a human, and the modules that depend on it wait; the others go on. A stopped or crashed run resumes without repeating finished modules. It asks before starting agents, because they use your subscription.
