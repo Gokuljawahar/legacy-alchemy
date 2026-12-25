@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -283,10 +285,15 @@ def test_a_folder_that_leads_outside_the_project_is_refused(
     project, outside = tmp_path / "project", tmp_path / "outside"
     project.mkdir()
     outside.mkdir()
-    try:
-        (project / ".codex").symlink_to(outside, target_is_directory=True)
-    except OSError:
-        pytest.skip("this account may not create symbolic links")
+    link = project / ".codex"
+    if sys.platform == "win32":  # a junction needs no special rights
+        subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(link), str(outside)],
+            check=True,
+            capture_output=True,
+        )
+    else:
+        link.symlink_to(outside, target_is_directory=True)
     result = _run(runner, "install", project, "--agent", "codex")
     assert result.exit_code != 0
     assert list(outside.iterdir()) == []
