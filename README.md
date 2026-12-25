@@ -45,7 +45,26 @@ legacy-alchemy search interest
 `index` (also called `analyze`) calls no model. It reports the files, languages, units and calls it found, and the files it could not fully parse. `legacy-alchemy run` then writes and reviews a spec for every module with your own Claude Code (read-only, it asks before starting), and `legacy-alchemy approve` approves the result. `status`, `spec list` and `spec show` show what the agents wrote.
 
 
-To connect Kiro, run `legacy-alchemy install`, restart its MCP servers, and ask: *"Write the legacy-alchemy specs for this project."* The entry runs `legacy-alchemy-mcp` from `PATH`; if Kiro cannot see your virtual environment, use `legacy-alchemy install --absolute-path`. Other agents can run the `legacy-alchemy-mcp` command as a stdio MCP server. Built-in setup for them is planned.
+### Connect your coding agent
+
+```bash
+legacy-alchemy install                 # finds your agents, shows the changes, asks
+legacy-alchemy install --agent codex   # or name it
+legacy-alchemy uninstall               # removes what install added
+```
+
+| Agent | Name | Works in |
+|---|---|---|
+| Kiro | `kiro` | the Kiro app and `kiro-cli` |
+| Cursor | `cursor` | the Cursor app |
+| GitHub Copilot | `copilot` | VS Code and the Copilot CLI |
+| Antigravity | `antigravity` | the Antigravity app and `agy` |
+| Claude Code | `claude-code` | terminal, desktop and IDE extensions |
+| Codex | `codex` | the Codex CLI and app |
+
+Then open the agent in your project and ask: *"Write the legacy-alchemy specs for this project."* It writes drafts; reviewing them with `legacy-alchemy run` needs Claude Code for now.
+
+`install` only writes files inside the project, and `--dry-run` shows them first. The agents start `legacy-alchemy-mcp` from `PATH`; if they cannot see your virtual environment, add `--absolute-path`. Any other agent can run `legacy-alchemy-mcp` as a stdio MCP server.
 
 ## Contribute
 
