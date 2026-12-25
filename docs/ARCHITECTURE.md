@@ -189,7 +189,7 @@ All languages produce the same intermediate representation. It must fit a COBOL 
 | `INCLUDES` | textual include | `COPY` | – |
 | `IMPORTS` | module import | – | – |
 | `INHERITS` | ancestor | – | `from w_sheet` |
-| `ACCESSES` | data use, with `op` = read, write, update, delete | EXEC SQL, CICS `READ` | embedded SQL, DataWindow |
+| `ACCESSES` | data use, with `op` = read, write, update, delete | `READ`, `REWRITE`, EXEC SQL, CICS `READ` | embedded SQL, DataWindow |
 
 Every edge has `line`, `resolution` and `reason`:
 

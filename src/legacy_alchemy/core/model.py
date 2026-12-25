@@ -330,7 +330,9 @@ class DataStore:
 
     kind: DataStoreKind
     name: str  # as written; case-folded for case-insensitive languages
-    qualifier: str | None = None  # SQL schema in `FROM PROD.ACCOUNT`
+    #: SQL schema in `FROM PROD.ACCOUNT`; for a store that only one program
+    #: knows (a COBOL file), that program
+    qualifier: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"kind": self.kind, "name": self.name}
@@ -350,6 +352,8 @@ class DataAccess:
     `EXEC CICS READ DATASET('ACCTDAT')`-> store file ACCTDAT, op "read",
                                           form "literal"
     `dw_1.DataObject = "d_customer"`   -> store datawindow d_customer, "access"
+    `REWRITE ACCT-REC`                 -> store file ACCT-FILE of its program,
+                                          "update", record ACCT-REC
     """
 
     scope: str  # qualified_name of the enclosing unit
@@ -357,6 +361,9 @@ class DataAccess:
     op: DataOp
     line: int
     form: TargetForm = "name"
+    #: the name as written, when the store was looked up in the declarations of
+    #: the program. Form "dynamic": it is not declared where it could be read
+    record: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -366,6 +373,7 @@ class DataAccess:
             "line": self.line,
         }
         _put(out, "form", self.form, "name")
+        _put(out, "record", self.record, None)
         return out
 
     @classmethod
@@ -376,6 +384,7 @@ class DataAccess:
             d["op"],
             d["line"],
             form=d.get("form", "name"),
+            record=d.get("record"),
         )
 
 

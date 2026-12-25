@@ -20,6 +20,18 @@ Capture names:
   @reference.data.<kind>.<op> + @name
                                     data access; op = read | write | update |
                                     delete | access
+  @reference.data.<kind>.<op>.local a store that only this program knows: the
+                                    program becomes its qualifier
+  @reference.data.<kind>.<op>.record
+                                    @name is a record; its store is the
+                                    @store.header above the record's declaration
+  @store.header + @name             a store declaration that following siblings
+                                    belong to (COBOL FD)
+  @store.record + @name             a record of the store above it
+  @store.break                      from here to the next header, the store of a
+                                    record is not certain
+  @store.end                        another program may start here: declarations
+                                    before it do not count after it
   @reference.data.sql.<op> + @name  SQL text; tables are taken from it
   @qualifier                        schema or object before the name
   @variable                         on the @name node: the target is a data
@@ -54,6 +66,7 @@ the file's path. References outside any other unit belong to it.
 from __future__ import annotations
 
 import re
+from bisect import bisect
 from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from typing import Any, ClassVar
@@ -310,6 +323,16 @@ class _Ref:
     initial: bool = True
     args_id: int | None = None  # the @arguments node, to count arguments
     names_event: bool = False
+    lookup: str = ""  # local | record: how to find the store
+
+
+@dataclass(frozen=True)
+class _Mark:
+    """A @store.<kind>: where stores and their records are declared."""
+
+    byte: int
+    kind: str  # header | record | break | end
+    name: str = ""
 
 
 _CALL_SCOPES: dict[str, CallScope] = {
@@ -334,8 +357,8 @@ class QueryDrivenParser:
     """
 
     #: the engine; the language's own version is added, so a changed query or
-    #: language.toml parses files again (5: on X owners; 6: sqlglot; 7: SQL retries)
-    ENGINE_VERSION: ClassVar[str] = "7"
+    #: language.toml parses files again (6: sqlglot; 7: SQL retries; 8: records)
+    ENGINE_VERSION: ClassVar[str] = "8"
 
     def __init__(self, spec: Language) -> None:
         self._spec = spec
@@ -419,6 +442,7 @@ class QueryDrivenParser:
         headers: list[tuple[Node, str, str, str, int]] = []
         ends: list[tuple[Node, str]] = []  # @definition.<kind>.end
         refs: list[_Ref] = []
+        marks: list[_Mark] = []
         sql_warnings: list[Diagnostic] = []  # statements sqlglot could not read
         arguments: dict[int, set[int]] = {}  # @arguments node -> argument nodes
         parameters: dict[int, dict[int, str]] = {}  # @parameters -> byte: type
@@ -482,6 +506,9 @@ class QueryDrivenParser:
                             )
                         )
                     continue
+                if cap in ("store.break", "store.end"):
+                    marks.append(_Mark(node.start_byte, cap.split(".")[1]))
+                    continue
                 if name_node is None:
                     continue
                 raw = _text(name_node)
@@ -495,7 +522,9 @@ class QueryDrivenParser:
                     else ("variable" if is_variable else "name")
                 )
                 parts = cap.split(".")
-                if parts[0] == "definition" and len(parts) >= 2:
+                if parts[0] == "store":
+                    marks.append(_Mark(node.start_byte, parts[1], target))
+                elif parts[0] == "definition" and len(parts) >= 2:
                     if parts[-1] == "header":
                         headers.append(
                             (node, parts[1], target, _spelling(raw), pattern)
@@ -572,6 +601,7 @@ class QueryDrivenParser:
                             store_kind=parts[2] if len(parts) > 2 else "unknown",
                             op=_DATA_OPS.get(parts[3] if len(parts) > 3 else "access")
                             or "access",
+                            lookup=parts[4] if len(parts) > 4 else "",
                         )
                     )
 
@@ -582,7 +612,7 @@ class QueryDrivenParser:
             entities=_with_bases(units, spans, refs, module),
             calls=_calls(refs, spans, module, arguments),
             includes=_includes(refs, spans, module),
-            data_accesses=_data_accesses(refs, spans, module),
+            data_accesses=_data_accesses(refs, spans, module, marks),
             bindings=_bindings(refs, spans, module),
             diagnostics=_syntax_diagnostics(tree.root_node, path)
             + tuple(warnings)
@@ -840,9 +870,39 @@ def _includes(refs: list[_Ref], spans: _SpanIndex, module: Unit) -> tuple[Includ
     return tuple(sorted(out.values(), key=lambda i: (i.line, i.target)))
 
 
+class _Declared:
+    """The stores and records a file declares, by the program they are in."""
+
+    def __init__(self, marks: list[_Mark], spans: _SpanIndex, module: Unit) -> None:
+        self._spans, self._module = spans, module
+        self._ends = sorted(m.byte for m in marks if m.kind == "end")
+        #: (part of the file between two ends, unit, name) -> its stores
+        self._stores: dict[tuple[int, str, str], set[str]] = {}
+        current = ""  # "": not certain
+        for m in sorted(marks, key=lambda m: m.byte):
+            if m.kind in ("header", "break", "end"):
+                current = m.name
+            if m.name:
+                key = (self._part(m.byte), _enclosing(m.byte, spans, module), m.name)
+                self._stores.setdefault(key, set()).add(current)
+
+    def _part(self, byte: int) -> int:
+        return bisect(self._ends, byte)
+
+    def find(self, r: _Ref) -> tuple[str | None, str]:
+        """(store, the unit that declares it). None: not certain."""
+        part, module = self._part(r.byte), self._module.qualified_name
+        around = sorted((e - s, q) for s, e, q in self._spans if s <= r.byte < e)
+        for unit in (*(q for _size, q in around), module):
+            if found := self._stores.get((part, unit, r.target)):
+                return (min(found) or None) if len(found) == 1 else None, unit
+        return None, module
+
+
 def _data_accesses(
-    refs: list[_Ref], spans: _SpanIndex, module: Unit
+    refs: list[_Ref], spans: _SpanIndex, module: Unit, marks: list[_Mark]
 ) -> tuple[DataAccess, ...]:
+    declared = _Declared(marks, spans, module)
     # A qualified match (SCHEMA.TABLE) also fires the unqualified pattern on
     # SCHEMA; drop that shadow match.
     shadows = {(r.line, r.qualifier) for r in refs if r.kind == "data" and r.qualifier}
@@ -852,12 +912,21 @@ def _data_accesses(
             continue
         if r.qualifier is None and (r.line, r.target) in shadows:
             continue
+        name, qualifier, form, record = r.target, r.qualifier, r.form, None
+        if r.lookup:
+            store, unit = declared.find(r)
+            if store is None:
+                form, record = "dynamic", r.target
+            else:
+                name, qualifier = store, unit
+                record = r.target if r.lookup == "record" else None
         a = DataAccess(
             scope=_enclosing(r.byte, spans, module),
-            store=DataStore(r.store_kind, r.target, r.qualifier),
+            store=DataStore(r.store_kind, name, qualifier),
             op=r.op,
             line=r.line,
-            form=r.form,
+            form=form,
+            record=record,
         )
         out.setdefault((a.scope, a.store, a.op, a.line), a)
     return tuple(

@@ -133,7 +133,7 @@ def test_the_version_changes_with_the_query_or_the_settings(on_path: Path) -> No
     same = load(make_language(on_path / "again", "demo_a"), "demo_a")
     assert len({a.version, b.version, c.version}) == 3
     assert same.version == a.version
-    assert QueryDrivenParser(a).version == f"7-{a.version}"
+    assert QueryDrivenParser(a).version == f"8-{a.version}"
 
 
 def test_query_and_resolver_are_optional(on_path: Path) -> None:

@@ -4,6 +4,7 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 
 ## Unreleased
 ### Added
+- COBOL: `READ`, `WRITE`, `REWRITE` and `DELETE` on ordinary files are in the graph, with the file each record belongs to. Before, only CICS and SQL were. Projects are parsed again once.
 - `/gaps` in the session and the MCP tool `la_gaps` show which paragraphs, functions, events and steps no business rule cites. Files that could not be read are named, never counted as complete. No model is asked. The Reviewer gets the same list, `/approve` shows the number, and `la_spec_write` returns it.
 - `legacy-alchemy` without a command opens an interactive session in the terminal: read the source, ask who calls what, start and stop the agents, read and approve specs, with history, completion, a dark and a light theme and plain signs. In a folder without a project it offers to create one. Without a terminal it prints help. New dependency: `textual`.
 - `legacy-alchemy run` says how many modules it will work on and how many agent calls that can take before it asks. When every spec is approved and current, it says so and starts nothing.

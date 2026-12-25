@@ -1,0 +1,43 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. POSTING.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT TRAN-FILE ASSIGN TO TRANFILE.
+           SELECT ACCT-FILE ASSIGN TO ACCTFILE.
+           SELECT REPORT-FILE ASSIGN TO RPTFILE.
+           SELECT SORT-FILE ASSIGN TO SORTWK1.
+       DATA DIVISION.
+       FILE SECTION.
+       FD  TRAN-FILE.
+       01  TRAN-REC                PIC X(80).
+       FD  ACCT-FILE.
+       01  ACCT-REC.
+           05 ACCT-ID              PIC 9(11).
+           05 ACCT-BAL             PIC S9(9)V99.
+       01  ACCT-REC-SHORT          PIC X(11).
+       FD  REPORT-FILE.
+       COPY RPTREC.
+       01  AFTER-COPY-REC          PIC X(10).
+       SD  SORT-FILE.
+       01  SORT-REC                PIC X(80).
+       WORKING-STORAGE SECTION.
+       01  WS-TRAN                 PIC X(80).
+       PROCEDURE DIVISION.
+       1000-READ.
+           READ TRAN-FILE INTO WS-TRAN
+              AT END MOVE SPACES TO WS-TRAN
+           END-READ.
+       2000-UPDATE.
+           ADD 1 TO ACCT-BAL.
+           REWRITE ACCT-REC.
+           WRITE ACCT-REC-SHORT FROM WS-TRAN.
+           DELETE ACCT-FILE RECORD.
+       3000-REPORT.
+           WRITE RPT-LINE FROM WS-TRAN.
+           WRITE AFTER-COPY-REC.
+       4000-SORT.
+           SORT SORT-FILE ON ASCENDING KEY SORT-REC
+              USING TRAN-FILE GIVING REPORT-FILE.
+           RELEASE SORT-REC FROM WS-TRAN.
+           RETURN SORT-FILE AT END CONTINUE.
