@@ -125,6 +125,8 @@ This is a **microkernel architecture**: a small core that rarely changes, and pl
 | Lens | one Markdown file | title, keywords, checklist | yes, a file in the project |
 | Stage | one module in `workflow/stages/` | items, contracts, checks, gate | no, not before 1.0 |
 
+As built (2026-12-25): languages are plug-ins as described. Agents are so only for `install`: the workflow always starts Claude Code, until prompts 07 and 13. The lens files are not read by any code until 07. `specs` is the only stage.
+
 Rules:
 
 - **The kernel never names a plug-in.** No `if language == "cobol"` outside `languages/cobol/`. A test searches for this.
