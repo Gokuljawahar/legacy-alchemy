@@ -573,7 +573,7 @@ def _workflow_options(
     max_calls: int | None = None,
 ) -> Any:
     from legacy_alchemy.workflow.runners import ClaudeCodeRunner
-    from legacy_alchemy.workflow.specs import Options
+    from legacy_alchemy.workflow.stages.specs import Options
 
     return Options(
         legacy_dir=legacy_dir,
@@ -661,7 +661,7 @@ def run_cmd(
     """
     from legacy_alchemy.services.query import STATE_DB
     from legacy_alchemy.workflow.lock import RunLocked
-    from legacy_alchemy.workflow.specs import run_specs
+    from legacy_alchemy.workflow.run import run_specs
 
     legacy_dir = _require_init(Path.cwd())
     if not (legacy_dir / STATE_DB).exists():
@@ -700,7 +700,7 @@ def run_cmd(
 def approve(author: str, reason: str, reject: bool) -> None:
     """Approve (or reject) the specs a run is waiting on. Not an MCP tool."""
     from legacy_alchemy.workflow.lock import RunLocked
-    from legacy_alchemy.workflow.specs import NothingToApprove, approve_specs
+    from legacy_alchemy.workflow.run import NothingToApprove, approve_specs
 
     legacy_dir = _require_init(Path.cwd())
     try:

@@ -23,7 +23,7 @@ def at(stamp: str | None) -> datetime:
 
 
 def test_the_agent_start_is_recorded_apart_from_the_queue(tmp_path: Path) -> None:
-    from legacy_alchemy.workflow.specs import run_specs
+    from legacy_alchemy.workflow.run import run_specs
 
     legacy = make_project(tmp_path, TWO)
     opts, _ = options(legacy, agents(), workers=1, delay_s=0.3)

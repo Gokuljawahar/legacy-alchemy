@@ -13,8 +13,8 @@ from legacy_alchemy import mcp_server as m
 from legacy_alchemy.services.query import open_query
 from legacy_alchemy.store import open_store
 from legacy_alchemy.workflow import context as ctx
+from legacy_alchemy.workflow.run import run_specs
 from legacy_alchemy.workflow.runners import RunRequest
-from legacy_alchemy.workflow.specs import run_specs
 
 from .helpers import agents, good_spec, make_project, options
 

@@ -40,7 +40,7 @@ def never(request: RunRequest) -> Any:
 
 
 def test_max_calls_counts_calls_whose_process_was_killed(tmp_path: Path) -> None:
-    from legacy_alchemy.workflow.specs import run_specs
+    from legacy_alchemy.workflow.run import run_specs
 
     legacy = make_project(tmp_path / "p", ONE)
     log, marker = tmp_path / "calls.log", tmp_path / "unused"
@@ -64,7 +64,7 @@ def test_max_calls_counts_calls_whose_process_was_killed(tmp_path: Path) -> None
 
 def test_a_call_is_counted_before_its_agent_starts(tmp_path: Path) -> None:
     from legacy_alchemy.store.checkpoints import CallBudget
-    from legacy_alchemy.workflow.specs import run_specs
+    from legacy_alchemy.workflow.run import run_specs
 
     legacy = make_project(tmp_path, ONE)
     seen: list[int] = []
@@ -83,7 +83,7 @@ def test_a_call_is_counted_before_its_agent_starts(tmp_path: Path) -> None:
 def test_a_plain_run_keeps_the_limit_and_only_a_higher_one_continues(
     tmp_path: Path,
 ) -> None:
-    from legacy_alchemy.workflow.specs import run_specs
+    from legacy_alchemy.workflow.run import run_specs
 
     legacy = make_project(tmp_path, THREE)
     opts, fake = options(legacy, agents())
@@ -113,7 +113,7 @@ def test_the_run_command_says_how_to_raise_the_limit(
     from click.testing import CliRunner
 
     import legacy_alchemy.cli as cli
-    from legacy_alchemy.workflow.specs import run_specs
+    from legacy_alchemy.workflow.run import run_specs
 
     legacy = make_project(tmp_path, THREE)
     opts, _ = options(legacy, agents())
@@ -153,7 +153,7 @@ def alive(pid: int) -> bool:
 
 
 def test_ctrl_c_stops_the_agents_and_starts_no_new_ones(tmp_path: Path) -> None:
-    from legacy_alchemy.workflow.specs import run_specs
+    from legacy_alchemy.workflow.run import run_specs
 
     legacy = make_project(tmp_path / "p", THREE)
     folder = tmp_path / "pids"  # one file per started agent
@@ -207,7 +207,7 @@ def test_ctrl_c_stops_the_agents_and_starts_no_new_ones(tmp_path: Path) -> None:
 
 
 def test_approve_sees_a_change_in_a_given_file_no_rule_cites(tmp_path: Path) -> None:
-    from legacy_alchemy.workflow.specs import approve_specs, run_specs
+    from legacy_alchemy.workflow.run import approve_specs, run_specs
 
     legacy = make_project(tmp_path)  # c.tl and d.tl are a call cycle
     opts, _ = options(legacy, agents())
@@ -223,7 +223,7 @@ def test_approve_sees_a_change_in_a_given_file_no_rule_cites(tmp_path: Path) -> 
 
 
 def test_a_new_plan_redoes_a_spec_whose_given_file_changed(tmp_path: Path) -> None:
-    from legacy_alchemy.workflow.specs import approve_specs, run_specs
+    from legacy_alchemy.workflow.run import approve_specs, run_specs
 
     legacy = make_project(tmp_path)
     opts, _ = options(legacy, agents())
@@ -237,7 +237,7 @@ def test_a_new_plan_redoes_a_spec_whose_given_file_changed(tmp_path: Path) -> No
 
 
 def test_a_given_file_changed_during_the_call_is_not_saved(tmp_path: Path) -> None:
-    from legacy_alchemy.workflow.specs import run_specs
+    from legacy_alchemy.workflow.run import run_specs
 
     legacy = make_project(tmp_path)
     src = tmp_path / "src"

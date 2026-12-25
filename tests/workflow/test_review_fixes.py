@@ -37,7 +37,7 @@ def never(request: RunRequest) -> Any:
 
 
 def test_approve_with_nothing_waiting_starts_no_agent(tmp_path: Path) -> None:
-    from legacy_alchemy.workflow.specs import NothingToApprove, approve_specs
+    from legacy_alchemy.workflow.run import NothingToApprove, approve_specs
 
     legacy = make_project(tmp_path, ONE)
     opts, fake = options(legacy, never)
@@ -86,7 +86,7 @@ def hold_lock(legacy: Path) -> subprocess.Popen[str]:
 
 def test_a_second_run_or_approve_stops_while_one_works(tmp_path: Path) -> None:
     from legacy_alchemy.workflow.lock import RunLocked
-    from legacy_alchemy.workflow.specs import approve_specs, run_specs
+    from legacy_alchemy.workflow.run import approve_specs, run_specs
 
     legacy = make_project(tmp_path, ONE)
     holder = hold_lock(legacy)
@@ -128,7 +128,7 @@ def test_the_run_command_explains_the_lock(
 
 
 def test_a_failing_review_repeats_only_the_review(tmp_path: Path) -> None:
-    from legacy_alchemy.workflow.specs import run_specs
+    from legacy_alchemy.workflow.run import run_specs
 
     legacy = make_project(tmp_path, ONE)
     log: list[tuple[str, str]] = []
@@ -151,7 +151,7 @@ def test_a_failing_review_repeats_only_the_review(tmp_path: Path) -> None:
 
 
 def test_a_failed_call_records_the_usage_it_reported(tmp_path: Path) -> None:
-    from legacy_alchemy.workflow.specs import run_specs
+    from legacy_alchemy.workflow.run import run_specs
 
     legacy = make_project(tmp_path, ONE)
     failures = iter(
@@ -187,7 +187,7 @@ def test_a_failed_call_records_the_usage_it_reported(tmp_path: Path) -> None:
 def test_a_file_deleted_during_the_run_needs_a_human_and_the_rest_go_on(
     tmp_path: Path,
 ) -> None:
-    from legacy_alchemy.workflow.specs import run_specs
+    from legacy_alchemy.workflow.run import run_specs
 
     legacy = make_project(tmp_path)
     src = tmp_path / "src"
@@ -209,7 +209,7 @@ def test_a_file_deleted_during_the_run_needs_a_human_and_the_rest_go_on(
 
 
 def test_a_file_deleted_before_the_run_is_no_longer_a_module(tmp_path: Path) -> None:
-    from legacy_alchemy.workflow.specs import run_specs
+    from legacy_alchemy.workflow.run import run_specs
 
     legacy = make_project(tmp_path, {**ONE, "q.tl": "def q\n# 2\n"})
     (tmp_path / "src" / "q.tl").unlink()  # after analyze, before run
@@ -221,7 +221,7 @@ def test_a_file_deleted_before_the_run_is_no_longer_a_module(tmp_path: Path) -> 
 
 
 def test_approve_does_not_approve_a_spec_whose_source_changed(tmp_path: Path) -> None:
-    from legacy_alchemy.workflow.specs import approve_specs, run_specs
+    from legacy_alchemy.workflow.run import approve_specs, run_specs
 
     legacy = make_project(tmp_path, {**ONE, "q.tl": "def q\n# 2\n"})
     opts, _ = options(legacy, agents())
@@ -244,7 +244,7 @@ def test_approve_does_not_approve_a_spec_whose_source_changed(tmp_path: Path) ->
 
 
 def test_a_new_run_makes_a_new_plan_and_keeps_current_specs(tmp_path: Path) -> None:
-    from legacy_alchemy.workflow.specs import approve_specs, run_specs
+    from legacy_alchemy.workflow.run import approve_specs, run_specs
 
     legacy = make_project(tmp_path)
     opts, _ = options(legacy, agents())
@@ -271,7 +271,7 @@ def test_a_new_run_makes_a_new_plan_and_keeps_current_specs(tmp_path: Path) -> N
 
 
 def test_a_new_run_tries_needs_human_modules_again(tmp_path: Path) -> None:
-    from legacy_alchemy.workflow.specs import approve_specs, run_specs
+    from legacy_alchemy.workflow.run import approve_specs, run_specs
 
     legacy = make_project(tmp_path, ONE)
     bad, _ = options(legacy, agents(analyst=lambda m, r: {"purpose": ""}))
@@ -282,7 +282,7 @@ def test_a_new_run_tries_needs_human_modules_again(tmp_path: Path) -> None:
 
 
 def test_after_reject_the_specs_are_redone_with_the_reason(tmp_path: Path) -> None:
-    from legacy_alchemy.workflow.specs import approve_specs, run_specs
+    from legacy_alchemy.workflow.run import approve_specs, run_specs
 
     legacy = make_project(tmp_path, ONE)
     opts, _ = options(legacy, agents())
@@ -304,7 +304,7 @@ def test_after_reject_the_specs_are_redone_with_the_reason(tmp_path: Path) -> No
 def test_langsmith_sees_tracing_off(monkeypatch: pytest.MonkeyPatch) -> None:
     from langsmith import utils
 
-    from legacy_alchemy.workflow.specs import TRACING_VARIABLES, tracing_off
+    from legacy_alchemy.workflow.run import TRACING_VARIABLES, tracing_off
 
     for name in TRACING_VARIABLES:
         monkeypatch.setenv(name, "true")
@@ -320,7 +320,7 @@ def test_tracing_is_off_inside_the_run(
 ) -> None:
     from langsmith import utils
 
-    from legacy_alchemy.workflow.specs import run_specs
+    from legacy_alchemy.workflow.run import run_specs
 
     monkeypatch.setenv("LANGSMITH_TRACING_V2", "true")
     monkeypatch.delenv("LEGACY_ALCHEMY_TRACING", raising=False)
@@ -342,7 +342,7 @@ def test_tracing_is_off_inside_the_run(
 def test_max_calls_stops_cleanly_and_holds_across_a_resume(tmp_path: Path) -> None:
     from dataclasses import replace
 
-    from legacy_alchemy.workflow.specs import run_specs
+    from legacy_alchemy.workflow.run import run_specs
 
     files = {f"m{i}.tl": f"def f{i}\n# {i}\n" for i in range(3)}
     legacy = make_project(tmp_path, files)
@@ -365,7 +365,7 @@ def test_max_calls_stops_cleanly_and_holds_across_a_resume(tmp_path: Path) -> No
 
 
 def test_the_worst_case_per_module_is_eight_calls() -> None:
-    from legacy_alchemy.workflow.specs import (
+    from legacy_alchemy.workflow.stages.specs import (
         MAX_CALLS_PER_MODULE,
         _advance,
         _new_progress,

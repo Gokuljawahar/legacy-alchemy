@@ -13,8 +13,8 @@ from legacy_alchemy import mcp_server as m
 from legacy_alchemy.cli import main
 from legacy_alchemy.services import specs as views
 from legacy_alchemy.store import open_store
+from legacy_alchemy.workflow.run import approve_specs, run_specs
 from legacy_alchemy.workflow.runners import RunRequest
-from legacy_alchemy.workflow.specs import approve_specs, run_specs
 
 from .helpers import agents, make_project, options
 
