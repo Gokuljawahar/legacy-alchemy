@@ -1,14 +1,14 @@
-# Languages outside the catalog
+# Languages without a folder
 
-`src/legacy_alchemy/languages/catalog.toml` lists only tiers 1 to 3 of section 1 of
+`src/legacy_alchemy/languages/` has a folder only for tiers 1 to 3 of section 1 of
 [`ARCHITECTURE.md`](ARCHITECTURE.md): COBOL with copybooks and JCL, PowerBuilder with
-DataWindow, PL/SQL, VB6, RPG with CL and DDS, and PL/I. A language is listed in the
+DataWindow, PL/SQL, VB6, RPG with CL and DDS, and PL/I. A language is in the
 product only when it works or is being worked on.
 
 This page keeps what was known about the other languages when they were taken out of
 the catalog (prompt 02b, 2026-12-24), so a contributor can start here. To bring one
 back, follow [`.agents/skills/add-language/SKILL.md`](../.agents/skills/add-language/SKILL.md):
-a catalog entry, a query file and fixtures. None of them had a query file.
+one folder with `language.toml`, `query.scm` and fixtures. None of them had a query.
 
 "Lines in error" is the share of source lines inside tree-sitter `ERROR` nodes on the
 open-source samples named. It was measured once and not repeated.

@@ -1,0 +1,12 @@
+# PL/I. Read by legacy_alchemy.languages; see the add-language skill.
+label = "PL/I"
+family = "mainframe"
+extensions = [".pli", ".pl1", ".plinc"]
+status = "experimental"
+notes = "0.7% lines in error, but only 4 public sample programs were available."
+
+[grammar]
+id = "pli"
+repo = "https://github.com/Simon-Peleska/tree-sitter-pli.git"
+commit = "2b0c5e2b8e925779f31df7ba3ab093009b46f533"
+license = "MIT"

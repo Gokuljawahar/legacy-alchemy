@@ -8,12 +8,13 @@ from pathlib import Path
 import pytest
 
 from legacy_alchemy import grammars
+from legacy_alchemy.languages import find_languages
 from legacy_alchemy.services.indexing import index_project
 from legacy_alchemy.services.query import QueryService
 from legacy_alchemy.store import open_store
 
 needs_cobol = pytest.mark.skipif(
-    not grammars.is_built(grammars.catalog().grammars["cobol"]),
+    not grammars.is_built(find_languages().languages["cobol"].grammar),
     reason="run `legacy-alchemy grammars build cobol`",
 )
 
@@ -101,7 +102,7 @@ def test_missing_copybooks_are_a_blind_spot(chain: QueryService) -> None:
 
 
 needs_powerbuilder = pytest.mark.skipif(
-    not grammars.is_built(grammars.catalog().grammars["powerscript"]),
+    not grammars.is_built(find_languages().languages["powerbuilder"].grammar),
     reason="run `legacy-alchemy grammars build powerbuilder`",
 )
 

@@ -24,17 +24,14 @@ import os
 import shutil
 import subprocess
 import sys
-import tomllib
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
 from tree_sitter import Language, Parser
 
-CATALOG_PATH = Path(__file__).parent / "languages" / "catalog.toml"
-QUERIES_DIR = Path(__file__).parent / "languages" / "queries"
 TREE_SITTER_CLI_VERSION = "0.25.10"
 #: beside a built grammar: the `src/` folder `tree-sitter generate` made, kept
 #: so a build on another system only compiles it
@@ -47,13 +44,10 @@ class GrammarError(RuntimeError):
     pass
 
 
-# ---------------------------------------------------------------------------
-# Catalog
-# ---------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class GrammarSpec:
+    """A grammar pinned to one commit; the `[grammar]` table of language.toml."""
+
     id: str
     repo: str
     commit: str
@@ -63,75 +57,6 @@ class GrammarSpec:
     @property
     def cache_key(self) -> str:
         return f"{self.id}-{self.commit[:12]}"
-
-
-@dataclass(frozen=True)
-class LanguageSpec:
-    id: str
-    label: str
-    family: str
-    extensions: tuple[str, ...]
-    grammar: str | None  # None => indexed but not parsed (e.g. copybooks)
-    query: str | None = None  # file name in languages/queries/
-    case_insensitive: bool = True
-    status: str = "experimental"  # validated | beta | experimental
-    notes: str = ""
-    content_pattern: str = ""  # disambiguates shared extensions
-    # regex: leading lines that match are blanked before parsing (COBOL CBL
-    # and PROCESS compiler options); the first line that does not match ends it
-    blank_leading_lines: str = ""
-
-
-@dataclass(frozen=True)
-class UnsupportedLanguage:
-    id: str
-    label: str
-    extensions: tuple[str, ...]
-    reason: str
-
-
-@dataclass
-class Catalog:
-    grammars: dict[str, GrammarSpec] = field(default_factory=dict)
-    languages: dict[str, LanguageSpec] = field(default_factory=dict)
-    unsupported: dict[str, UnsupportedLanguage] = field(default_factory=dict)
-
-    def by_extension(self) -> dict[str, list[str]]:
-        """extension -> candidate language ids (supported first, then unsupported)."""
-        out: dict[str, list[str]] = {}
-        for lang in self.languages.values():
-            for ext in lang.extensions:
-                out.setdefault(ext.lower(), []).append(lang.id)
-        for u in self.unsupported.values():
-            for ext in u.extensions:
-                out.setdefault(ext.lower(), []).append(u.id)
-        return out
-
-
-@cache
-def catalog() -> Catalog:
-    data = tomllib.loads(CATALOG_PATH.read_text(encoding="utf-8"))
-    cat = Catalog()
-    for gid, g in data.get("grammars", {}).items():
-        cat.grammars[gid] = GrammarSpec(id=gid, **g)
-    for lid, entry in data.get("languages", {}).items():
-        entry = dict(entry)
-        entry["extensions"] = tuple(entry.get("extensions", ()))
-        entry["grammar"] = entry.get("grammar") or None
-        cat.languages[lid] = LanguageSpec(id=lid, **entry)
-        if (
-            cat.languages[lid].grammar
-            and cat.languages[lid].grammar not in cat.grammars
-        ):
-            raise GrammarError(
-                f"language {lid!r} references unknown grammar "
-                f"{cat.languages[lid].grammar!r}"
-            )
-    for uid, u in data.get("unsupported", {}).items():
-        u = dict(u)
-        u["extensions"] = tuple(u.get("extensions", ()))
-        cat.unsupported[uid] = UnsupportedLanguage(id=uid, **u)
-    return cat
 
 
 # ---------------------------------------------------------------------------
@@ -316,25 +241,24 @@ def build(
 
 
 def build_many(
-    ids: list[str],
+    specs: list[GrammarSpec],
     *,
     force: bool = False,
     workers: int | None = None,
     log: Callable[[str], None] = lambda _m: None,
 ) -> dict[str, str]:
     """Build several grammars in parallel. Returns {grammar_id: "ok" | error}."""
-    cat = catalog()
     results: dict[str, str] = {}
 
-    def one(gid: str) -> tuple[str, str]:
+    def one(spec: GrammarSpec) -> tuple[str, str]:
         try:
-            build(cat.grammars[gid], force=force, log=log)
-            return gid, "ok"
+            build(spec, force=force, log=log)
+            return spec.id, "ok"
         except Exception as exc:  # report, keep building the others
-            return gid, str(exc)
+            return spec.id, str(exc)
 
     with ThreadPoolExecutor(max_workers=workers or min(8, os.cpu_count() or 2)) as pool:
-        for gid, res in pool.map(one, ids):
+        for gid, res in pool.map(one, specs):
             results[gid] = res
     return results
 
@@ -350,12 +274,11 @@ _loaded_libs: list[ctypes.CDLL] = []  # keep DLL handles alive for the process
 
 
 @cache
-def load_language(grammar_id: str) -> Language:
-    spec = catalog().grammars[grammar_id]
+def load_language(spec: GrammarSpec) -> Language:
     if not is_built(spec):
         raise GrammarError(
-            f"Grammar {grammar_id!r} is not built. Run `legacy-alchemy grammars build "
-            f"{grammar_id}`."
+            f"Grammar {spec.id!r} is not built. Run `legacy-alchemy grammars build "
+            f"{spec.id}`."
         )
     meta = json.loads((grammar_dir(spec) / "meta.json").read_text(encoding="utf-8"))
     lib = ctypes.CDLL(str(library_path(spec)))
@@ -366,5 +289,5 @@ def load_language(grammar_id: str) -> Language:
     return Language(capsule)
 
 
-def parser_for(grammar_id: str) -> Parser:
-    return Parser(load_language(grammar_id))
+def parser_for(spec: GrammarSpec) -> Parser:
+    return Parser(load_language(spec))

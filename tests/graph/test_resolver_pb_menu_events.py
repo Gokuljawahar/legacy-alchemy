@@ -2,7 +2,7 @@
 overloaded.
 
 Facts are hand-written in the shape QueryDrivenParser produces for
-tests/parsers/fixtures/powerbuilder/menu_owners.srm.
+src/legacy_alchemy/languages/powerbuilder/fixtures/menu_owners.srm.
 """
 
 from __future__ import annotations

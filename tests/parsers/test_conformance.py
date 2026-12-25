@@ -1,8 +1,9 @@
-"""Conformance suite: every registered parser must pass every test here.
+"""Contract suite: every language passes every test here, ours and the ones
+installed through the `legacy_alchemy.languages` entry point group.
 
-Adding a language parser (one module in `parsers/languages/`) is enough to put
-it under this suite. Each parser must ship fixtures in
-`tests/parsers/fixtures/<language>/`:
+A language folder is enough to put it under this suite. It must ship
+fixtures in `<folder>/fixtures/` (the test language registered by
+`tests/linelang.py` keeps them in `tests/parsers/fixtures/<language>/`):
 
     basic<ext>            a realistic file using the language's main constructs
     basic.expected.json   its expected `ParsedFile.to_dict()`
@@ -23,7 +24,9 @@ from typing import Any
 
 import pytest
 
-from legacy_alchemy.parsers.base import LanguageParser, ParsedFile
+from legacy_alchemy.graph.resolver import resolve
+from legacy_alchemy.languages import find_languages
+from legacy_alchemy.parsers.base import LanguageParser, ParsedFile, ParsedProject
 from legacy_alchemy.parsers.registry import all_parsers
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -65,14 +68,15 @@ parsers = pytest.mark.parametrize("parser", [_param(p) for p in PARSERS])
 
 
 def _fixture(parser: LanguageParser, stem: str) -> tuple[Path, Path]:
-    base = FIXTURES / parser.language
+    lang = find_languages().languages.get(parser.language)
+    base = lang.folder / "fixtures" if lang else FIXTURES / parser.language
     sources = [
         base / f"{stem}{ext}"
         for ext in parser.extensions
         if (base / f"{stem}{ext}").exists()
     ]
     assert sources, (
-        f"Parser {parser.language!r} must ship fixtures/{parser.language}/"
+        f"Language {parser.language!r} must ship {base}/"
         f"{stem}{parser.extensions[0]} (see this module's docstring)"
     )
     return sources[0], base / f"{stem}.expected.json"
@@ -195,3 +199,14 @@ def test_parse_does_not_read_the_file_system(
     monkeypatch.setattr(Path, "read_bytes", no_open)
     monkeypatch.setattr(Path, "open", no_open)
     parser.parse_file(source_file.name, source)
+
+
+@parsers
+def test_every_edge_has_a_reason(parser: LanguageParser) -> None:
+    """The language's resolver, run on its own fixture, labels every edge."""
+    source_file, _ = _fixture(parser, "basic")
+    parsed = _parse(parser, source_file)
+    resolved = resolve(ParsedProject(root=".", files=(parsed,)))
+    for edge in resolved.edges:
+        assert edge.reason, edge
+        assert edge.resolution in ("exact", "heuristic", "unresolved"), edge

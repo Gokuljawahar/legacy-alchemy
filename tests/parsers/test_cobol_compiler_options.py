@@ -15,7 +15,15 @@ from legacy_alchemy.core.model import ParsedFile
 from legacy_alchemy.parsers.registry import get_parser
 
 PARSER = get_parser("cobol")
-FIXTURE = Path(__file__).parent / "fixtures" / "cobol" / "compiler_options.cbl"
+FIXTURE = (
+    Path(__file__).parents[2]
+    / "src"
+    / "legacy_alchemy"
+    / "languages"
+    / "cobol"
+    / "fixtures"
+    / "compiler_options.cbl"
+)
 
 pytestmark = pytest.mark.skipif(
     PARSER is None or not getattr(PARSER, "available", False),

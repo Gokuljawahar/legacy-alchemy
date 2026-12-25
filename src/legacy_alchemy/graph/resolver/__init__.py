@@ -1,21 +1,21 @@
 """Deterministic resolution of parser output into graph nodes and edges.
 
 `resolve(ParsedProject) -> ResolvedProject` is pure: no relate, no SQLite, no
-file access. The builder (T8) persists its result; agents never call it.
+file access. The indexing service persists its result; agents never call it.
 
 Pipeline: index nodes (stable `path::qualified_name` ids) -> DEFINES edges ->
-then one strategy per language (`strategy.py`): COBOL PERFORM, CALL and COPY;
-PowerBuilder ancestors, events and member calls; the program and procedure
-each JCL step runs. Output order follows the input
-file order, then source order, so the same input gives byte-identical output.
+then the resolver of each language (its folder's `resolver.py`, see
+`strategy.py`) for the edges only its rules can decide. Output order follows
+the input file order, then source order, so the same input gives
+byte-identical output.
 """
 
 from __future__ import annotations
 
-from legacy_alchemy.graph.resolver.cobol import CobolStrategy
+from collections.abc import Sequence
+
 from legacy_alchemy.graph.resolver.data import Access, StoreRef, resolve_accesses
 from legacy_alchemy.graph.resolver.index import Index
-from legacy_alchemy.graph.resolver.jcl import JclStrategy
 from legacy_alchemy.graph.resolver.model import (
     Dependency,
     Edge,
@@ -27,7 +27,6 @@ from legacy_alchemy.graph.resolver.model import (
     node_id_for,
     weakest,
 )
-from legacy_alchemy.graph.resolver.powerbuilder import PowerBuilderStrategy
 from legacy_alchemy.graph.resolver.strategy import ResolverStrategy, StrategyResult
 from legacy_alchemy.parsers.base import ParsedProject
 
@@ -42,7 +41,6 @@ __all__ = [
     "Resolution",
     "ResolverStrategy",
     "ResolvedProject",
-    "STRATEGIES",
     "StrategyResult",
     "node_id_for",
     "resolve",
@@ -50,21 +48,17 @@ __all__ = [
 ]
 
 
-#: Run in this order.
-STRATEGIES: tuple[ResolverStrategy, ...] = (
-    CobolStrategy(),
-    PowerBuilderStrategy(),
-    JclStrategy(),
-)
-
-
 def resolve(
     project: ParsedProject,
-    strategies: tuple[ResolverStrategy, ...] = STRATEGIES,
+    strategies: Sequence[ResolverStrategy] | None = None,
 ) -> ResolvedProject:
+    """Resolve *project* with *strategies*, by default every language's resolver."""
+    if strategies is None:
+        from legacy_alchemy.parsers.registry import default_registry
+
+        strategies = default_registry().resolvers()
     index = Index(project)
     edges: list[Edge] = []
-
     # DEFINES: containment, for every node that has a parent
     for node in index.nodes:
         if node.parent_id is not None:
@@ -79,13 +73,11 @@ def resolve(
                     "containment",
                 )
             )
-
     dependencies: list[Dependency] = []
     for strategy in strategies:
         result = strategy.resolve(index)
         edges.extend(result.edges)
         dependencies.extend(result.dependencies)
-
     return ResolvedProject(
         nodes=tuple(index.nodes),
         edges=tuple(edges),

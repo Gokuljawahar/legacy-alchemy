@@ -12,7 +12,7 @@ body:
     id: grammar
     attributes:
       label: Tree-sitter grammar
-      description: Link and licence, if you know one. Check languages/catalog.toml first.
+      description: Link and licence, if you know one. Check src/legacy_alchemy/languages/ and docs/LANGUAGES.md first.
   - type: textarea
     id: concepts
     attributes:

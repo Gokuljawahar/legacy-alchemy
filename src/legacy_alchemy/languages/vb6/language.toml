@@ -1,0 +1,13 @@
+# Visual Basic 6 / VBA. Read by legacy_alchemy.languages; see the add-language skill.
+label = "Visual Basic 6 / VBA"
+family = "client_server"
+extensions = [".bas", ".frm", ".cls", ".ctl", ".dsr"]
+status = "experimental"
+notes = "1.3% lines in error on gdzx/chernobyl-simulator (67 modules/forms)."
+content_pattern = "(?im)^\\s*(VERSION\\s+\\d|Attribute\\s+VB_|Begin\\s+VB\\.|Option\\s+Explicit|(Public|Private)?\\s*(Sub|Function)\\s)"
+
+[grammar]
+id = "vb6"
+repo = "https://github.com/joannefan/tree-sitter-vb6.git"
+commit = "1ee443353ce49f12e39a8e627b557c59e348b729"
+license = "MIT"

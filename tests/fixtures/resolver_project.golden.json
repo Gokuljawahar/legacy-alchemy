@@ -883,6 +883,66 @@
    "candidates": []
   },
   {
+   "kind": "CALLS",
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.POSTPROC.POST",
+   "dst_id": null,
+   "dst_ref": "CBACT03C",
+   "line": 4,
+   "resolution": "unresolved",
+   "reason": "program-not-in-project",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP010",
+   "dst_id": "cobol/CBACT01C.cbl::CBACT01C",
+   "dst_ref": "CBACT01C",
+   "line": 7,
+   "resolution": "exact",
+   "reason": "program-call",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP020",
+   "dst_id": "jcl/NIGHTLY.jcl::NIGHTLY.POSTPROC",
+   "dst_ref": "POSTPROC",
+   "line": 12,
+   "resolution": "exact",
+   "reason": "procedure",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP030",
+   "dst_id": "jcl/SORTPROC.prc::SORTPROC",
+   "dst_ref": "SORTPROC",
+   "line": 13,
+   "resolution": "exact",
+   "reason": "procedure",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP040",
+   "dst_id": "cobol/CBACT02C.cbl::CBACT02C",
+   "dst_ref": "CBACT02C",
+   "line": 14,
+   "resolution": "exact",
+   "reason": "program-call",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "jcl/SORTPROC.prc::SORTPROC.SORT",
+   "dst_id": null,
+   "dst_ref": "SORT",
+   "line": 2,
+   "resolution": "unresolved",
+   "reason": "program-not-in-project",
+   "candidates": []
+  },
+  {
    "kind": "INHERITS",
    "src_id": "pb/w_orders.srw::W_ORDERS",
    "dst_id": "pb/w_sheet.srw::W_SHEET",
@@ -1060,66 +1120,6 @@
    "line": 59,
    "resolution": "exact",
    "reason": "own-member",
-   "candidates": []
-  },
-  {
-   "kind": "CALLS",
-   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.POSTPROC.POST",
-   "dst_id": null,
-   "dst_ref": "CBACT03C",
-   "line": 4,
-   "resolution": "unresolved",
-   "reason": "program-not-in-project",
-   "candidates": []
-  },
-  {
-   "kind": "CALLS",
-   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP010",
-   "dst_id": "cobol/CBACT01C.cbl::CBACT01C",
-   "dst_ref": "CBACT01C",
-   "line": 7,
-   "resolution": "exact",
-   "reason": "program-call",
-   "candidates": []
-  },
-  {
-   "kind": "CALLS",
-   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP020",
-   "dst_id": "jcl/NIGHTLY.jcl::NIGHTLY.POSTPROC",
-   "dst_ref": "POSTPROC",
-   "line": 12,
-   "resolution": "exact",
-   "reason": "procedure",
-   "candidates": []
-  },
-  {
-   "kind": "CALLS",
-   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP030",
-   "dst_id": "jcl/SORTPROC.prc::SORTPROC",
-   "dst_ref": "SORTPROC",
-   "line": 13,
-   "resolution": "exact",
-   "reason": "procedure",
-   "candidates": []
-  },
-  {
-   "kind": "CALLS",
-   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP040",
-   "dst_id": "cobol/CBACT02C.cbl::CBACT02C",
-   "dst_ref": "CBACT02C",
-   "line": 14,
-   "resolution": "exact",
-   "reason": "program-call",
-   "candidates": []
-  },
-  {
-   "kind": "CALLS",
-   "src_id": "jcl/SORTPROC.prc::SORTPROC.SORT",
-   "dst_id": null,
-   "dst_ref": "SORT",
-   "line": 2,
-   "resolution": "unresolved",
-   "reason": "program-not-in-project",
    "candidates": []
   }
  ],

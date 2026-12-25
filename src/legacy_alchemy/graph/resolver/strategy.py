@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import ClassVar, Protocol
+from typing import Protocol
 
 from legacy_alchemy.core.model import ValueBinding
 from legacy_alchemy.graph.resolver.index import Index
@@ -30,7 +30,7 @@ class StrategyResult:
 
 class ResolverStrategy(Protocol):
     #: languages (parser ids) whose files this strategy resolves
-    languages: ClassVar[tuple[str, ...]]
+    languages: tuple[str, ...]
 
     def resolve(self, index: Index) -> StrategyResult:
         """Edges and dependencies for this strategy's files. Pure."""

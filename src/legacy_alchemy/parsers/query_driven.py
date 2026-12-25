@@ -1,12 +1,11 @@
 """One parser for every tree-sitter language, driven by its query file.
 
-The grammar turns source into a syntax tree; `languages/queries/<lang>.scm`
-says which nodes are units, calls, includes, data accesses and constants. This
+The grammar turns source into a syntax tree; the language's `query.scm` says
+which nodes are units, calls, includes, data accesses and constants. This
 module runs the query and turns the captures into `core.model` facts. It holds
-no language-specific code, so a language is added with a catalog entry, a
-query file and fixtures (R2.2).
+no language-specific code.
 
-Capture names (shared with the older `parsing.py` until task 12 removes it):
+Capture names:
 
   @definition.<kind> + @name        a unit of code; <kind> is the Unit.kind
   @definition.<kind>.header + @name a unit whose body is the following siblings
@@ -76,6 +75,7 @@ from legacy_alchemy.core.model import (
     Unit,
     ValueBinding,
 )
+from legacy_alchemy.languages import Language
 
 #: More syntax errors than this in one file are summarised in one diagnostic.
 MAX_ERROR_DIAGNOSTICS = 20
@@ -327,23 +327,24 @@ _DATA_OPS: dict[str, DataOp] = {
 
 
 class QueryDrivenParser:
-    """Parser for one catalog language that has a grammar and a query file.
+    """Parser for one language that has a grammar and a query file.
 
-    Subclasses set `language_id`; `parsers/languages/catalog_languages.py`
-    creates one per catalog entry. The grammar and query are loaded when the
-    parser is created, so `parse_file` reads nothing but its arguments.
+    The grammar and query are loaded when the parser is created, so
+    `parse_file` reads nothing but its arguments.
     """
 
-    language_id: ClassVar[str]
-    language: ClassVar[str]
-    extensions: ClassVar[tuple[str, ...]]
-    version: ClassVar[str] = "7"  # 5: on X owners; 6: sqlglot; 7: SQL retries
+    #: the engine; the language's own version is added, so a changed query or
+    #: language.toml parses files again (5: on X owners; 6: sqlglot; 7: SQL retries)
+    ENGINE_VERSION: ClassVar[str] = "7"
 
-    def __init__(self) -> None:
-        self._spec = grammars.catalog().languages[self.language_id]
+    def __init__(self, spec: Language) -> None:
+        self._spec = spec
+        self.language = spec.id
+        self.extensions = spec.extensions
+        self.version = f"{self.ENGINE_VERSION}-{spec.version}"
         self._parser: Any = None
         self._query: Query | None = None
-        pattern = self._spec.blank_leading_lines
+        pattern = spec.blank_leading_lines
         self._leading = re.compile(pattern) if pattern else None
         self.load_error = ""
         self._load()
@@ -354,23 +355,18 @@ class QueryDrivenParser:
         spec = self._spec
         if self._query is not None:
             return
-        if not spec.grammar or not spec.query:
-            self.load_error = f"{spec.id} has no grammar or query in the catalog"
+        if spec.grammar is None or not spec.query:
+            self.load_error = f"{spec.id} has no grammar or no query.scm"
             return
         try:
-            grammar = grammars.catalog().grammars[spec.grammar]
-            if not grammars.is_built(grammar):
+            if not grammars.is_built(spec.grammar):
                 self.load_error = (
-                    f"grammar {spec.grammar!r} is not built; run "
+                    f"grammar {spec.grammar.id!r} is not built; run "
                     f"`legacy-alchemy grammars build {spec.id}`"
                 )
                 return
             self._parser = grammars.parser_for(spec.grammar)
-            path = grammars.QUERIES_DIR / spec.query
-            self._query = Query(
-                grammars.load_language(spec.grammar),
-                path.read_text(encoding="utf-8"),
-            )
+            self._query = Query(grammars.load_language(spec.grammar), spec.query)
             self.load_error = ""
         except Exception as exc:  # grammar or query broken: report, never raise
             self.load_error = f"{type(exc).__name__}: {exc}"
@@ -595,7 +591,7 @@ class QueryDrivenParser:
 
 
 def _blank_leading(source: str, pattern: re.Pattern[str] | None) -> str:
-    """Blank the leading lines that match *pattern* (catalog
+    """Blank the leading lines that match *pattern* (language.toml
     `blank_leading_lines`). Each line becomes spaces of the same UTF-8 length,
     so line numbers and byte offsets stay those of the original file."""
     if pattern is None:

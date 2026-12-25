@@ -26,7 +26,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Literal, Protocol, TypeVar
+from typing import Any, Literal, Protocol, TypeVar
 
 # ---------------------------------------------------------------------------
 # Vocabulary
@@ -541,15 +541,15 @@ class LanguageParser(Protocol):
     A parser is a stateless object. It must not read the file system, call a
     model, or use the network: everything it needs is in its arguments.
 
-    Class attributes:
+    Attributes:
     - `language`: lower-case language id, unique across parsers.
-    - `extensions`: file suffixes it handles, each starting with a dot.
-    - `version`: bump when output for the same input changes.
+    - `extensions`: lower-case file suffixes it handles, each starting with a dot.
+    - `version`: changes when output for the same input changes.
     """
 
-    language: ClassVar[str]
-    extensions: ClassVar[tuple[str, ...]]
-    version: ClassVar[str]
+    language: str
+    extensions: tuple[str, ...]
+    version: str
 
     def parse_file(self, relative_path: str, source: str) -> ParsedFile:
         """Parse *source*, the text of *relative_path* (POSIX separators).

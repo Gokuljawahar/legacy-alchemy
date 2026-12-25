@@ -1,0 +1,12 @@
+# DDS logical file (IBM i). Read by legacy_alchemy.languages; see the add-language skill.
+label = "DDS logical file (IBM i)"
+family = "ibm_i"
+extensions = [".lf"]
+status = "experimental"
+
+[grammar]
+id = "dds_lf"
+repo = "https://github.com/barrettotte/treesitter-ibmi.git"
+commit = "141c2ea8f43e9ab68e4d1fe593afec9e4f971564"
+path = "grammars/dds/lf"
+license = "MIT"

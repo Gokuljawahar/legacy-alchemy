@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from legacy_alchemy.languages import find_languages
 from legacy_alchemy.services.query import QueryService, load_query
 from legacy_alchemy.store.checkpoints import latest_modules
 from legacy_alchemy.store.models import SpecRow
@@ -23,10 +24,17 @@ SPECS_DIR = "specs"
 #: first line of every file written here; a file without it is from the old
 #: spec system and is moved to specs/old/ before it is replaced
 MARKER = "<!-- legacy-alchemy spec -->"
-#: Languages whose files are only included by others (context, not modules).
-INCLUDE_ONLY = frozenset({"copybook"})
 #: the state shown for each spec status; the workflow's own progress adds
 #: "needs a human" and "waiting", and a module without a spec is "missing"
+
+
+def _included_only() -> frozenset[str]:
+    """Languages whose files are only included by others (context, not modules)."""
+    return frozenset(
+        lang.id for lang in find_languages().languages.values() if lang.included_only
+    )
+
+
 STATES = {
     "approved": "accepted",
     "accepted": "waiting for approval",
@@ -53,7 +61,7 @@ def modules(graph: QueryService) -> list[str]:
     return sorted(
         f["relative_path"]
         for f in graph.all_files()
-        if f["language"] not in INCLUDE_ONLY and f["symbols"]
+        if f["language"] not in _included_only() and f["symbols"]
     )
 
 

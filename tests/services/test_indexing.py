@@ -14,6 +14,7 @@ import pytest
 from legacy_alchemy import grammars
 from legacy_alchemy.core.model import Diagnostic, ParsedFile, Span, Unit
 from legacy_alchemy.graph.resolver import resolve
+from legacy_alchemy.languages import find_languages
 from legacy_alchemy.parsers.project import parse_project
 from legacy_alchemy.parsers.registry import ParserRegistry
 from legacy_alchemy.services.indexing import index_project
@@ -21,7 +22,7 @@ from legacy_alchemy.store import Store, open_store
 from legacy_alchemy.store.models import DataStoreRef
 from tests.linelang import LineLangParser
 
-FIXTURES = Path(__file__).parents[1] / "parsers" / "fixtures"
+LANGUAGES = Path(__file__).parents[2] / "src" / "legacy_alchemy" / "languages"
 REPO = str(Path(__file__).resolve().parents[2])
 
 V1 = {
@@ -230,7 +231,7 @@ def test_a_result_from_a_missing_grammar_is_not_cached(
 ) -> None:
     root = write(tmp_path / "src", {"x.fk": "anything\n"})
     flaky = _Flaky()
-    reg = ParserRegistry(package=None, entry_point_group=None)
+    reg = ParserRegistry()
     reg.add(flaky)
     pid = index_project(store, root, registry=reg).project_id
     assert store.files.get(pid, "x.fk").parse_status == "partial"  # type: ignore[union-attr]
@@ -344,7 +345,7 @@ def test_killed_after_commit_has_the_complete_new_index(tmp_path: Path) -> None:
 
 
 def _cobol_built() -> bool:
-    return grammars.is_built(grammars.catalog().grammars["cobol"])
+    return grammars.is_built(find_languages().languages["cobol"].grammar)
 
 
 @pytest.mark.skipif(
@@ -355,7 +356,9 @@ def test_cobol_includes_and_accesses_reach_the_store(
 ) -> None:
     root = tmp_path / "src"
     root.mkdir()
-    (root / "basic.cbl").write_bytes((FIXTURES / "cobol" / "basic.cbl").read_bytes())
+    (root / "basic.cbl").write_bytes(
+        (LANGUAGES / "cobol" / "fixtures" / "basic.cbl").read_bytes()
+    )
     write(root, {"CVACT01Y.cpy": "       01  ACCT-REC PIC X.\n"})
     pid = index_project(store, root).project_id
 

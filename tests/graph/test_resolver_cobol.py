@@ -23,11 +23,13 @@ from legacy_alchemy.core.model import (
     ValueBinding,
 )
 from legacy_alchemy.graph.resolver import ResolvedProject, resolve
+from legacy_alchemy.languages import find_languages
 from legacy_alchemy.parsers.project import parse_project
 
 from .helpers import expect, one
 
-FIXTURE = Path(__file__).parents[1] / "parsers" / "fixtures" / "cobol" / "basic.cbl"
+LANGUAGES = Path(__file__).parents[2] / "src" / "legacy_alchemy" / "languages"
+FIXTURE = LANGUAGES / "cobol" / "fixtures" / "basic.cbl"
 
 
 def program(
@@ -303,7 +305,7 @@ def test_copy_of_a_member_outside_the_project() -> None:
 
 
 def _cobol_built() -> bool:
-    return grammars.is_built(grammars.catalog().grammars["cobol"])
+    return grammars.is_built(find_languages().languages["cobol"].grammar)
 
 
 @pytest.mark.skipif(

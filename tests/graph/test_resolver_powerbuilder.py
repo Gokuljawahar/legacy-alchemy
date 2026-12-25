@@ -14,13 +14,13 @@ import pytest
 from legacy_alchemy import grammars
 from legacy_alchemy.core.model import CallSite, ParsedFile, ParsedProject, Span, Unit
 from legacy_alchemy.graph.resolver import ResolvedProject, resolve
+from legacy_alchemy.languages import find_languages
 from legacy_alchemy.parsers.project import parse_project
 
 from .helpers import expect, one
 
-FIXTURE = (
-    Path(__file__).parents[1] / "parsers" / "fixtures" / "powerbuilder" / "basic.srw"
-)
+LANGUAGES = Path(__file__).parents[2] / "src" / "legacy_alchemy" / "languages"
+FIXTURE = LANGUAGES / "powerbuilder" / "fixtures" / "basic.srw"
 
 
 def pb_object(
@@ -319,7 +319,7 @@ def test_system_function_is_not_in_the_project() -> None:
 
 
 def _pb_built() -> bool:
-    return grammars.is_built(grammars.catalog().grammars["powerscript"])
+    return grammars.is_built(find_languages().languages["powerbuilder"].grammar)
 
 
 @pytest.mark.skipif(
