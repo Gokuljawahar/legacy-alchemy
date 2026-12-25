@@ -70,6 +70,7 @@ from legacy_alchemy.contracts.specs import (
     validate_spec,
 )
 from legacy_alchemy.services import specs as spec_views
+from legacy_alchemy.services.coverage import citations_of, uncited
 from legacy_alchemy.services.indexing import index_project
 from legacy_alchemy.services.query import STATE_DB, NoIndex, QueryService, load_query
 from legacy_alchemy.store import Store, open_store
@@ -464,7 +465,7 @@ def _dispatch(
                             data = _analyst_data(graph, store, state, unit, m, p)
                             role, contract = "analyst", ANALYST_INPUT
                         else:  # review
-                            data = _reviewer_data(store, p["spec_id"])
+                            data = _reviewer_data(graph, store, p["spec_id"])
                             role, contract = "reviewer", REVIEWER_INPUT
                     except FileNotFoundError as exc:
                         p.update(status="needs_human", reason=f"missing: {exc}")
@@ -551,11 +552,12 @@ def start_host_run(graph: QueryService, store: Store, module: str) -> AnalystInp
     return AnalystInput.model_validate({**data, "run_id": run.id})
 
 
-def _reviewer_data(store: Store, spec_id: int) -> dict[str, Any]:
+def _reviewer_data(graph: QueryService, store: Store, spec_id: int) -> dict[str, Any]:
     spec = store.specs.get(spec_id)
     assert spec is not None
     analyst = store.runs.get(spec.run_id)
     assert analyst is not None and isinstance(analyst.input, dict)
+    _parts, missed = uncited(graph, spec.module_path, citations_of(spec.body))
     return {
         "module_path": spec.module_path,
         "spec_run_id": spec.run_id,
@@ -563,6 +565,7 @@ def _reviewer_data(store: Store, spec_id: int) -> dict[str, Any]:
         "spec": spec.body,
         "files": analyst.input["files"],
         "sources": analyst.input.get("context", {}).get("sources", {}),
+        "not_cited": [p.to_dict() for p in missed],
     }
 
 
@@ -805,6 +808,7 @@ def _review(
             "run_id": run.id,
             "spec": AnalystOutput.model_validate(data["spec"]),
             "files": data["files"],
+            "not_cited": data.get("not_cited", ()),
         }
     )
     request = RunRequest(
@@ -815,6 +819,7 @@ def _review(
             {
                 "spec": given.spec.model_dump(mode="json"),
                 "files": data["files"],
+                "not_cited": given.not_cited,
                 "sources": data.get("sources", {}),
             },
         ),

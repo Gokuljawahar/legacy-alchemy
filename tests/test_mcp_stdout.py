@@ -52,6 +52,7 @@ def _calls(d: str) -> list[tuple[str, dict[str, object]]]:
             {"relative_path": "models.tl", "content": "# not a valid spec"},
         ),
         ("la_spec_list", {}),
+        ("la_gaps", {}),
         ("la_spec_read", {"spec_name": "models.tl"}),
     ]
 

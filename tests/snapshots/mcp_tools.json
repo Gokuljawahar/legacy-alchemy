@@ -23,6 +23,25 @@
   "name": "la_analyze"
  },
  {
+  "description": "What did the specs miss? Per module the parts (paragraphs, functions, events, steps) that no business rule cites, known writers of data first. Computed from the graph, no model. A part may need no rule, such as opening a file: read it and decide. State 'no spec' or 'outdated': not checked. 'unknown': nothing in the file was recognised as code, read it yourself. 'unread': why a file was not read completely.",
+  "input_schema": {
+   "properties": {
+    "directory": {
+     "type": "string"
+    },
+    "relative_path": {
+     "default": "",
+     "type": "string"
+    }
+   },
+   "required": [
+    "directory"
+   ],
+   "type": "object"
+  },
+  "name": "la_gaps"
+ },
+ {
   "description": "Run a read-only Cypher statement against the code knowledge graph. Use MATCH patterns to explore files, symbols, includes and calls. Always use $parameters, never string-interpolate values.",
   "input_schema": {
    "properties": {

@@ -243,6 +243,41 @@ def test_reject_needs_a_reason_and_hands_it_to_the_agents(open_session: Open) ->
     assert "name the currency" in prompts[-1]
 
 
+def test_gaps(open_session: Open) -> None:
+    files = {
+        "a.tl": "def one\n# 1\ndef two\ncall three\ndef three\n",
+        "b.tl": "def b\n",
+    }
+    s = open_session(files)
+    assert "no spec yet" in _words(s("/gaps"))
+    s("/specs")
+    s("yes")
+    [table] = _of(s("/gaps"), Table)
+    assert "2 of 4 parts" in table.title
+    assert [row[:2] for row in table.rows] == [("a.tl", "2 of 3")]
+    words = _words(s("/gaps a.tl"))
+    assert "\ntwo\n3-4\ncalls three\n" in words, "the module is in the title"
+    assert "Every part" in _words(s("/gaps b.tl"))
+    assert _of(s("/gaps nowhere"), Problem)
+    assert "2 of 3 parts not cited" in _words(s("/approve"))
+
+
+def test_gaps_never_says_all_is_well_about_a_file_it_could_not_read(
+    open_session: Open,
+) -> None:
+    s = open_session({"a.tl": "def a\n", "odd.tl": "# no unit\n"})
+    s("/specs")
+    s("yes")
+    words = _words(s("/gaps"))
+    assert "Every part of 1 module" in words
+    assert "1 file with nothing it could recognise" in words
+    assert "no program units" in _words(s("/gaps odd.tl"))
+
+
+def test_gaps_without_any_code_says_so(open_session: Open) -> None:
+    assert "/index" in _words(open_session({})("/gaps"))
+
+
 def test_nothing_to_approve(open_session: Open) -> None:
     assert "Nothing waits" in _words(_of(open_session()("/approve"), Problem))
 
