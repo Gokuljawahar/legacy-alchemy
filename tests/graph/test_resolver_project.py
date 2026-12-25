@@ -1,8 +1,9 @@
 """Resolver on a realistic project, invariants, determinism and purity.
 
 The project in `tests/fixtures/resolver_project/` has two COBOL programs, a
-copybook and two PowerBuilder windows. Parsing it needs the COBOL and
-PowerBuilder grammars; CI builds them and fails when they cannot run.
+copybook, two PowerBuilder windows, a JCL job and a cataloged procedure.
+Parsing it needs the COBOL, PowerBuilder and JCL grammars; CI builds them and
+fails when they cannot run.
 """
 
 from __future__ import annotations
@@ -42,20 +43,21 @@ REASONS = re.compile(
     r"receiver-type-unknown|not-in-project|open-object|open-object-not-in-project|"
     r"create-object|ambiguous-create-object|event-by-name|ambiguous-event|"
     r"ambiguous-overload|no-matching-overload|owner-not-declared|named-store|"
-    r"dynamic-store|test-language|no-target|ambiguous)$"
+    r"dynamic-store|procedure|ambiguous-procedure|procedure-not-in-project|"
+    r"test-language|no-target|ambiguous)$"
 )
 
 
 def _grammars_built() -> bool:
     return all(
         getattr(get_parser(lang), "available", False)
-        for lang in ("cobol", "powerbuilder")
+        for lang in ("cobol", "powerbuilder", "jcl")
     )
 
 
 needs_grammars = pytest.mark.skipif(
     not _grammars_built(),
-    reason="run `legacy-alchemy grammars build cobol powerbuilder`",
+    reason="run `legacy-alchemy grammars build cobol powerbuilder jcl`",
 )
 
 

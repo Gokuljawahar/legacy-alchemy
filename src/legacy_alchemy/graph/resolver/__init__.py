@@ -5,7 +5,8 @@ file access. The builder (T8) persists its result; agents never call it.
 
 Pipeline: index nodes (stable `path::qualified_name` ids) -> DEFINES edges ->
 then one strategy per language (`strategy.py`): COBOL PERFORM, CALL and COPY;
-PowerBuilder ancestors, events and member calls. Output order follows the input
+PowerBuilder ancestors, events and member calls; the program and procedure
+each JCL step runs. Output order follows the input
 file order, then source order, so the same input gives byte-identical output.
 """
 
@@ -14,6 +15,7 @@ from __future__ import annotations
 from legacy_alchemy.graph.resolver.cobol import CobolStrategy
 from legacy_alchemy.graph.resolver.data import Access, StoreRef, resolve_accesses
 from legacy_alchemy.graph.resolver.index import Index
+from legacy_alchemy.graph.resolver.jcl import JclStrategy
 from legacy_alchemy.graph.resolver.model import (
     Dependency,
     Edge,
@@ -52,6 +54,7 @@ __all__ = [
 STRATEGIES: tuple[ResolverStrategy, ...] = (
     CobolStrategy(),
     PowerBuilderStrategy(),
+    JclStrategy(),
 )
 
 

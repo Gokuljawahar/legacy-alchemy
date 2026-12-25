@@ -13,6 +13,8 @@ Capture names (shared with the older `parsing.py` until task 12 removes it):
                                     (COBOL paragraphs, PowerBuilder controls);
                                     it ends before the next header of the same
                                     or an outer kind (outer = earlier pattern)
+  @definition.<kind>.end            a statement that closes the open <kind>
+                                    header (JCL PEND); it ends inner headers too
   @reference.call[.<scope>] + @name call; scope = local | program | any
   @reference.include + @name        textual include (COPY, SQL INCLUDE)
   @reference.inherit + @name        ancestor of the enclosing unit (Unit.bases)
@@ -419,6 +421,7 @@ class QueryDrivenParser:
 
         defs: list[_Def] = []
         headers: list[tuple[Node, str, str, str, int]] = []
+        ends: list[tuple[Node, str]] = []  # @definition.<kind>.end
         refs: list[_Ref] = []
         sql_warnings: list[Diagnostic] = []  # statements sqlglot could not read
         arguments: dict[int, set[int]] = {}  # @arguments node -> argument nodes
@@ -453,6 +456,9 @@ class QueryDrivenParser:
                     continue
                 node = nodes[0]
                 if cap == "binding.value":
+                    continue
+                if cap.startswith("definition.") and cap.endswith(".end"):
+                    ends.append((node, cap.split(".")[1]))
                     continue
                 if cap == "binding.target":
                     values = caps.get("binding.value", [])
@@ -573,7 +579,7 @@ class QueryDrivenParser:
                         )
                     )
 
-        defs.extend(_header_extents(headers))
+        defs.extend(_header_extents(headers, ends))
         units, spans, warnings = _nest(defs, module, path, parameters)
         return replace(
             base,
@@ -640,10 +646,13 @@ def _params_of(
 
 def _header_extents(
     headers: list[tuple[Node, str, str, str, int]],
+    ends: list[tuple[Node, str]] = (),  # type: ignore[assignment]
 ) -> list[_Def]:
     """Give header-only definitions an extent: from the header to just before
     the next sibling header of the same or an outer kind. Outer kinds are the
-    ones whose pattern comes first in the .scm file."""
+    ones whose pattern comes first in the .scm file. An end statement of the
+    header's own kind closes it and belongs to it; one of an outer kind closes
+    it just before."""
     if not headers:
         return []
     rank: dict[str, int] = {}
@@ -666,6 +675,15 @@ def _header_extents(
                 if rank[nkind] <= rank[kind]:
                     last = siblings[index[nxt.id] - 1]
                     break
+            for end, ekind in sorted(ends, key=lambda e: e[0].start_byte):
+                if ekind not in rank or rank[ekind] > rank[kind]:
+                    continue
+                if end.id not in index:
+                    continue
+                if not node.start_byte < end.start_byte <= last.start_byte:
+                    continue
+                last = end if ekind == kind else siblings[index[end.id] - 1]
+                break
             out.append(
                 _Def(
                     None,

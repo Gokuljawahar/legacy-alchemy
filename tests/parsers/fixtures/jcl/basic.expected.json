@@ -1,0 +1,198 @@
+{
+ "path": "basic.jcl",
+ "language": "jcl",
+ "lines": 16,
+ "sha256": "",
+ "entities": [
+  {
+   "kind": "module",
+   "name": "basic",
+   "qualified_name": "basic.jcl",
+   "span": {
+    "path": "basic.jcl",
+    "start_line": 1,
+    "end_line": 16
+   },
+   "parent": null,
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "job",
+   "name": "NIGHTLY",
+   "qualified_name": "NIGHTLY",
+   "span": {
+    "path": "basic.jcl",
+    "start_line": 1,
+    "end_line": 16
+   },
+   "parent": "basic.jcl",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "procedure",
+   "name": "POSTPROC",
+   "qualified_name": "NIGHTLY.POSTPROC",
+   "span": {
+    "path": "basic.jcl",
+    "start_line": 3,
+    "end_line": 6
+   },
+   "parent": "NIGHTLY",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "step",
+   "name": "POST",
+   "qualified_name": "NIGHTLY.POSTPROC.POST",
+   "span": {
+    "path": "basic.jcl",
+    "start_line": 4,
+    "end_line": 5
+   },
+   "parent": "NIGHTLY.POSTPROC",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "step",
+   "name": "STEP010",
+   "qualified_name": "NIGHTLY.STEP010",
+   "span": {
+    "path": "basic.jcl",
+    "start_line": 7,
+    "end_line": 11
+   },
+   "parent": "NIGHTLY",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "step",
+   "name": "STEP020",
+   "qualified_name": "NIGHTLY.STEP020",
+   "span": {
+    "path": "basic.jcl",
+    "start_line": 12,
+    "end_line": 12
+   },
+   "parent": "NIGHTLY",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "step",
+   "name": "STEP030",
+   "qualified_name": "NIGHTLY.STEP030",
+   "span": {
+    "path": "basic.jcl",
+    "start_line": 13,
+    "end_line": 13
+   },
+   "parent": "NIGHTLY",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "step",
+   "name": "STEP040",
+   "qualified_name": "NIGHTLY.STEP040",
+   "span": {
+    "path": "basic.jcl",
+    "start_line": 14,
+    "end_line": 16
+   },
+   "parent": "NIGHTLY",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  }
+ ],
+ "imports": [],
+ "calls": [
+  {
+   "caller": "NIGHTLY.POSTPROC.POST",
+   "callee_text": "CBACT03C",
+   "line": 4,
+   "scope": "program"
+  },
+  {
+   "caller": "NIGHTLY.STEP010",
+   "callee_text": "CBACT01C",
+   "line": 7,
+   "scope": "program"
+  },
+  {
+   "caller": "NIGHTLY.STEP020",
+   "callee_text": "POSTPROC",
+   "line": 12
+  },
+  {
+   "caller": "NIGHTLY.STEP030",
+   "callee_text": "SORTPROC",
+   "line": 13
+  },
+  {
+   "caller": "NIGHTLY.STEP040",
+   "callee_text": "CBACT02C",
+   "line": 14,
+   "scope": "program"
+  }
+ ],
+ "diagnostics": [],
+ "data_accesses": [
+  {
+   "scope": "NIGHTLY.POSTPROC.POST",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.LEDGER"
+   },
+   "op": "write",
+   "line": 5
+  },
+  {
+   "scope": "NIGHTLY.STEP010",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.MASTER"
+   },
+   "op": "read",
+   "line": 8
+  },
+  {
+   "scope": "NIGHTLY.STEP010",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.REPORT"
+   },
+   "op": "write",
+   "line": 9
+  },
+  {
+   "scope": "NIGHTLY.STEP040",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.REPORT"
+   },
+   "op": "update",
+   "line": 15
+  }
+ ]
+}

@@ -166,6 +166,127 @@
    "parse_status": "unparsed"
   },
   {
+   "node_id": "jcl/NIGHTLY.jcl::jcl/NIGHTLY.jcl",
+   "kind": "module",
+   "name": "NIGHTLY",
+   "qualified_name": "jcl/NIGHTLY.jcl",
+   "path": "jcl/NIGHTLY.jcl",
+   "start_line": 1,
+   "end_line": 16,
+   "parent_id": null,
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "jcl/NIGHTLY.jcl::NIGHTLY",
+   "kind": "job",
+   "name": "NIGHTLY",
+   "qualified_name": "NIGHTLY",
+   "path": "jcl/NIGHTLY.jcl",
+   "start_line": 1,
+   "end_line": 16,
+   "parent_id": "jcl/NIGHTLY.jcl::jcl/NIGHTLY.jcl",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "jcl/NIGHTLY.jcl::NIGHTLY.POSTPROC",
+   "kind": "procedure",
+   "name": "POSTPROC",
+   "qualified_name": "NIGHTLY.POSTPROC",
+   "path": "jcl/NIGHTLY.jcl",
+   "start_line": 3,
+   "end_line": 6,
+   "parent_id": "jcl/NIGHTLY.jcl::NIGHTLY",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "jcl/NIGHTLY.jcl::NIGHTLY.POSTPROC.POST",
+   "kind": "step",
+   "name": "POST",
+   "qualified_name": "NIGHTLY.POSTPROC.POST",
+   "path": "jcl/NIGHTLY.jcl",
+   "start_line": 4,
+   "end_line": 5,
+   "parent_id": "jcl/NIGHTLY.jcl::NIGHTLY.POSTPROC",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP010",
+   "kind": "step",
+   "name": "STEP010",
+   "qualified_name": "NIGHTLY.STEP010",
+   "path": "jcl/NIGHTLY.jcl",
+   "start_line": 7,
+   "end_line": 11,
+   "parent_id": "jcl/NIGHTLY.jcl::NIGHTLY",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP020",
+   "kind": "step",
+   "name": "STEP020",
+   "qualified_name": "NIGHTLY.STEP020",
+   "path": "jcl/NIGHTLY.jcl",
+   "start_line": 12,
+   "end_line": 12,
+   "parent_id": "jcl/NIGHTLY.jcl::NIGHTLY",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP030",
+   "kind": "step",
+   "name": "STEP030",
+   "qualified_name": "NIGHTLY.STEP030",
+   "path": "jcl/NIGHTLY.jcl",
+   "start_line": 13,
+   "end_line": 13,
+   "parent_id": "jcl/NIGHTLY.jcl::NIGHTLY",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP040",
+   "kind": "step",
+   "name": "STEP040",
+   "qualified_name": "NIGHTLY.STEP040",
+   "path": "jcl/NIGHTLY.jcl",
+   "start_line": 14,
+   "end_line": 16,
+   "parent_id": "jcl/NIGHTLY.jcl::NIGHTLY",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "jcl/SORTPROC.prc::jcl/SORTPROC.prc",
+   "kind": "module",
+   "name": "SORTPROC",
+   "qualified_name": "jcl/SORTPROC.prc",
+   "path": "jcl/SORTPROC.prc",
+   "start_line": 1,
+   "end_line": 5,
+   "parent_id": null,
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "jcl/SORTPROC.prc::SORTPROC",
+   "kind": "procedure",
+   "name": "SORTPROC",
+   "qualified_name": "SORTPROC",
+   "path": "jcl/SORTPROC.prc",
+   "start_line": 1,
+   "end_line": 4,
+   "parent_id": "jcl/SORTPROC.prc::jcl/SORTPROC.prc",
+   "parse_status": "parsed"
+  },
+  {
+   "node_id": "jcl/SORTPROC.prc::SORTPROC.SORT",
+   "kind": "step",
+   "name": "SORT",
+   "qualified_name": "SORTPROC.SORT",
+   "path": "jcl/SORTPROC.prc",
+   "start_line": 2,
+   "end_line": 4,
+   "parent_id": "jcl/SORTPROC.prc::SORTPROC",
+   "parse_status": "parsed"
+  },
+  {
    "node_id": "pb/w_orders.srw::pb/w_orders.srw",
    "kind": "module",
    "name": "w_orders",
@@ -437,6 +558,96 @@
    "dst_id": "cobol/CBACT02C.cbl::CBACT02C.1000-WORK",
    "dst_ref": "CBACT02C.1000-WORK",
    "line": 7,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "jcl/NIGHTLY.jcl::jcl/NIGHTLY.jcl",
+   "dst_id": "jcl/NIGHTLY.jcl::NIGHTLY",
+   "dst_ref": "NIGHTLY",
+   "line": 1,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY",
+   "dst_id": "jcl/NIGHTLY.jcl::NIGHTLY.POSTPROC",
+   "dst_ref": "NIGHTLY.POSTPROC",
+   "line": 3,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.POSTPROC",
+   "dst_id": "jcl/NIGHTLY.jcl::NIGHTLY.POSTPROC.POST",
+   "dst_ref": "NIGHTLY.POSTPROC.POST",
+   "line": 4,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY",
+   "dst_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP010",
+   "dst_ref": "NIGHTLY.STEP010",
+   "line": 7,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY",
+   "dst_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP020",
+   "dst_ref": "NIGHTLY.STEP020",
+   "line": 12,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY",
+   "dst_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP030",
+   "dst_ref": "NIGHTLY.STEP030",
+   "line": 13,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY",
+   "dst_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP040",
+   "dst_ref": "NIGHTLY.STEP040",
+   "line": 14,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "jcl/SORTPROC.prc::jcl/SORTPROC.prc",
+   "dst_id": "jcl/SORTPROC.prc::SORTPROC",
+   "dst_ref": "SORTPROC",
+   "line": 1,
+   "resolution": "exact",
+   "reason": "containment",
+   "candidates": []
+  },
+  {
+   "kind": "DEFINES",
+   "src_id": "jcl/SORTPROC.prc::SORTPROC",
+   "dst_id": "jcl/SORTPROC.prc::SORTPROC.SORT",
+   "dst_ref": "SORTPROC.SORT",
+   "line": 2,
    "resolution": "exact",
    "reason": "containment",
    "candidates": []
@@ -850,6 +1061,66 @@
    "resolution": "exact",
    "reason": "own-member",
    "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.POSTPROC.POST",
+   "dst_id": null,
+   "dst_ref": "CBACT03C",
+   "line": 4,
+   "resolution": "unresolved",
+   "reason": "program-not-in-project",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP010",
+   "dst_id": "cobol/CBACT01C.cbl::CBACT01C",
+   "dst_ref": "CBACT01C",
+   "line": 7,
+   "resolution": "exact",
+   "reason": "program-call",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP020",
+   "dst_id": "jcl/NIGHTLY.jcl::NIGHTLY.POSTPROC",
+   "dst_ref": "POSTPROC",
+   "line": 12,
+   "resolution": "exact",
+   "reason": "procedure",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP030",
+   "dst_id": "jcl/SORTPROC.prc::SORTPROC",
+   "dst_ref": "SORTPROC",
+   "line": 13,
+   "resolution": "exact",
+   "reason": "procedure",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP040",
+   "dst_id": "cobol/CBACT02C.cbl::CBACT02C",
+   "dst_ref": "CBACT02C",
+   "line": 14,
+   "resolution": "exact",
+   "reason": "program-call",
+   "candidates": []
+  },
+  {
+   "kind": "CALLS",
+   "src_id": "jcl/SORTPROC.prc::SORTPROC.SORT",
+   "dst_id": null,
+   "dst_ref": "SORT",
+   "line": 2,
+   "resolution": "unresolved",
+   "reason": "program-not-in-project",
+   "candidates": []
   }
  ],
  "dependencies": [],
@@ -991,6 +1262,90 @@
    "dst_ref": "CA00",
    "op": "access",
    "line": 60,
+   "resolution": "exact",
+   "reason": "named-store",
+   "candidates": []
+  },
+  {
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.POSTPROC.POST",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.LEDGER",
+    "qualifier": ""
+   },
+   "dst_ref": "PROD.ACCT.LEDGER",
+   "op": "write",
+   "line": 5,
+   "resolution": "exact",
+   "reason": "named-store",
+   "candidates": []
+  },
+  {
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP010",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.MASTER",
+    "qualifier": ""
+   },
+   "dst_ref": "PROD.ACCT.MASTER",
+   "op": "read",
+   "line": 8,
+   "resolution": "exact",
+   "reason": "named-store",
+   "candidates": []
+  },
+  {
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP010",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.REPORT",
+    "qualifier": ""
+   },
+   "dst_ref": "PROD.ACCT.REPORT",
+   "op": "write",
+   "line": 9,
+   "resolution": "exact",
+   "reason": "named-store",
+   "candidates": []
+  },
+  {
+   "src_id": "jcl/NIGHTLY.jcl::NIGHTLY.STEP040",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.REPORT",
+    "qualifier": ""
+   },
+   "dst_ref": "PROD.ACCT.REPORT",
+   "op": "update",
+   "line": 15,
+   "resolution": "exact",
+   "reason": "named-store",
+   "candidates": []
+  },
+  {
+   "src_id": "jcl/SORTPROC.prc::SORTPROC.SORT",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.REPORT",
+    "qualifier": ""
+   },
+   "dst_ref": "PROD.ACCT.REPORT",
+   "op": "read",
+   "line": 3,
+   "resolution": "exact",
+   "reason": "named-store",
+   "candidates": []
+  },
+  {
+   "src_id": "jcl/SORTPROC.prc::SORTPROC.SORT",
+   "store": {
+    "kind": "dataset",
+    "name": "PROD.ACCT.SORTED",
+    "qualifier": ""
+   },
+   "dst_ref": "PROD.ACCT.SORTED",
+   "op": "write",
+   "line": 4,
    "resolution": "exact",
    "reason": "named-store",
    "candidates": []
