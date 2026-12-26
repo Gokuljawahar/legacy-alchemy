@@ -1,0 +1,32 @@
+{
+ "path": "syntax_error.pkb",
+ "language": "plsql",
+ "lines": 6,
+ "sha256": "",
+ "entities": [
+  {
+   "kind": "module",
+   "name": "syntax_error",
+   "qualified_name": "syntax_error.pkb",
+   "span": {
+    "path": "syntax_error.pkb",
+    "start_line": 1,
+    "end_line": 6
+   },
+   "parent": null,
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  }
+ ],
+ "imports": [],
+ "calls": [],
+ "diagnostics": [
+  {
+   "path": "syntax_error.pkb",
+   "line": 1,
+   "message": "syntax error (lines 1-5)"
+  }
+ ]
+}
