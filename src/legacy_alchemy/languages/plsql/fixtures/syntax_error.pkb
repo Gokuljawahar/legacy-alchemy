@@ -1,0 +1,5 @@
+CREATE OR REPLACE PROCEDURE broken_proc IS
+BEGIN
+  SELECT FROM WHERE ;
+END broken_proc;
+/

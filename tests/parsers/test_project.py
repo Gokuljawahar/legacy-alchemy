@@ -101,6 +101,7 @@ def test_parser_versions_are_recorded(tmp_path: Path) -> None:
     assert versions == {
         "cobol": versions["cobol"],
         "jcl": versions["jcl"],
+        "plsql": versions["plsql"],
         "powerbuilder": versions["powerbuilder"],
         "testlang": "1",
     }
