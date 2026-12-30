@@ -1,0 +1,257 @@
+{
+ "path": "basic.pkb",
+ "language": "plsql",
+ "lines": 45,
+ "sha256": "",
+ "entities": [
+  {
+   "kind": "module",
+   "name": "basic",
+   "qualified_name": "basic.pkb",
+   "span": {
+    "path": "basic.pkb",
+    "start_line": 1,
+    "end_line": 45
+   },
+   "parent": null,
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": []
+  },
+  {
+   "kind": "package",
+   "name": "BILLING_PKG",
+   "qualified_name": "BILLING_PKG",
+   "span": {
+    "path": "basic.pkb",
+    "start_line": 1,
+    "end_line": 18
+   },
+   "parent": "basic.pkb",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "billing_pkg"
+  },
+  {
+   "kind": "function",
+   "name": "CALC_TAX",
+   "qualified_name": "BILLING_PKG.CALC_TAX",
+   "span": {
+    "path": "basic.pkb",
+    "start_line": 2,
+    "end_line": 5
+   },
+   "parent": "BILLING_PKG",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "calc_tax"
+  },
+  {
+   "kind": "procedure",
+   "name": "POST_INVOICE",
+   "qualified_name": "BILLING_PKG.POST_INVOICE",
+   "span": {
+    "path": "basic.pkb",
+    "start_line": 7,
+    "end_line": 16
+   },
+   "parent": "BILLING_PKG",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "post_invoice"
+  },
+  {
+   "kind": "procedure",
+   "name": "STANDALONE",
+   "qualified_name": "STANDALONE",
+   "span": {
+    "path": "basic.pkb",
+    "start_line": 20,
+    "end_line": 26
+   },
+   "parent": "basic.pkb",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "standalone"
+  },
+  {
+   "kind": "trigger",
+   "name": "TRG_X",
+   "qualified_name": "TRG_X",
+   "span": {
+    "path": "basic.pkb",
+    "start_line": 28,
+    "end_line": 32
+   },
+   "parent": "basic.pkb",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "trg_x"
+  },
+  {
+   "kind": "procedure",
+   "name": "SYNC_TOTALS",
+   "qualified_name": "SYNC_TOTALS",
+   "span": {
+    "path": "basic.pkb",
+    "start_line": 34,
+    "end_line": 44
+   },
+   "parent": "basic.pkb",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "sync_totals"
+  }
+ ],
+ "imports": [],
+ "calls": [
+  {
+   "caller": "BILLING_PKG.POST_INVOICE",
+   "callee_text": "CALC_TAX",
+   "line": 10
+  },
+  {
+   "caller": "BILLING_PKG.POST_INVOICE",
+   "callee_text": "SEND_EMAIL",
+   "line": 15,
+   "qualifier": "NOTIFY_PKG"
+  },
+  {
+   "caller": "STANDALONE",
+   "callee_text": "INIT_ALL",
+   "line": 22
+  },
+  {
+   "caller": "STANDALONE",
+   "callee_text": "DEEP",
+   "line": 23,
+   "qualifier": "UTIL_PKG"
+  },
+  {
+   "caller": "TRG_X",
+   "callee_text": "INIT_ALL",
+   "line": 30
+  },
+  {
+   "caller": "SYNC_TOTALS",
+   "callee_text": "LOG_LINE",
+   "line": 39
+  }
+ ],
+ "diagnostics": [],
+ "data_accesses": [
+  {
+   "scope": "BILLING_PKG.POST_INVOICE",
+   "store": {
+    "kind": "table",
+    "name": "INVOICES",
+    "qualifier": "BILLING"
+   },
+   "op": "read",
+   "line": 11
+  },
+  {
+   "scope": "BILLING_PKG.POST_INVOICE",
+   "store": {
+    "kind": "table",
+    "name": "AUDIT_LOG"
+   },
+   "op": "write",
+   "line": 12
+  },
+  {
+   "scope": "BILLING_PKG.POST_INVOICE",
+   "store": {
+    "kind": "table",
+    "name": "INVOICES"
+   },
+   "op": "update",
+   "line": 13
+  },
+  {
+   "scope": "BILLING_PKG.POST_INVOICE",
+   "store": {
+    "kind": "table",
+    "name": "TEMP_INVOICES"
+   },
+   "op": "delete",
+   "line": 14
+  },
+  {
+   "scope": "STANDALONE",
+   "store": {
+    "kind": "table",
+    "name": "DST_T"
+   },
+   "op": "write",
+   "line": 24
+  },
+  {
+   "scope": "STANDALONE",
+   "store": {
+    "kind": "table",
+    "name": "SRC_T"
+   },
+   "op": "read",
+   "line": 24
+  },
+  {
+   "scope": "SYNC_TOTALS",
+   "store": {
+    "kind": "table",
+    "name": "STAGING"
+   },
+   "op": "read",
+   "line": 36
+  },
+  {
+   "scope": "SYNC_TOTALS",
+   "store": {
+    "kind": "table",
+    "name": "TOTALS"
+   },
+   "op": "write",
+   "line": 36
+  },
+  {
+   "scope": "SYNC_TOTALS",
+   "store": {
+    "kind": "table",
+    "name": "LINES_TAB"
+   },
+   "op": "read",
+   "line": 38
+  },
+  {
+   "scope": "SYNC_TOTALS",
+   "store": {
+    "kind": "table",
+    "name": "ARCHIVE"
+   },
+   "op": "delete",
+   "line": 41
+  },
+  {
+   "scope": "SYNC_TOTALS",
+   "store": {
+    "kind": "table",
+    "name": "CLOSED_IDS"
+   },
+   "op": "read",
+   "line": 41
+  }
+ ]
+}

@@ -105,9 +105,10 @@ def test_every_folder_in_the_package_is_a_language() -> None:
         assert lang.extensions and all(e == e.lower() for e in lang.extensions)
 
 
-def test_the_three_parsed_languages_have_a_query_and_two_have_more() -> None:
+def test_the_parsed_languages_have_a_query_and_some_have_a_resolver() -> None:
     langs = find_languages().languages
-    assert [i for i in OURS if langs[i].query] == ["cobol", "jcl", "powerbuilder"]
+    parsed = ["cobol", "jcl", "plsql", "powerbuilder", "vb6"]
+    assert [i for i in OURS if langs[i].query] == parsed
     assert [i for i in OURS if langs[i].resolver] == ["cobol", "jcl", "powerbuilder"]
     assert langs["copybook"].grammar is None
 
