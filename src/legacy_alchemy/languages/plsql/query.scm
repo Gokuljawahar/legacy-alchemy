@@ -93,39 +93,23 @@
   ";") @reference.call
 
 ; ---------------------------------------------------------------- table access
-; SELECT ... FROM [schema.]table
-(sql_statement_select
-  (table_list
-    (table_list_element
-      (referenced_element
-        . (identifier) @qualifier
-        "."
-        (identifier) @name .)))) @reference.data.table.read
+; A FROM list is a read wherever it stands: a statement, a subquery, an inline
+; view, WITH, a cursor or INSERT ... SELECT. DUAL is Oracle's dummy table.
+; Known gap: a WITH name in a FROM list is taken for a table.
+(table_list
+  (table_list_element
+    (referenced_element
+      . (identifier) @qualifier
+      "."
+      (identifier) @name .))) @reference.data.table.read
 
-(sql_statement_select
-  (table_list
-    (table_list_element
-      (referenced_element
-        . (identifier) @name .)))) @reference.data.table.read
+(table_list
+  (table_list_element
+    (referenced_element
+      . (identifier) @name .))
+  (#not-match? @name "(?i)^dual$")) @reference.data.table.read
 
-; INSERT ... SELECT ... FROM [schema.]table
-(single_table_insert
-  (kw_from)
-  (table_list
-    (table_list_element
-      (referenced_element
-        . (identifier) @qualifier
-        "."
-        (identifier) @name .)))) @reference.data.table.read
-
-(single_table_insert
-  (kw_from)
-  (table_list
-    (table_list_element
-      (referenced_element
-        . (identifier) @name .)))) @reference.data.table.read
-
-; SELECT ... FROM [schema.]table JOIN [schema.]table
+; [schema.]table JOIN [schema.]table
 (join_clause
   (referenced_element
     . (identifier) @qualifier
@@ -135,6 +119,31 @@
 (join_clause
   (referenced_element
     . (identifier) @name .)) @reference.data.table.read
+
+; MERGE INTO [schema.]target USING [schema.]source
+(sql_statement_merge
+  (kw_into)
+  . (referenced_element
+      . (identifier) @qualifier
+      "."
+      (identifier) @name .)) @reference.data.table.write
+
+(sql_statement_merge
+  (kw_into)
+  . (referenced_element
+      . (identifier) @name .)) @reference.data.table.write
+
+(sql_statement_merge
+  (kw_using)
+  . (referenced_element
+      . (identifier) @qualifier
+      "."
+      (identifier) @name .)) @reference.data.table.read
+
+(sql_statement_merge
+  (kw_using)
+  . (referenced_element
+      . (identifier) @name .)) @reference.data.table.read
 
 ; INSERT INTO [schema.]table
 (sql_statement_insert

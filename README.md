@@ -20,7 +20,8 @@ There are no API keys and no telemetry. Source code is seen only by the agent yo
 | PowerBuilder | units, calls and data access are in the graph. 738 of 755 files of a large open-source library are read completely |
 | COBOL | units, calls, copybook includes and data access are in the graph. Many real programs are read only in part, and the tool says which; copybooks are not parsed yet |
 | JCL | jobs, procedures and steps are indexed; `EXEC PGM=X` connects a step to the COBOL program X, and DD statements give datasets read or written. Experimental |
-| PL/SQL, VB6, RPG with CL and DDS, PL/I | a [language folder](src/legacy_alchemy/languages) with its grammar; the extraction query is still needed. [Contributions welcome](CONTRIBUTING.md#add-a-language) |
+| PL/SQL | packages, procedures, functions, triggers, calls and table access are in the graph. Experimental |
+| VB6, RPG with CL and DDS, PL/I | a [language folder](src/legacy_alchemy/languages) with its grammar; the extraction query is still needed. [Contributions welcome](CONTRIBUTING.md#add-a-language) |
 
 Only legacy languages are parsed. Python files are not indexed, and `index` says that they are not a legacy language. What is known about other legacy languages, such as ABAP, Delphi or Natural, is in [docs/LANGUAGES.md](docs/LANGUAGES.md).
 

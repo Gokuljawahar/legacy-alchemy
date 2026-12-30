@@ -36,6 +36,7 @@ def test_default_registry_has_a_parser_for_each_language_with_a_query() -> None:
     assert [p.language for p in all_parsers()] == [
         "cobol",
         "jcl",
+        "plsql",
         "powerbuilder",
         "testlang",
     ]

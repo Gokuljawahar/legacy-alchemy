@@ -30,3 +30,15 @@ BEGIN
   init_all;
 END trg_x;
 /
+
+CREATE OR REPLACE PROCEDURE sync_totals IS
+BEGIN
+  MERGE INTO totals t USING staging s ON (t.id = s.id)
+    WHEN MATCHED THEN UPDATE SET t.n = s.n;
+  FOR r IN (SELECT id FROM lines_tab) LOOP
+    log_line(r.id);
+  END LOOP;
+  DELETE FROM archive WHERE id IN (SELECT id FROM closed_ids);
+  SELECT log_seq.NEXTVAL INTO v_id FROM dual;
+END sync_totals;
+/

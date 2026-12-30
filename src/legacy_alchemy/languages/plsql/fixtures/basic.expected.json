@@ -1,7 +1,7 @@
 {
  "path": "basic.pkb",
  "language": "plsql",
- "lines": 33,
+ "lines": 45,
  "sha256": "",
  "entities": [
   {
@@ -11,7 +11,7 @@
    "span": {
     "path": "basic.pkb",
     "start_line": 1,
-    "end_line": 33
+    "end_line": 45
    },
    "parent": null,
    "signature": null,
@@ -98,6 +98,22 @@
    "decorators": [],
    "bases": [],
    "spelling": "trg_x"
+  },
+  {
+   "kind": "procedure",
+   "name": "SYNC_TOTALS",
+   "qualified_name": "SYNC_TOTALS",
+   "span": {
+    "path": "basic.pkb",
+    "start_line": 34,
+    "end_line": 44
+   },
+   "parent": "basic.pkb",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "sync_totals"
   }
  ],
  "imports": [],
@@ -128,6 +144,11 @@
    "caller": "TRG_X",
    "callee_text": "INIT_ALL",
    "line": 30
+  },
+  {
+   "caller": "SYNC_TOTALS",
+   "callee_text": "LOG_LINE",
+   "line": 39
   }
  ],
  "diagnostics": [],
@@ -186,6 +207,51 @@
    },
    "op": "read",
    "line": 24
+  },
+  {
+   "scope": "SYNC_TOTALS",
+   "store": {
+    "kind": "table",
+    "name": "STAGING"
+   },
+   "op": "read",
+   "line": 36
+  },
+  {
+   "scope": "SYNC_TOTALS",
+   "store": {
+    "kind": "table",
+    "name": "TOTALS"
+   },
+   "op": "write",
+   "line": 36
+  },
+  {
+   "scope": "SYNC_TOTALS",
+   "store": {
+    "kind": "table",
+    "name": "LINES_TAB"
+   },
+   "op": "read",
+   "line": 38
+  },
+  {
+   "scope": "SYNC_TOTALS",
+   "store": {
+    "kind": "table",
+    "name": "ARCHIVE"
+   },
+   "op": "delete",
+   "line": 41
+  },
+  {
+   "scope": "SYNC_TOTALS",
+   "store": {
+    "kind": "table",
+    "name": "CLOSED_IDS"
+   },
+   "op": "read",
+   "line": 41
   }
  ]
 }
