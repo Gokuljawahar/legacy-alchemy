@@ -39,6 +39,7 @@ def test_default_registry_has_a_parser_for_each_language_with_a_query() -> None:
         "plsql",
         "powerbuilder",
         "testlang",
+        "vb6",
     ]
     assert get_parser_for("tool.py") is None  # Python is not a legacy language
 

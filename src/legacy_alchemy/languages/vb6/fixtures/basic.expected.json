@@ -1,7 +1,7 @@
 {
  "path": "basic.frm",
  "language": "vb6",
- "lines": 25,
+ "lines": 35,
  "sha256": "",
  "entities": [
   {
@@ -11,7 +11,7 @@
    "span": {
     "path": "basic.frm",
     "start_line": 1,
-    "end_line": 25
+    "end_line": 35
    },
    "parent": null,
    "signature": null,
@@ -20,13 +20,13 @@
    "bases": []
   },
   {
-   "kind": "form",
+   "kind": "object",
    "name": "FRMMAIN",
    "qualified_name": "FRMMAIN",
    "span": {
     "path": "basic.frm",
     "start_line": 2,
-    "end_line": 5
+    "end_line": 8
    },
    "parent": "basic.frm",
    "signature": null,
@@ -36,13 +36,29 @@
    "spelling": "frmMain"
   },
   {
+   "kind": "control",
+   "name": "CMDOK",
+   "qualified_name": "FRMMAIN.CMDOK",
+   "span": {
+    "path": "basic.frm",
+    "start_line": 4,
+    "end_line": 7
+   },
+   "parent": "FRMMAIN",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "cmdOK"
+  },
+  {
    "kind": "procedure",
    "name": "FORM_LOAD",
    "qualified_name": "FORM_LOAD",
    "span": {
     "path": "basic.frm",
-    "start_line": 8,
-    "end_line": 17
+    "start_line": 11,
+    "end_line": 20
    },
    "parent": "basic.frm",
    "signature": null,
@@ -57,8 +73,8 @@
    "qualified_name": "COMPUTETOTAL",
    "span": {
     "path": "basic.frm",
-    "start_line": 18,
-    "end_line": 21
+    "start_line": 21,
+    "end_line": 24
    },
    "parent": "basic.frm",
    "signature": null,
@@ -73,8 +89,8 @@
    "qualified_name": "READY",
    "span": {
     "path": "basic.frm",
-    "start_line": 22,
-    "end_line": 25
+    "start_line": 25,
+    "end_line": 28
    },
    "parent": "basic.frm",
    "signature": null,
@@ -82,6 +98,22 @@
    "decorators": [],
    "bases": [],
    "spelling": "Ready"
+  },
+  {
+   "kind": "procedure",
+   "name": "CMDOK_CLICK",
+   "qualified_name": "CMDOK_CLICK",
+   "span": {
+    "path": "basic.frm",
+    "start_line": 29,
+    "end_line": 35
+   },
+   "parent": "basic.frm",
+   "signature": null,
+   "docstring": null,
+   "decorators": [],
+   "bases": [],
+   "spelling": "cmdOK_Click"
   }
  ],
  "imports": [],
@@ -89,34 +121,40 @@
   {
    "caller": "FORM_LOAD",
    "callee_text": "INITCONTROLS",
-   "line": 9
+   "line": 12
   },
   {
    "caller": "FORM_LOAD",
    "callee_text": "LOGMESSAGE",
-   "line": 10,
+   "line": 13,
    "qualifier": "MODUTILS"
   },
   {
    "caller": "FORM_LOAD",
    "callee_text": "DOWORK",
-   "line": 11
+   "line": 14
   },
   {
    "caller": "FORM_LOAD",
    "callee_text": "COMPUTE",
-   "line": 12
+   "line": 15
   },
   {
    "caller": "FORM_LOAD",
    "callee_text": "ISOK",
-   "line": 13
+   "line": 16
   },
   {
    "caller": "FORM_LOAD",
    "callee_text": "RUN",
-   "line": 14,
+   "line": 17,
    "qualifier": "CHILD"
+  },
+  {
+   "caller": "CMDOK_CLICK",
+   "callee_text": "CHANGED",
+   "line": 33,
+   "names_event": true
   }
  ],
  "diagnostics": []

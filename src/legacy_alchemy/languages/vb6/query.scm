@@ -8,9 +8,17 @@
   (#match? @_k "(?i)^vb_name$"))
 
 ; ---------------------------------------------------------------- forms / controls
+; The form is an object and what is on it are controls: neither holds code, so
+; /gaps does not ask for a rule about them. Event handlers are module-level Subs.
+(metadata
+  (component_defn_block
+    (member_access)
+    (identifier) @name) @definition.object)
+
 (component_defn_block
-  (member_access)
-  (identifier) @name) @definition.form
+  (component_defn_block
+    (member_access)
+    (identifier) @name) @definition.control)
 
 ; ---------------------------------------------------------------- procedures, functions & properties
 (sub_declaration
@@ -33,7 +41,8 @@
 (method_invocation
   . (member_access
       (identifier) @qualifier
-      . (identifier) @name .)) @reference.call
+      . (identifier) @name .)
+  (#not-match? @name "^[.]")) @reference.call
 
 ; Method arg
 (method_invocation
@@ -48,7 +57,15 @@
 (function_invocation
   . (member_access
       (identifier) @qualifier
-      . (identifier) @name .)) @reference.call
+      . (identifier) @name .)
+  (#not-match? @name "^[.]")) @reference.call
 
 (function_invocation
   . (name_access) @name) @reference.call
+
+; RaiseEvent runs the handlers of the event
+(raise_event . (identifier) @name) @reference.call @names_event
+
+; Known gaps: calls inside With blocks, RaiseEvent without brackets (the grammar
+; rejects it), Event and Declare statements (no code), and `a(1)` on an array is
+; taken for a call.
