@@ -44,6 +44,7 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 - COBOL and PowerBuilder are `beta`, not `validated`, until their accuracy on real code is hand-checked (`docs/LARGE_CODEBASES.md`).
 
 ### Fixed
+- PowerBuilder: `call u_cb::clicked`, naming an ancestor, connects to the ancestor's event instead of being `receiver-type-unknown` (#37).
 - PowerBuilder: old-style `on clicked` … `end on` blocks are events, so the calls in them come from the event, not from the object around it (#41).
 - PowerBuilder: a call to a global function (`.srf`) is `global-function`, not `create-object`, goes to the function, and checks the number of arguments (#39).
 - COBOL: `PERFORM FOREVER`, `EXIT PERFORM CYCLE` and a scope end after `EXIT PERFORM` are no longer recorded as calls to paragraphs (#31).
