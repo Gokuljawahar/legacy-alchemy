@@ -49,6 +49,7 @@ def test_every_file_statement_of_the_sample() -> None:
     text = FIXTURE.read_text(encoding="utf-8")
     assert _parse(text).diagnostics == ()
     tran, acct, sort = "POSTING.TRAN-FILE", "POSTING.ACCT-FILE", "POSTING.SORT-FILE"
+    report = "POSTING.REPORT-FILE"
     named, record = "named-store", "record-of-file"
     lost = ("unresolved", "store-not-declared")
     assert _edges(text) == [
@@ -60,6 +61,8 @@ def test_every_file_statement_of_the_sample() -> None:
         ("3000-REPORT", "write", "RPT-LINE", None, *lost),
         # the copybook before it might hold another FD
         ("3000-REPORT", "write", "AFTER-COPY-REC", None, *lost),
+        ("4000-SORT", "write", "REPORT-FILE", report, "exact", named),
+        ("4000-SORT", "read", "TRAN-FILE", tran, "exact", named),
         ("4000-SORT", "write", "SORT-REC", sort, "exact", record),
         ("4000-SORT", "read", "SORT-FILE", sort, "exact", named),
     ]
@@ -139,3 +142,41 @@ def test_one_record_name_under_two_files_is_not_guessed() -> None:
         "       FD  OTHER-FILE.\n       01  IO-REC PIC X.\n       PROCEDURE DIVISION.",
     )
     assert [e[3:5] for e in _edges(text)] == [(None, "unresolved")]
+
+
+@pytest.mark.parametrize(
+    ("statement", "expected"),
+    [
+        ("SORT W ON ASCENDING KEY K USING A B GIVING C.", ["read A", "read B"]),
+        ("MERGE W ON ASCENDING KEY K USING A, B GIVING C.", ["read A", "read B"]),
+        ("SORT W ASCENDING KEY K INPUT PROCEDURE P GIVING C.", []),
+        ("SORT W ASCENDING KEY K USING A OUTPUT PROCEDURE P.", ["read A"]),
+        ("SORT WS-TABLE ASCENDING KEY K.", []),
+    ],
+)
+def test_sort_and_merge_name_what_they_read_and_write(
+    statement: str, expected: list[str]
+) -> None:
+    found = PROGRAM.format(name="ONE", statement=statement)
+    if "GIVING" in statement:
+        expected = [*expected, "write C"]
+    assert sorted(f"{e[1]} {e[2]}" for e in _edges(found)) == expected
+
+
+@pytest.mark.parametrize(
+    ("assign", "external"),
+    [
+        ("INFILE", "INFILE"),
+        ("UT-S-INFILE", "INFILE"),
+        ("'infile'", "INFILE"),
+        ("USING WS-NAME", None),  # a data item: known only when it runs
+        ("FIRST SECOND", None),  # the grammar loses the first one
+    ],
+)
+def test_the_name_of_a_file_outside_the_program(
+    assign: str, external: str | None
+) -> None:
+    text = PROGRAM.format(name="ONE", statement="READ ONE-FILE.")
+    parsed = _parse(text.replace("TO INFILE", f"TO {assign}"))
+    (file,) = [u for u in parsed.units if u.kind == "file"]
+    assert file.external == external

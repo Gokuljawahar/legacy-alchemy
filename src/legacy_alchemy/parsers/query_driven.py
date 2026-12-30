@@ -32,11 +32,15 @@ Capture names:
                                     record is not certain
   @store.end                        another program may start here: declarations
                                     before it do not count after it
+  @external                         on a definition or a data access: what
+                                    programs in other languages call the store
+                                    (COBOL ASSIGN TO, the name of a JCL DD)
   @reference.data.sql.<op> + @name  SQL text; tables are taken from it
   @qualifier                        schema or object before the name
   @variable                         on the @name node: the target is a data
                                     item whose value names it (CALL WS-PGM)
-  @constant.name + @constant.value  an initial value (COBOL VALUE 'X')
+  @constant.name [+ @constant.value] an initial value (COBOL VALUE 'X');
+                                    without a value: it is not known
   @arguments [+ @argument]          on a call: its argument list, and each
                                     argument; gives CallSite.arg_count
   @names_event                      on a call: it is written as an event call
@@ -55,6 +59,11 @@ Capture names:
                                     already carries the name
   @_anything                        helper for predicates, ignored
 
+`(#set! name.part "<regex>")` in a pattern: the names are not the text of @name
+but what the group of the regex finds in it, for text that the grammar does not
+take apart. Each match may hold several names (`USING IN-A IN-B`), and there may
+be several matches. `external.part` does the same for @external, first name only.
+
 Names are normalised (quotes and a trailing period removed, upper-cased for
 case-insensitive languages); `Unit.spelling` keeps the text as written.
 A target written as a string literal gets form "literal".
@@ -67,6 +76,7 @@ from __future__ import annotations
 
 import re
 from bisect import bisect
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from typing import Any, ClassVar
@@ -107,6 +117,18 @@ def _spelling(text: str) -> str:
 
 def _text(node: Node) -> str:
     return (node.text or b"").decode("utf-8", errors="replace")
+
+
+def _names(node: Node, part: str | None) -> Iterator[tuple[str, int]]:
+    """(name, line) in *node*: its text, or what the regex *part* finds in it."""
+    text, line = _text(node), node.start_point[0] + 1
+    if part is None:
+        yield text, line
+        return
+    for found in re.finditer(part, text):
+        for name in re.finditer(r"[^\s,]+", found[1]):
+            before = found.start(1) + name.start()
+            yield name[0], line + text.count("\n", 0, before)
 
 
 def _is_literal(node: Node) -> bool:
@@ -306,6 +328,7 @@ class _Def:
     end_line: int
     owner: str | None = None  # @owner: the unit it belongs to, by name
     header: bool = False  # from a @definition.<kind>.header
+    external: str | None = None
 
 
 @dataclass
@@ -324,6 +347,7 @@ class _Ref:
     args_id: int | None = None  # the @arguments node, to count arguments
     names_event: bool = False
     lookup: str = ""  # local | record: how to find the store
+    external: str | None = None
 
 
 @dataclass(frozen=True)
@@ -357,8 +381,8 @@ class QueryDrivenParser:
     """
 
     #: the engine; the language's own version is added, so a changed query or
-    #: language.toml parses files again (6: sqlglot; 7: SQL retries; 8: records)
-    ENGINE_VERSION: ClassVar[str] = "8"
+    #: language.toml parses files again (7: SQL retries; 8: records; 9: @external)
+    ENGINE_VERSION: ClassVar[str] = "9"
 
     def __init__(self, spec: Language) -> None:
         self._spec = spec
@@ -432,6 +456,26 @@ class QueryDrivenParser:
                 ),
             )
 
+    def _matches(
+        self, root: Node
+    ) -> Iterator[tuple[int, dict[str, list[Node]], str, int, str | None]]:
+        """(pattern, captures, name, line of the name, outside name) for every
+        name of every match."""
+        assert self._query is not None
+        for pattern, caps in QueryCursor(self._query).matches(root):
+            settings = self._query.pattern_settings(pattern)
+            external = None
+            for node in caps.get("external", [])[:1]:
+                for text, _ in _names(node, settings.get("external.part")):
+                    external = normalise(text, self._spec.case_insensitive)
+                    break
+            nodes = caps.get("name", [])
+            if not nodes:
+                yield pattern, caps, "", 0, external
+                continue
+            for name, line in _names(nodes[0], settings.get("name.part")):
+                yield pattern, caps, name, line, external
+
     def _extract(self, base: ParsedFile, module: Unit, source: bytes) -> ParsedFile:
         assert self._query is not None
         ci = self._spec.case_insensitive
@@ -447,7 +491,7 @@ class QueryDrivenParser:
         arguments: dict[int, set[int]] = {}  # @arguments node -> argument nodes
         parameters: dict[int, dict[int, str]] = {}  # @parameters -> byte: type
 
-        for pattern, caps in QueryCursor(self._query).matches(tree.root_node):
+        for pattern, caps, raw, line, external in self._matches(tree.root_node):
             names = caps.get("name", [])
             name_node = names[0] if names else None
             qual_nodes = caps.get("qualifier", [])
@@ -470,7 +514,7 @@ class QueryDrivenParser:
             for cap, nodes in caps.items():
                 if cap in _FACT_HELPERS:
                     continue
-                if cap in ("name", "qualifier", "owner", "variable", "module.name"):
+                if cap in _NAME_HELPERS:
                     continue
                 if cap.startswith("_") or cap == "constant.value":
                     continue
@@ -495,27 +539,24 @@ class QueryDrivenParser:
                     continue
                 if cap == "constant.name":
                     values = caps.get("constant.value", [])
-                    if values:
-                        refs.append(
-                            _Ref(
-                                node.start_byte,
-                                "binding",
-                                normalise(_text(node), ci),
-                                node.start_point[0] + 1,
-                                value=normalise(_text(values[0]), ci),
-                            )
+                    refs.append(
+                        _Ref(
+                            node.start_byte,
+                            "binding",
+                            normalise(_text(node), ci),
+                            node.start_point[0] + 1,
+                            value=normalise(_text(values[0]), ci) if values else None,
                         )
+                    )
                     continue
                 if cap in ("store.break", "store.end"):
                     marks.append(_Mark(node.start_byte, cap.split(".")[1]))
                     continue
                 if name_node is None:
                     continue
-                raw = _text(name_node)
                 target = normalise(raw, ci)
                 if not target:
                     continue
-                line = name_node.start_point[0] + 1
                 form: TargetForm = (
                     "literal"
                     if _is_literal(name_node)
@@ -541,6 +582,7 @@ class QueryDrivenParser:
                                 node.start_point[0] + 1,
                                 node.end_point[0] + 1,
                                 owner=owner,
+                                external=external,
                             )
                         )
                 elif parts[:2] == ["reference", "call"]:
@@ -602,6 +644,7 @@ class QueryDrivenParser:
                             op=_DATA_OPS.get(parts[3] if len(parts) > 3 else "access")
                             or "access",
                             lookup=parts[4] if len(parts) > 4 else "",
+                            external=external,
                         )
                     )
 
@@ -635,6 +678,10 @@ def _blank_leading(source: str, pattern: re.Pattern[str] | None) -> str:
     return "".join(lines)
 
 
+#: Captures that belong to a @definition or a @reference in the same pattern.
+_NAME_HELPERS = frozenset(
+    {"name", "qualifier", "owner", "variable", "module.name", "external"}
+)
 #: Captures that only feed argument counts and parameter types.
 _FACT_HELPERS = frozenset(
     {"arguments", "argument", "parameters", "parameter.type", "names_event"}
@@ -744,7 +791,8 @@ def _nest(
 
     A name defined twice in one parent gets `#2`, `#3` (ARCHITECTURE.md 4)."""
     seen: set[tuple[int, int, str]] = set()
-    defs.sort(key=lambda d: (d.start, -d.end))
+    # of two patterns for one unit, the one that knows its outside name counts
+    defs.sort(key=lambda d: (d.start, -d.end, d.external is None))
     stack: list[tuple[int, str]] = []
     placed: list[tuple[int, int, Unit]] = []
     spans: _SpanIndex = []
@@ -767,6 +815,7 @@ def _nest(
             parent=parent or module.qualified_name,
             spelling=d.spelling if d.spelling != d.name else None,
             parameters=_params_of(d, parameters or {}),
+            external=d.external,
         )
         placed.append((d.start, -d.end, unit))
         spans.append((d.start, d.end, unique))
@@ -927,6 +976,7 @@ def _data_accesses(
             line=r.line,
             form=form,
             record=record,
+            external=r.external,
         )
         out.setdefault((a.scope, a.store, a.op, a.line), a)
     return tuple(

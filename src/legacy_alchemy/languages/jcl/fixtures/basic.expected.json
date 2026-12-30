@@ -165,7 +165,8 @@
     "name": "PROD.ACCT.LEDGER"
    },
    "op": "write",
-   "line": 5
+   "line": 5,
+   "external": "LEDGER"
   },
   {
    "scope": "NIGHTLY.STEP010",
@@ -173,8 +174,9 @@
     "kind": "dataset",
     "name": "PROD.ACCT.MASTER"
    },
-   "op": "read",
-   "line": 8
+   "op": "access",
+   "line": 8,
+   "external": "ACCTFILE"
   },
   {
    "scope": "NIGHTLY.STEP010",
@@ -183,7 +185,18 @@
     "name": "PROD.ACCT.REPORT"
    },
    "op": "write",
-   "line": 9
+   "line": 9,
+   "external": "REPORT"
+  },
+  {
+   "scope": "NIGHTLY.STEP010",
+   "store": {
+    "kind": "none",
+    "name": "SYSOUT"
+   },
+   "op": "access",
+   "line": 11,
+   "external": "SYSOUT"
   },
   {
    "scope": "NIGHTLY.STEP040",
@@ -191,8 +204,9 @@
     "kind": "dataset",
     "name": "PROD.ACCT.REPORT"
    },
-   "op": "update",
-   "line": 15
+   "op": "access",
+   "line": 15,
+   "external": "INFILE"
   }
  ]
 }

@@ -105,7 +105,7 @@ def test_parser_versions_are_recorded(tmp_path: Path) -> None:
         "testlang": "1",
     }
     # the engine version, then one that changes with query.scm or language.toml
-    assert all(re.fullmatch(r"8-[0-9a-f]{12}", versions[k]) for k in ("cobol", "jcl"))
+    assert all(re.fullmatch(r"9-[0-9a-f]{12}", versions[k]) for k in ("cobol", "jcl"))
 
 
 def test_project_round_trips_through_json(tmp_path: Path) -> None:

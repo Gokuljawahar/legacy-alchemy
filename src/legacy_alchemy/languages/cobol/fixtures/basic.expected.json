@@ -47,7 +47,8 @@
    "signature": null,
    "docstring": null,
    "decorators": [],
-   "bases": []
+   "bases": [],
+   "external": "ACCTFILE"
   },
   {
    "kind": "section",

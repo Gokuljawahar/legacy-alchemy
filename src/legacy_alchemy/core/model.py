@@ -82,9 +82,11 @@ TARGET_FORMS: tuple[TargetForm, ...] = ("name", "literal", "variable", "dynamic"
 DataOp = Literal["read", "write", "update", "delete", "access"]
 DATA_OPS: tuple[DataOp, ...] = ("read", "write", "update", "delete", "access")
 
-#: A data store kind. Open, like unit kinds. Kinds in use:
+#: A data store kind. Open, like unit kinds. Kinds in use ("none": the name
+#: stands for no store, as in JCL `//REPORT DD DUMMY`):
 KNOWN_DATA_STORE_KINDS = frozenset(
     {"table", "file", "dataset", "queue", "screen", "datawindow", "transaction"}
+    | {"none"}
 )
 DataStoreKind = str
 
@@ -163,6 +165,9 @@ class Unit:
     #: declared parameter types, in order (`("long", "string[]")`), or None when
     #: the parser does not report them; lets the resolver tell overloads apart
     parameters: tuple[str, ...] | None = None
+    #: what programs in other languages call it: TRANFILE for COBOL
+    #: `SELECT TRAN-FILE ASSIGN TO TRANFILE`; see `DataAccess.external`
+    external: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -179,6 +184,7 @@ class Unit:
         _put(out, "spelling", self.spelling, None)
         if self.parameters is not None:
             out["parameters"] = list(self.parameters)
+        _put(out, "external", self.external, None)
         return out
 
     @classmethod
@@ -197,6 +203,7 @@ class Unit:
             parameters=(
                 tuple(d["parameters"]) if d.get("parameters") is not None else None
             ),
+            external=d.get("external"),
         )
 
 
@@ -364,6 +371,9 @@ class DataAccess:
     #: the name as written, when the store was looked up in the declarations of
     #: the program. Form "dynamic": it is not declared where it could be read
     record: str | None = None
+    #: the name under which the unit gives the store to the programs it runs:
+    #: TRANFILE for JCL `//TRANFILE DD DSN=PROD.TRANS`; see `Unit.external`
+    external: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -374,6 +384,7 @@ class DataAccess:
         }
         _put(out, "form", self.form, "name")
         _put(out, "record", self.record, None)
+        _put(out, "external", self.external, None)
         return out
 
     @classmethod
@@ -385,6 +396,7 @@ class DataAccess:
             d["line"],
             form=d.get("form", "name"),
             record=d.get("record"),
+            external=d.get("external"),
         )
 
 

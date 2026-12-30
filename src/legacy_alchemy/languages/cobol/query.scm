@@ -65,11 +65,21 @@
 (cics_receive  (cics_option (WORD) @_k . [(string_literal) @name (WORD) @name @variable (numeric_name) @name @variable]) (#match? @_k "(?i)^mapset$")) @reference.data.screen.read
 
 ; ---------------------------------------------------------------- batch files (SELECT … ASSIGN TO ddname)
+; `ASSIGN TO UT-S-TRANFILE`: what is before the last hyphen is only a comment.
+; The grammar leaves quotes around the name as errors. Any other error there is
+; a word it did not expect (`ASSIGN USING item`): then the name is not known.
+(select_statement . (_) @name . (ERROR)? @_q . [(WORD) (numeric_name)] @external
+ (#match? @_q "^['\"]$") (#set! external.part "([^-]+)$")) @definition.file
 (select_statement . (_) @name) @definition.file
 
 ; READ and DELETE name the file. WRITE, REWRITE and RELEASE name a record, and
-; the record belongs to the FD or SD above it. Not here: SORT ... USING/GIVING
-; (the grammar does not tell the two apart) and START (it does not know it).
+; the record belongs to the FD or SD above it. The grammar does not say which
+; files a SORT or MERGE reads and writes, but its text does. Not here: START,
+; which the grammar does not know. It moves to a record and reads nothing.
+([(sort_statement) (merge_statement)] @name (#set! name.part
+ "(?i)\\bUSING\\s+([\\w-]+(?:[\\s,]+[\\w-]+)*?)\\s*(?:\\bGIVING\\b|\\bOUTPUT\\b|\\.|$)")) @reference.data.file.read.local
+([(sort_statement) (merge_statement)] @name (#set! name.part
+ "(?i)\\bGIVING\\s+([\\w-]+(?:[\\s,]+[\\w-]+)*?)\\s*(?:\\.|$)")) @reference.data.file.write.local
 (read_statement . (WORD) @name) @reference.data.file.read.local
 (return_statement . (WORD) @name) @reference.data.file.read.local
 (delete_statement . (WORD) @name) @reference.data.file.delete.local

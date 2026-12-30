@@ -13,17 +13,27 @@ A store is identified by (kind, schema, name), so there is nothing to search:
   the part that failed may declare the record again. Not declared, or under
   two files: unresolved [store-not-declared]
 - not statically known: unresolved [dynamic-store]
+
+A language with rules of its own for the names of stores (JCL symbols and
+procedures) has a resolver that is a `StoreStrategy`. It also adds what only
+shows when all languages are resolved: that the file one program writes is the
+dataset another one reads, exact or heuristic [external-name].
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 from legacy_alchemy.core.model import DataOp, ValueBinding
 from legacy_alchemy.graph.resolver.index import Index
-from legacy_alchemy.graph.resolver.model import Resolution
+from legacy_alchemy.graph.resolver.model import Edge, Resolution
 from legacy_alchemy.graph.resolver.strategy import caller_node, variable_value
+
+#: The reason of an access that was found through the name of the store outside
+#: the program. The same statement has another access, to the store it names.
+EXTERNAL_NAME = "external-name"
 
 
 @dataclass(frozen=True)
@@ -39,7 +49,7 @@ class Access:
 
     src_id: str
     store: StoreRef | None
-    dst_ref: str  # the store or data item as written
+    dst_ref: str  # the store or data item as written; for a dataset, its DD name
     op: DataOp
     line: int
     resolution: Resolution
@@ -71,10 +81,34 @@ class Access:
         }
 
 
-def resolve_accesses(index: Index) -> tuple[Access, ...]:
+@runtime_checkable
+class StoreStrategy(Protocol):
+    """A resolver that also finds the stores that its files name."""
+
+    languages: tuple[str, ...]
+
+    def accesses(
+        self, index: Index, edges: Sequence[Edge], known: Sequence[Access]
+    ) -> Sequence[Access]:
+        """The accesses in its files, and those that its files add to the ones of
+        other languages (*known*). *edges* are the edges of every language."""
+        ...
+
+
+def resolve_accesses(
+    index: Index, edges: Sequence[Edge], strategies: Sequence[object]
+) -> tuple[Access, ...]:
+    own = [s for s in strategies if isinstance(s, StoreStrategy)]
+    out = _named(index, frozenset(x for s in own for x in s.languages))
+    for strategy in own:
+        out.extend(strategy.accesses(index, edges, tuple(out)))
+    return tuple(out)
+
+
+def _named(index: Index, skip: frozenset[str]) -> list[Access]:
     out: list[Access] = []
     for path, f in index.files.items():
-        if not f.data_accesses:
+        if not f.data_accesses or f.language in skip:
             continue
         bindings: dict[str, list[ValueBinding]] = {}
         for b in f.bindings:
@@ -135,4 +169,4 @@ def resolve_accesses(index: Index) -> tuple[Access, ...]:
                 out.append(
                     Access(src, None, name, a.op, a.line, "unresolved", "dynamic-store")
                 )
-    return tuple(out)
+    return out
