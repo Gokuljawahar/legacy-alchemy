@@ -55,6 +55,12 @@
   (#match? @_p "(?i)^parm$")
   (#set! name.part "^['(]+\\w+,([\\w@#$]+)")) @reference.call.program
 
+; INCLUDE MEMBER=X: the statements of the member stand here. They are recorded,
+; the member itself is not read into the job
+(include_statement
+  (operands (parameter (keyword) @_k (value (word) @name)))
+  (#match? @_k "(?i)^member$")) @reference.include
+
 ; DD DSN=X. A statement may go on in the next line: `//` and blanks
 ((dd_statement (name)? @external
    (operands (parameter (keyword) @_k (value . [(word) (string)] @name))) @_all)

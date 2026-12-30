@@ -24,7 +24,8 @@ does not count, and it may have no such statement.
 - `&&X` is a temporary dataset: another one in every job
 - a job changes the DD statements of a procedure it calls (`//STEP.NAME DD`);
   without STEP, those of the step changed last, at first of the first step
-- not read: INCLUDE groups, and what DDNAME= and `*.STEP.NAME` refer to
+- not read: what an INCLUDE member holds (the parser records its name), and
+  what DDNAME= and `*.STEP.NAME` refer to
 
 A program knows a dataset by the name of the DD statement: the COBOL file with
 `ASSIGN TO NAME` is the dataset of //NAME in the step that runs the program, or
