@@ -41,7 +41,8 @@ REASONS = re.compile(
     r"copybook-not-in-project|ancestor|ancestor-not-in-project|super-call|"
     r"not-in-ancestor|own-member|inherited-member|overridden-in-descendant|"
     r"receiver-type-unknown|not-in-project|open-object|open-object-not-in-project|"
-    r"create-object|ambiguous-create-object|event-by-name|ambiguous-event|"
+    r"create-object|ambiguous-create-object|global-function|event-by-name|"
+    r"ambiguous-event|"
     r"ambiguous-overload|no-matching-overload|owner-not-declared|named-store|"
     r"dynamic-store|procedure|ambiguous-procedure|procedure-not-in-project|"
     r"test-language|no-target|ambiguous)$"
@@ -80,8 +81,9 @@ def facts_project() -> ParsedProject:
         ),
     )
     b = program("sub/b.cbl", "B", [("paragraph", "B.MAIN", 5, 9)], partial=True)
+    z = program("sub/zzz.cbl", "OTHER", partial=True)
     jcl = ParsedFile(path="jobs/run.jcl", language="jcl", lines=4)
-    return ParsedProject(root=".", files=(a, b, jcl))
+    return ParsedProject(root=".", files=(a, b, z, jcl))
 
 
 @pytest.fixture
@@ -229,7 +231,7 @@ def test_the_refusals_are_exercised() -> None:
         "ambiguous-paragraph",
         "paragraph-not-found",
         "program-call",
-        # sub/b.cbl did not parse fully, so ZZZ may be in it: not "not found"
+        # sub/zzz.cbl did not parse fully and is named after ZZZ: not "not found"
         "partial-module",
     }
     assert must_see <= seen, must_see - seen

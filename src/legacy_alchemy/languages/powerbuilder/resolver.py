@@ -13,6 +13,8 @@ CALLS, by how the call is written:
   rules as for an ancestor [open-object]
 - `call super::ue_x` (qualifier SUPER): ue_x in the owner's ancestor chain,
   nearest first: exact [super-call]
+- `call w_base::ue_x` where w_base is an ancestor of the owner: as super::,
+  from w_base up: exact [super-call]
 - `parent.of_x()`, `this.of_x()`, `dw_1.of_x()`: the receiver is the owner's
   object, the owner, or a control of the owner's object; then as unqualified.
   Any other receiver is a variable whose type the parser does not know:
@@ -24,6 +26,8 @@ CALLS, by how the call is written:
   as an event call (`this.Event ue_x()`, `call w_x::ue_x`; names_event) may
   also reach an event: a plain `Close(this)` is the system function Close,
   never the window's close event
+- `f_x()` where f_x is a global function (an object from function_object, a
+  `.srf` file): its function, by parameter count: exact [global-function]
 - `create n_x`: the object or control n_x: exact [create-object]
 - `TriggerEvent(x, "ue_x")` (form "literal"): an event named ue_x found as
   above, heuristic [event-by-name], since the receiver argument is not read
@@ -254,24 +258,15 @@ class Resolver:
                     "unresolved",
                     "ancestor-not-in-project",
                 )
-            # `call super::x` calls an event
-            hit = self._select(ancestors[:1], text, _EVENTS, call.arg_count)
-            if hit is None:
-                return edge(
-                    "CALLS", src, text, line, None, "unresolved", "not-in-ancestor"
-                )
-            if hit.node is None:
-                return edge(
-                    "CALLS",
-                    src,
-                    text,
-                    line,
-                    None,
-                    "unresolved",
-                    hit.reason,
-                    hit.candidates,
-                )
-            return edge("CALLS", src, text, line, hit.node, "exact", "super-call")
+            return self._ancestors_event(src, call, ancestors[0])
+
+        if call.names_event and call.qualifier is not None and owner is not None:
+            # `call u_cb::clicked` names an ancestor: as super::, from there up
+            named = [
+                a for a in self._chain(owner)[1:] if a.entity.name == call.qualifier
+            ]
+            if named:
+                return self._ancestors_event(src, call, named[0])
 
         starts: list[Node] = [n for n in (owner, obj) if n is not None]
         if call.qualifier is not None:
@@ -327,6 +322,8 @@ class Resolver:
                     n for n in index.named_children(obj, text) if n.kind == "control"
                 ]
             if len(created) == 1:
+                if "FUNCTION_OBJECT" in created[0].entity.bases:
+                    return self._global_function(src, call, created[0])
                 return edge(
                     "CALLS", src, text, line, created[0], "exact", "create-object"
                 )
@@ -342,6 +339,30 @@ class Resolver:
                     _ids(created),
                 )
         return edge("CALLS", src, text, line, None, "unresolved", "not-in-project")
+
+    def _ancestors_event(self, src: Node, call: CallSite, start: Node) -> Edge:
+        """`call super::x` and `call w_base::x`: the event x from *start* up."""
+        text, line = call.callee_text, call.line
+        hit = self._select([start], text, _EVENTS, call.arg_count)
+        if hit is None:
+            return edge("CALLS", src, text, line, None, "unresolved", "not-in-ancestor")
+        if hit.node is None:
+            return edge(
+                "CALLS", src, text, line, None, "unresolved", hit.reason, hit.candidates
+            )
+        return edge("CALLS", src, text, line, hit.node, "exact", "super-call")
+
+    def _global_function(self, src: Node, call: CallSite, obj: Node) -> Edge:
+        """A call of the function a `.srf` file declares, never `create`."""
+        text, line = call.callee_text, call.line
+        hit = self._select([obj], text, _FUNCTIONS, call.arg_count)
+        if hit is not None and hit.node is None:
+            return edge(
+                "CALLS", src, text, line, None, "unresolved", hit.reason, hit.candidates
+            )
+        # a file read only in part may show the object but not its function
+        target = obj if hit is None or hit.node is None else hit.node
+        return edge("CALLS", src, text, line, target, "exact", "global-function")
 
     def _receiver(
         self, qualifier: str, owner: Node | None, obj: Node | None

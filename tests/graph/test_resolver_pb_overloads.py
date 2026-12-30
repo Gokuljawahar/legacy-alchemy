@@ -201,3 +201,26 @@ def test_a_single_version_still_resolves_without_counts() -> None:
         "own-member",
         "w.srw::W.OF_GET",
     )
+
+
+# f_setPlatform(invo_platform, TRUE) calls the function in f_setplatform.srf (#39)
+def test_a_global_function_is_not_an_object_being_created() -> None:
+    srf = pb(
+        "f_set.srf",
+        "F_SET",
+        "FUNCTION_OBJECT",
+        [("F_SET.F_SET", 5, ("powerobject", "boolean"))],
+    )
+    w = pb(
+        "w.srw",
+        "W",
+        "WINDOW",
+        [("W.RUN", 50, ())],
+        (call("W.RUN", "F_SET", 51, 2), call("W.RUN", "F_SET", 52, 1)),
+    )
+    r = run(srf, w)
+    right, wrong = sorted(
+        (e for e in r.edges if e.kind == "CALLS"), key=lambda e: e.line
+    )
+    expect(right, "exact", "global-function", "f_set.srf::F_SET.F_SET")
+    expect(wrong, "unresolved", "no-matching-overload")
