@@ -21,6 +21,7 @@ We still call no model and hold no key.
    - Can the agent be held to our read-only tools? Permission requests alone are not enough if some tools never ask. Try to make it write a file and run a command.
    - Does the second message remember the first? Can a session be loaded again after a restart?
    - Does it report usage?
+   The script is `scripts/try_acp.py`; run `uv run scripts/try_acp.py kiro --yes` (or `kiro-v3`, `antigravity`, `claude`). It was tested with a stand-in agent that behaves well and badly, never yet with a real one.
    **Stop and show me.** If read-only cannot be enforced for an agent, that agent is not offered. If ACP does not work at all, we use `claude --print --output-format stream-json --resume` instead; do not start on that without me.
 2. MCP: add `la_graph_callers`, `la_graph_callees` and `la_graph_impact` on top of `services/query.py`, and `la_propose(command, why)`. Mark every tool as read-only or not. The project folder becomes optional when the server was started for one project.
 3. `session/guide.py`: an ACP client that turns the agent's updates into session events: text as it arrives, and one short line per tool call ("looking up callers of LATEFEE"). Permission requests are refused, except for our own read-only tools, which are listed by name.
