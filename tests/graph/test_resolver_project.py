@@ -80,8 +80,9 @@ def facts_project() -> ParsedProject:
         ),
     )
     b = program("sub/b.cbl", "B", [("paragraph", "B.MAIN", 5, 9)], partial=True)
+    z = program("sub/zzz.cbl", "OTHER", partial=True)
     jcl = ParsedFile(path="jobs/run.jcl", language="jcl", lines=4)
-    return ParsedProject(root=".", files=(a, b, jcl))
+    return ParsedProject(root=".", files=(a, b, z, jcl))
 
 
 @pytest.fixture
@@ -229,7 +230,7 @@ def test_the_refusals_are_exercised() -> None:
         "ambiguous-paragraph",
         "paragraph-not-found",
         "program-call",
-        # sub/b.cbl did not parse fully, so ZZZ may be in it: not "not found"
+        # sub/zzz.cbl did not parse fully and is named after ZZZ: not "not found"
         "partial-module",
     }
     assert must_see <= seen, must_see - seen
