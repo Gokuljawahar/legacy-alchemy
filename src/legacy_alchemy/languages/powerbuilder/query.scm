@@ -34,6 +34,11 @@
   (event_definition_statement
     (event_declaration (event_name) @name (parameter_list ((parameter (type) @parameter.type))*)? @parameters))) @definition.event
 
+; on clicked; ... end on: the old form of `event clicked`, nested by position
+(on_event_definition
+  (on_event_definition_statement
+    (valid_identifier (identifier) @name))) @definition.event
+
 ; on w_main.create / on m_new.destroy: the block belongs to the object or
 ; control it names (@owner), wherever the export puts it
 (on_event_definition
