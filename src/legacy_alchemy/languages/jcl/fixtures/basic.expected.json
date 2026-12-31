@@ -1,7 +1,7 @@
 {
  "path": "basic.jcl",
  "language": "jcl",
- "lines": 16,
+ "lines": 17,
  "sha256": "",
  "entities": [
   {
@@ -11,7 +11,7 @@
    "span": {
     "path": "basic.jcl",
     "start_line": 1,
-    "end_line": 16
+    "end_line": 17
    },
    "parent": null,
    "signature": null,
@@ -26,7 +26,7 @@
    "span": {
     "path": "basic.jcl",
     "start_line": 1,
-    "end_line": 16
+    "end_line": 17
    },
    "parent": "basic.jcl",
    "signature": null,
@@ -116,7 +116,7 @@
    "span": {
     "path": "basic.jcl",
     "start_line": 14,
-    "end_line": 16
+    "end_line": 17
    },
    "parent": "NIGHTLY",
    "signature": null,
@@ -157,6 +157,13 @@
   }
  ],
  "diagnostics": [],
+ "includes": [
+  {
+   "scope": "NIGHTLY.STEP040",
+   "target": "CLEANUP",
+   "line": 16
+  }
+ ],
  "data_accesses": [
   {
    "scope": "NIGHTLY.POSTPROC.POST",
