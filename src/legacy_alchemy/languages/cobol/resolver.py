@@ -15,8 +15,9 @@ CALL 'PGM', CICS LINK/XCTL PROGRAM('PGM') (scope "program") resolve across
 the project, by PROGRAM-ID of a top-level program.
 - one program: exact [program-call]
 - several: unresolved [ambiguous-program], with candidates
-- none: unresolved [program-not-in-project], or [partial-module] when some
-  COBOL file did not parse fully
+- none: unresolved [program-not-in-project], or [partial-module] when a COBOL
+  file that did not parse fully could hold it: the file or a PROGRAM-ID read in
+  it has that name
 
 CALL WS-PGM (form "variable") uses the file's ValueBindings for WS-PGM.
 - one binding, its VALUE clause, a literal, and no statement that may change
@@ -67,7 +68,14 @@ class Resolver:
             p for p, f in index.files.items() if f.language == "cobol" and f.entities
         ]
         self._index = index
-        self._partial_project = any(index.files[p].status == "partial" for p in files)
+        partial = {p for p in files if index.files[p].status == "partial"}
+        #: what a program that was not read may be called
+        self._unread = {PurePosixPath(p).stem.upper() for p in partial}
+        self._unread |= {
+            n.entity.name
+            for n in index.nodes
+            if n.kind == "program" and n.path in partial
+        }
         self._programs: dict[str, list[Node]] = {}
         for node in index.nodes:
             if node.kind == "program" and node.path in files:
@@ -204,7 +212,7 @@ class Resolver:
                 "ambiguous-program",
                 _ids(found),
             )
-        reason = "partial-module" if self._partial_project else "program-not-in-project"
+        reason = "partial-module" if name in self._unread else "program-not-in-project"
         return edge("CALLS", src, text, line, None, "unresolved", reason)
 
     def _call_variable(

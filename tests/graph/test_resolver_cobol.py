@@ -197,9 +197,27 @@ def test_call_literal_outside_the_project() -> None:
     expect(
         one(r, "CALLS", "A.S1.START", "CEE3ABD"), "unresolved", "program-not-in-project"
     )
+    # a partly read file that cannot hold the target changes nothing (#30)
     r = run(
         program("a.cbl", "A", MAIN, calls=calls), program("p.cbl", "P", partial=True)
     )
+    expect(
+        one(r, "CALLS", "A.S1.START", "CEE3ABD"), "unresolved", "program-not-in-project"
+    )
+
+
+@pytest.mark.parametrize(
+    "unread",
+    [
+        program("x/cee3abd.cbl", "OTHER", partial=True),
+        # in a file read only in part, a program may seem to be inside another
+        program("p.cbl", "P", [("program", "P.CEE3ABD", 40, 60)], partial=True),
+    ],
+    ids=["file-name", "program-id"],
+)
+def test_a_partly_read_file_may_hold_the_target(unread: ParsedFile) -> None:
+    calls = (call("A.S1.START", "CEE3ABD", 13),)
+    r = run(program("a.cbl", "A", MAIN, calls=calls), unread)
     expect(one(r, "CALLS", "A.S1.START", "CEE3ABD"), "unresolved", "partial-module")
 
 

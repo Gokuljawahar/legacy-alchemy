@@ -74,3 +74,21 @@ def test_an_undeclared_owner_is_reported_without_making_the_file_partial() -> No
     assert [(d.line, d.severity) for d in pf.diagnostics] == [(58, "warning")]
     assert "M_INHERITED" in pf.diagnostics[0].message.upper()
     assert pf.status == "complete"
+
+
+def test_old_style_blocks_are_events_of_the_item_above() -> None:
+    """`on clicked; ... end on` names no owner: it nests as `event clicked` does."""
+    assert PARSER is not None
+    text = (
+        "$PBExportHeader$m_old.srm\n"
+        "global type m_old from menu\nend type\n\n"
+        "type m_help from menu within m_old\nend type\n\n"
+        'on clicked;of_SendMessage ("pfc_help")\nend on\n'
+    )
+    pf = PARSER.parse_file("m_old.srm", text)
+    assert pf.diagnostics == ()
+    units = {u.qualified_name: u.kind for u in pf.entities}
+    assert units.get("M_OLD.M_HELP.CLICKED") == "event"
+    assert [(c.caller, c.callee_text) for c in pf.calls] == [
+        ("M_OLD.M_HELP.CLICKED", "OF_SENDMESSAGE")
+    ]
