@@ -171,6 +171,25 @@ def test_super_call_to_an_event_the_ancestor_lacks() -> None:
     expect(one(r, "CALLS", "W_ORDERS.OPEN", "UE_NONE"), "unresolved", "not-in-ancestor")
 
 
+def test_a_call_naming_an_ancestor_looks_from_that_ancestor_up() -> None:
+    """`call u_dw::clicked` in a control that inherits from u_dw (#37)."""
+    named = {"names_event": True, "qualifier": "U_DW"}
+    r = run(orders(c("W_ORDERS.DW_1.CLICKED", "CLICKED", 46, **named)), SHEET, U_DW)
+    expect(
+        one(r, "CALLS", "W_ORDERS.DW_1.CLICKED", "CLICKED"),
+        "exact",
+        "super-call",
+        "u_dw.sru::U_DW.CLICKED",
+    )
+    missing = c("W_ORDERS.DW_1.CLICKED", "UE_NONE", 47, **named)
+    r = run(orders(missing), SHEET, U_DW)
+    expect(
+        one(r, "CALLS", "W_ORDERS.DW_1.CLICKED", "UE_NONE"),
+        "unresolved",
+        "not-in-ancestor",
+    )
+
+
 def test_own_function_is_exact() -> None:
     r = run(orders(c("W_ORDERS.OPEN", "OF_RESET", 12)), SHEET)
     expect(
