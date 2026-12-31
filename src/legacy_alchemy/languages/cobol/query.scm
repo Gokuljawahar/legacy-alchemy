@@ -38,8 +38,11 @@
 (call_statement . (_) (identifier . (WORD) @binding.target))
 
 ; ---------------------------------------------------------------- calls
-; PERFORM para [THRU para]; condition operands are other node types
-(perform_statement [(WORD) (numeric_name)] @name) @reference.call.local
+; PERFORM para [THRU para]; condition operands are other node types. The grammar
+; also reads loop control as a name: FOREVER, CYCLE and the scope end after
+; EXIT PERFORM. These are reserved words; a paragraph may still be END-RTN.
+(perform_statement [(WORD) (numeric_name)] @name
+  (#not-match? @name "(?i)^(forever|cycle|end-(accept|add|call|compute|delete|display|divide|evaluate|exec|if|json|multiply|perform|read|receive|return|rewrite|search|start|string|subtract|unstring|write|xml))[.]?$")) @reference.call.local
 ; CALL 'PGM' names the program; CALL WS-PGM names a data item whose value does (@variable)
 (call_statement . [(string_literal) @name (identifier) @name @variable (WORD) @name @variable]) @reference.call.program
 
