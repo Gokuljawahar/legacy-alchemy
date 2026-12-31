@@ -24,6 +24,8 @@ CALLS, by how the call is written:
   as an event call (`this.Event ue_x()`, `call w_x::ue_x`; names_event) may
   also reach an event: a plain `Close(this)` is the system function Close,
   never the window's close event
+- `f_x()` where f_x is a global function (an object from function_object, a
+  `.srf` file): its function, by parameter count: exact [global-function]
 - `create n_x`: the object or control n_x: exact [create-object]
 - `TriggerEvent(x, "ue_x")` (form "literal"): an event named ue_x found as
   above, heuristic [event-by-name], since the receiver argument is not read
@@ -327,6 +329,8 @@ class Resolver:
                     n for n in index.named_children(obj, text) if n.kind == "control"
                 ]
             if len(created) == 1:
+                if "FUNCTION_OBJECT" in created[0].entity.bases:
+                    return self._global_function(src, call, created[0])
                 return edge(
                     "CALLS", src, text, line, created[0], "exact", "create-object"
                 )
@@ -342,6 +346,18 @@ class Resolver:
                     _ids(created),
                 )
         return edge("CALLS", src, text, line, None, "unresolved", "not-in-project")
+
+    def _global_function(self, src: Node, call: CallSite, obj: Node) -> Edge:
+        """A call of the function a `.srf` file declares, never `create`."""
+        text, line = call.callee_text, call.line
+        hit = self._select([obj], text, _FUNCTIONS, call.arg_count)
+        if hit is not None and hit.node is None:
+            return edge(
+                "CALLS", src, text, line, None, "unresolved", hit.reason, hit.candidates
+            )
+        # a file read only in part may show the object but not its function
+        target = obj if hit is None or hit.node is None else hit.node
+        return edge("CALLS", src, text, line, target, "exact", "global-function")
 
     def _receiver(
         self, qualifier: str, owner: Node | None, obj: Node | None

@@ -47,6 +47,7 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 - COBOL and PowerBuilder are `beta`, not `validated`, until their accuracy on real code is hand-checked (`docs/LARGE_CODEBASES.md`).
 
 ### Fixed
+- PowerBuilder: a call to a global function (`.srf`) is `global-function`, not `create-object`, goes to the function, and checks the number of arguments (#39).
 - COBOL: `PERFORM FOREVER`, `EXIT PERFORM CYCLE` and a scope end after `EXIT PERFORM` are no longer recorded as calls to paragraphs (#31).
 - COBOL: a `CALL` to a program outside the project is `program-not-in-project` even when another file has syntax errors. It is `partial-module` only when a file that was not fully read could hold the target, by its name or a PROGRAM-ID in it (#30).
 - Grammars are compiled for any processor of the platform. Before, a grammar built on a newer machine could crash Python on an older one ("illegal instruction").
