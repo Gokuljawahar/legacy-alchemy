@@ -301,8 +301,7 @@ def test_impact_separates_certain_from_likely(open_session: Open) -> None:
     graph = relate.connect(str(s.session.legacy_dir / "code.rl"))
     try:
         graph.execute(
-            "MATCH (:Entity)-[r:CALLS]->(:Entity) "
-            "SET r.resolution = 'heuristic'"
+            "MATCH (:Entity)-[r:CALLS]->(:Entity) SET r.resolution = 'heuristic'"
         )
         graph.commit()
     finally:
