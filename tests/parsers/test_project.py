@@ -104,6 +104,7 @@ def test_parser_versions_are_recorded(tmp_path: Path) -> None:
         "plsql": versions["plsql"],
         "powerbuilder": versions["powerbuilder"],
         "testlang": "1",
+        "vb6": versions["vb6"],
     }
     # the engine version, then one that changes with query.scm or language.toml
     assert all(re.fullmatch(r"9-[0-9a-f]{12}", versions[k]) for k in ("cobol", "jcl"))

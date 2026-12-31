@@ -4,6 +4,7 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 
 ## Unreleased
 ### Added
+- VB6: forms, controls, procedures, functions and properties are in the graph (experimental). Calls are read but not yet connected to their targets.
 - PL/SQL: packages, procedures, functions, triggers and table access are in the graph (experimental). Calls are read but not yet connected to their targets.
 - COBOL: `READ`, `WRITE`, `REWRITE` and `DELETE` on ordinary files are in the graph, with the file each record belongs to. Before, only CICS and SQL were. Projects are parsed again once.
 - COBOL files are connected to the datasets their JCL steps give them.
