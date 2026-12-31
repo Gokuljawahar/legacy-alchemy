@@ -1,20 +1,13 @@
-"""Reads about code, answered from SQLite (R3.1), with source locations (R3.2).
+"""Deterministic code questions answered from the canonical Relate graph.
 
     with open_query(legacy_dir) as q:
         (paycalc,) = q.find_units("PAYCALC", kinds=("program",))
-        for c in q.callers(paycalc.node_id):
-            print(c.unit.location, c.line, c.resolution)
+        for caller in q.callers(paycalc.node_id):
+            print(caller.unit.location, caller.line, caller.resolution)
 
-Graph algorithms (paths, cycles, components, ordering) come from NetworkX.
-
-The second half of the class answers the questions the older relate-backed
-`CodeGraph` answered, with the same names and result shapes, for the CLI,
-the MCP tools and the workflow. Python symbols keep their old file-relative names
-there (`User`, not `models.User`). Call results also carry each edge's
-`resolution`, so a heuristic edge is never shown as fact.
-
-`cypher()` runs on the relate export, which is rebuilt from SQLite whenever
-its generation is behind the index (cypher/relate_export.py).
+SQLite is opened alongside the graph only for workflow history, specifications,
+decisions and agent runs. Graph algorithms use an immutable Relate snapshot and
+NetworkX. ``cypher()`` reads the same canonical ``code.rl`` directly.
 """
 
 from __future__ import annotations
@@ -28,10 +21,10 @@ from typing import Any
 import networkx as nx
 
 from legacy_alchemy.core.model import Diagnostic
-from legacy_alchemy.cypher import relate_export
+from legacy_alchemy.cypher import relate_graph
+from legacy_alchemy.cypher.models import DataStoreRef, EdgeRow, EntityRow, SourceFile
 from legacy_alchemy.services.indexing import parse_problem
 from legacy_alchemy.store import Store, open_store
-from legacy_alchemy.store.models import EdgeRow, EntityRow, SourceFile
 
 STATE_DB = "state.db"
 _FILE_EDGE_KINDS = ("CALLS", "INCLUDES")
@@ -188,17 +181,29 @@ class QueryService:
         self._store = store
         self._owns_store = owns_store
         self._pid = project_id
+        path = (
+            legacy_dir / relate_graph.GRAPH_FILE
+            if legacy_dir is not None
+            else relate_graph.graph_path(store.database_path)
+        )
+        try:
+            snapshot = relate_graph.load(path)
+        except relate_graph.GraphError as exc:
+            raise NoIndex(f"{path} is not indexed; run `legacy-alchemy index`") from exc
+        self._graph_path = path
+        self._generation = snapshot.generation
         self._files: dict[str, SourceFile] = {
-            f.path: f for f in store.files.for_project(project_id)
+            file.path: file for file in snapshot.files if file.project_id == project_id
         }
         self._units: dict[str, EntityRow] = {}
-        self._by_file: dict[str, list[EntityRow]] = {}
-        for path, f in self._files.items():
-            rows = store.entities.list_for_file(f.id)
-            self._by_file[path] = rows
-            for e in rows:
-                self._units[e.node_id] = e
-        self._edges: list[EdgeRow] = store.edges.for_project(project_id)
+        self._by_file: dict[str, list[EntityRow]] = {path: [] for path in self._files}
+        for entity in snapshot.entities:
+            if entity.project_id != project_id:
+                continue
+            self._by_file.setdefault(entity.path, []).append(entity)
+            self._units[entity.node_id] = entity
+        self._edges = [edge for edge in snapshot.edges if edge.project_id == project_id]
+        self._data_stores = snapshot.data_stores
         self._fg: nx.DiGraph | None = None
         self._work_of: dict[str, list[EdgeRow]] | None = None
         self._legacy_dir = legacy_dir
@@ -226,12 +231,24 @@ class QueryService:
         self, text: str, kinds: Sequence[str] = (), limit: int = 20
     ) -> list[UnitRef]:
         """Units whose name or qualified name contains *text*; exact names first."""
-        return [
-            _ref(e)
-            for e in self._store.entities.find(
-                self._pid, text, kinds=kinds, limit=limit
+        needle = text.casefold()
+        found = [
+            entity
+            for entity in self._units.values()
+            if (not kinds or entity.kind in kinds)
+            and (
+                needle in entity.name.casefold()
+                or needle in entity.qualified_name.casefold()
             )
         ]
+        found.sort(
+            key=lambda entity: (
+                entity.name.casefold() != needle,
+                len(entity.qualified_name),
+                entity.id,
+            )
+        )
+        return [_ref(entity) for entity in found[:limit]]
 
     def _link(self, e: EdgeRow, other: str | None) -> Link:
         unit = self.unit(other) if other else None
@@ -415,7 +432,29 @@ class QueryService:
 
     @property
     def store(self) -> Store:
+        """SQLite workflow history associated with this graph."""
         return self._store
+
+    @property
+    def generation(self) -> int:
+        """The immutable Relate graph generation used by this query service."""
+        return self._generation
+
+    @property
+    def source_files(self) -> tuple[SourceFile, ...]:
+        return tuple(self._files[path] for path in sorted(self._files))
+
+    @property
+    def entity_rows(self) -> tuple[EntityRow, ...]:
+        return tuple(sorted(self._units.values(), key=lambda entity: entity.id))
+
+    @property
+    def edge_rows(self) -> tuple[EdgeRow, ...]:
+        return tuple(self._edges)
+
+    @property
+    def data_stores(self) -> tuple[DataStoreRef, ...]:
+        return tuple(self._data_stores)
 
     @property
     def source_root(self) -> Path:
@@ -634,79 +673,11 @@ class QueryService:
         ]
         return self._grouped(found)
 
-    def graph_rows(self) -> dict[str, list[dict[str, Any]]]:
-        """The index in the shape of the Cypher export (cypher/relate_export.py)."""
-        files = []
-        for meta in self.all_files():
-            row = {k: meta[k] for k in meta if k not in ("symbols", "relative_path")}
-            files.append({"path": meta["relative_path"], **row})
-        symbols = [
-            {
-                "id": f"{e.path}::{self._local(e)}",
-                "path": e.path,
-                "name": e.name,
-                "qualname": self._local(e),
-                "kind": e.kind,
-                "start_line": e.start_line,
-                "end_line": e.end_line,
-            }
-            for path in sorted(self._files)
-            for e in self._symbols(path)
-        ]
-        includes: set[tuple[str, str]] = set()
-        grouped: dict[tuple[str, str, str, bool], list[int]] = {}
-        calls_total = calls_resolved = 0
-        for e in self._edges:
-            src = self._units.get(e.src_node_id)
-            dst = self._units.get(e.dst_node_id) if e.dst_node_id else None
-            if e.kind == "INCLUDES" and src and dst and src.path != dst.path:
-                includes.add((src.path, dst.path))
-            if e.kind != "CALLS":
-                continue
-            calls_total += 1
-            if src is None or dst is None or dst.kind == "module":
-                continue
-            calls_resolved += 1
-            module_call = src.kind == "module"
-            key_src = src.path if module_call else f"{src.path}::{self._local(src)}"
-            key = (
-                key_src,
-                f"{dst.path}::{self._local(dst)}",
-                e.resolution,
-                module_call,
-            )
-            grouped.setdefault(key, []).append(e.line)
-        calls: list[dict[str, Any]] = []
-        module_calls: list[dict[str, Any]] = []
-        for (s, d, r, module_call), lines in sorted(grouped.items()):
-            row = {
-                "src": s,
-                "dst": d,
-                "resolution": r,
-                "lines": sorted(set(lines)),
-                "count": len(lines),
-            }
-            (module_calls if module_call else calls).append(row)
-        return {
-            "files": files,
-            "symbols": symbols,
-            "includes": [{"src": a, "dst": b} for a, b in sorted(includes)],
-            "calls": calls,
-            "module_calls": module_calls,
-            "meta": [{"calls_total": calls_total, "calls_resolved": calls_resolved}],
-        }
-
     def cypher(
         self, statement: str, params: dict[str, Any] | None = None
     ) -> list[dict[str, Any]]:
-        """Read-only Cypher on the relate export, rebuilt first if it is behind."""
-        if self._legacy_dir is None:
-            raise NoIndex("Cypher needs the project's .legacy-alchemy folder")
-        path = self._legacy_dir / relate_export.GRAPH_FILE
-        generation = self._store.graph_state.generation(self._pid)
-        if relate_export.generation_of(path) != generation:
-            relate_export.build(path, self.graph_rows(), generation)
-        return relate_export.run(path, statement, params or {})
+        """Run read-only Cypher on the same canonical graph product reads use."""
+        return relate_graph.run(self._graph_path, statement, params or {})
 
 
 def _order(u: UnitRef) -> tuple[str, int, str]:

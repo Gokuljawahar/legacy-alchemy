@@ -44,7 +44,7 @@ Tools decide formatting, so reviews can focus on behaviour. CI runs `ruff check`
 - A bug fix has a test that failed before it.
 - Tests are independent, use `tmp_path`, and need no network or model.
 - Do not use `sleep` to wait for something. Mark multi-process tests `slow`.
-- Mock only what you cannot control. Prefer a real SQLite file to a mock.
+- Mock only what you cannot control. Prefer a real SQLite or Relate file to a mock.
 - Work out expected results by hand. Do not copy them from the program's output.
 
 ## Dependencies

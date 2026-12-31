@@ -87,23 +87,19 @@ def test_the_cobol_caller_reaches_agents_through_mcp(cobol_project: Path) -> Non
     assert used_by["used_by"] == ["PAYMAIN.cbl"]
 
 
-def test_every_read_works_without_the_relate_file(
+def test_code_reads_fail_closed_without_the_relate_graph(
     analysed_project: Path, runner: CliRunner
 ) -> None:
-    """R3.1: delete the relate export; every committed output is unchanged.
+    """SQLite workflow history never substitutes for missing code context."""
+    del runner  # fixture keeps this test aligned with the other CLI cases
+    from legacy_alchemy import mcp_server as m
 
-    The Cypher cases and the role lenses get a fresh export built from SQLite,
-    so nothing reads data that only relate holds."""
-    from tests.test_expected_output import CASES, normalise
-
-    names = sorted(CASES)
-    before = {
-        n: normalise(CASES[n](runner, analysed_project), analysed_project)
-        for n in names
-    }
-    (analysed_project / ".legacy-alchemy" / "code.rl").unlink()
-    after = {
-        n: normalise(CASES[n](runner, analysed_project), analysed_project)
-        for n in names
-    }
-    assert after == before
+    graph = analysed_project / ".legacy-alchemy" / "code.rl"
+    graph.unlink()
+    outputs = (
+        m.la_graph_stats(str(analysed_project)),
+        m.la_graph_query(str(analysed_project), "service.tl"),
+        m.la_graph_cypher(str(analysed_project), "MATCH (f:File) RETURN count(f) AS n"),
+    )
+    assert all("error" in json.loads(output) for output in outputs)
+    assert not graph.exists(), "a read must not reconstruct Relate from SQLite"

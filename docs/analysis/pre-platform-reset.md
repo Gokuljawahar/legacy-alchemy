@@ -1,4 +1,6 @@
-# Legacy Alchemy: Current State Analysis
+# Legacy Alchemy: Pre-platform-reset analysis
+
+> Historical analysis of commit `864f5c2`. Its recommendation to move the code graph into SQLite is superseded by architecture decision A3: Relate owns code context and SQLite owns work history.
 
 Phase 1 output. No source code was changed. Baseline measured on commit `864f5c2` using `.venv`.
 

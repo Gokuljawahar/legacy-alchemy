@@ -61,6 +61,19 @@ def test_a_review_is_saved_once_and_never_by_the_author(store: Store) -> None:
     assert len(store.specs.reviews(spec.id)) == 1
 
 
+def test_spec_keeps_the_relate_generation_of_its_agent_run(store: Store) -> None:
+    run = store.runs.start(
+        1,
+        "analyst",
+        "analyst-input@1",
+        {},
+        graph_generation=12,
+    )
+    spec = store.specs.save(1, "A.cbl", H1, run.id, "analyst-output@1", {}, [RULE])
+    assert store.runs.get(run.id).graph_generation == 12  # type: ignore[union-attr]
+    assert spec.graph_generation == 12
+
+
 def test_unreported_usage_is_stored_as_null_once(store: Store) -> None:
     first = store.specs.add_cost(1, 1, "specs", "analyst", output_tokens=40)
     assert store.specs.add_cost(1, 1, "specs", "analyst", output_tokens=99) == first

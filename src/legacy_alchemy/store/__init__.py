@@ -1,11 +1,12 @@
-"""State store: SQLite by default behind repository interfaces.
+"""SQLite workflow-state store behind repository interfaces.
 
     with open_store(legacy_dir / "state.db") as store:
         project = store.projects.ensure("demo", str(root))
         ...
 
-`open_store` is the one place that names the engine. Everything else uses the
-`Store` protocol, so another SQL engine means one new implementation.
+Parsed legacy-code facts live in Relate, not here. SQLite keeps projects,
+specifications, agent runs, decisions, tasks, costs and other durable work
+history. ``open_store`` is the one place that names the workflow-state engine.
 """
 
 from __future__ import annotations

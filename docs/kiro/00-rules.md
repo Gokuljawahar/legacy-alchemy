@@ -4,11 +4,11 @@ Read `AGENTS.md`, then sections 2, 3 and 8 to 10 of `docs/ARCHITECTURE.md`. Then
 
 ## The product in five lines
 
-1. Parsers turn legacy code into facts in SQLite. No model is involved.
-2. A LangGraph workflow gives work to coding agents, checks their output and stops for the user.
-3. A session engine takes commands and emits events. It knows no UI.
-4. The terminal session, the scripted commands and the MCP server show things. They hold no logic.
-5. Relate is an optional copy for Cypher queries. SQLite is the truth.
+1. Parsers turn legacy code into facts and relationships in Relate. No model is involved.
+2. SQLite records questions, runs, decisions, approvals, costs and work status, with the Relate generation used.
+3. A LangGraph workflow gives work to coding agents, checks their output and stops for the user.
+4. A session engine takes commands and emits events. It knows no UI.
+5. The terminal session, scripted commands and MCP server show the same Relate graph and SQLite history. They hold no logic.
 
 ## Work
 

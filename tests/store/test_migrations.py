@@ -43,14 +43,17 @@ FIXTURES = Path(__file__).parents[1] / "fixtures" / "state_db"
 LEGACY_TABLES = ("modules", "business_rules", "pipeline", "agent_memory")
 V3_TABLES = {
     "projects",
-    "source_files",
-    "entities",
-    "edges",
-    "dependencies",
     "mod_tasks",
     "task_deps",
     "agent_runs",
     "decisions",
+}
+REMOVED_GRAPH_TABLES = {
+    "source_files",
+    "entities",
+    "edges",
+    "dependencies",
+    "data_stores",
     "graph_state",
     "graph_pending",
 }
@@ -72,6 +75,7 @@ SHIPPED = {
     6: "0006_specs_reviews_costs.sql",
     7: "0007_review_author_on_update.sql",
     8: "0008_agent_started_at.sql",
+    9: "0009_relate_primary.sql",
 }
 PINNED_CHECKSUMS = {
     1: "0285420794f0ecfbcc5896e9e8000987f732254eb13b6ec035d3f5155e4c02d8",
@@ -82,6 +86,7 @@ PINNED_CHECKSUMS = {
     6: "cbb3d29cc1ca738392a1792f26161853e2e948d2a5b0315bf70f7963ea806c1a",
     7: "2ff8c6161322b5bfc42f6b1ef7e1d3fd3aba15f6dc49dcd1c59210d010dd4c2d",
     8: "f6c09f680bd49302cb626a1632e499362df09466696b951b39ecb6a0bc41d7da",
+    9: "b3eeff1cc6b1e1ed35b263eb22402a979ee46fa5b7d17e637df5c950aa8c3e6a",
 }
 
 
@@ -159,12 +164,12 @@ def test_fresh_database_reaches_the_latest_version(tmp_path: Path) -> None:
     db = tmp_path / "state.db"
     with open_store(db) as store:
         report = store.migration_report  # type: ignore[attr-defined]
-    assert (report.from_version, report.to_version) == (0, 8)
-    assert report.applied == (1, 2, 3, 4, 5, 6, 7, 8) and report.adopted == ()
+    assert (report.from_version, report.to_version) == (0, 9)
+    assert report.applied == (1, 2, 3, 4, 5, 6, 7, 8, 9) and report.adopted == ()
     assert report.backup is None, "nothing to back up in a new database"
-    assert V3_TABLES | set(LEGACY_TABLES) | {"meta", "schema_migrations"} <= names(
-        db, "table"
-    )
+    tables = names(db, "table")
+    assert V3_TABLES | set(LEGACY_TABLES) | {"meta", "schema_migrations"} <= tables
+    assert REMOVED_GRAPH_TABLES.isdisjoint(tables)
     assert LEGACY_INDEXES <= names(db, "index")
     assert recorded(db) == [
         (1, "baseline", 0),
@@ -175,6 +180,7 @@ def test_fresh_database_reaches_the_latest_version(tmp_path: Path) -> None:
         (6, "specs_reviews_costs", 0),
         (7, "review_author_on_update", 0),
         (8, "agent_started_at", 0),
+        (9, "relate_primary", 0),
     ]
     assert not list(tmp_path.glob("*.bak*"))
 
@@ -191,7 +197,7 @@ def test_second_open_is_a_no_op(tmp_path: Path) -> None:
 
 def test_in_memory_database_migrates_without_a_backup() -> None:
     with open_store(":memory:") as store:
-        assert store.migration_report.to_version == 8  # type: ignore[attr-defined]
+        assert store.migration_report.to_version == 9  # type: ignore[attr-defined]
         assert store.migration_report.backup is None  # type: ignore[attr-defined]
 
 
@@ -209,9 +215,9 @@ def test_used_v2_database_migrates_and_keeps_every_row(tmp_path: Path) -> None:
     }
     with open_store(db) as store:
         report = store.migration_report  # type: ignore[attr-defined]
-    assert (report.from_version, report.to_version) == (2, 8)
+    assert (report.from_version, report.to_version) == (2, 9)
     assert report.adopted == (1, 2), "legacy versions are recorded, not re-run"
-    assert report.applied == (3, 4, 5, 6, 7, 8)
+    assert report.applied == (3, 4, 5, 6, 7, 8, 9)
     assert dump(db) == before
     assert recorded(db) == [
         (1, "baseline", 1),
@@ -222,6 +228,7 @@ def test_used_v2_database_migrates_and_keeps_every_row(tmp_path: Path) -> None:
         (6, "specs_reviews_costs", 0),
         (7, "review_author_on_update", 0),
         (8, "agent_started_at", 0),
+        (9, "relate_primary", 0),
     ]
     c = sqlite3.connect(db)
     hits = [
@@ -286,7 +293,7 @@ def test_lagging_v1_database_gets_its_missing_v2_objects(tmp_path: Path) -> None
     assert (report.from_version, report.adopted, report.applied) == (
         1,
         (1,),
-        (2, 3, 4, 5, 6, 7, 8),
+        (2, 3, 4, 5, 6, 7, 8, 9),
     )
     assert report.backup == db.with_name("state.db.bak-v1")
     assert LEGACY_INDEXES <= names(db, "index")
@@ -326,7 +333,7 @@ def test_a_failing_migration_is_rolled_back_completely(tmp_path: Path) -> None:
     db = tmp_path / "state.db"
     open_store(db).close()
     bad = Migration(
-        9,
+        10,
         "broken",
         "CREATE TABLE half_done (x INTEGER);\n"
         "INSERT INTO half_done VALUES (1);\n"
@@ -335,12 +342,12 @@ def test_a_failing_migration_is_rolled_back_completely(tmp_path: Path) -> None:
     conn = connect(db)
     try:
         with pytest.raises(
-            MigrationError, match="0009_broken failed and was rolled back"
+            MigrationError, match="0010_broken failed and was rolled back"
         ):
             migrate(conn, db, _plan_plus(bad))
-        assert current_version(conn) == 8
+        assert current_version(conn) == 9
         assert "half_done" not in names(db, "table")
-        assert [v for v, _, _ in recorded(db)] == [1, 2, 3, 4, 5, 6, 7, 8]
+        assert [v for v, _, _ in recorded(db)] == [1, 2, 3, 4, 5, 6, 7, 8, 9]
         assert not conn.in_transaction
     finally:
         conn.close()
@@ -432,7 +439,7 @@ def test_a_migration_applied_meanwhile_by_another_process_is_skipped(
             other_ran = True
             other = connect(db)
             try:
-                assert mig.migrate(other, db).applied == (1, 2, 3, 4, 5, 6, 7, 8)
+                assert mig.migrate(other, db).applied == (1, 2, 3, 4, 5, 6, 7, 8, 9)
             finally:
                 other.close()
         return real_apply(conn, m)
@@ -444,8 +451,8 @@ def test_a_migration_applied_meanwhile_by_another_process_is_skipped(
     finally:
         conn.close()
     assert other_ran
-    assert (report.from_version, report.to_version, report.applied) == (0, 8, ())
-    assert [v for v, _, _ in recorded(db)] == [1, 2, 3, 4, 5, 6, 7, 8]
+    assert (report.from_version, report.to_version, report.applied) == (0, 9, ())
+    assert [v for v, _, _ in recorded(db)] == [1, 2, 3, 4, 5, 6, 7, 8, 9]
 
 
 def _rollback_journal_db(tmp_path: Path) -> Path:
@@ -550,13 +557,13 @@ def test_concurrent_first_opens_migrate_exactly_once(
     applied = sum(int(out.split()[2]) for out, _ in results)
     adopted = sum(int(out.split()[3]) for out, _ in results)
     if fixture:
-        assert (applied, adopted) == (6, 2)
+        assert (applied, adopted) == (7, 2)
         assert dump(db) == before
         backups = sorted(p.name for p in db.parent.glob("*.bak*"))
         assert backups and backups[0] == "state.db.bak-v2"
     else:
-        assert (applied, adopted) == (8, 0)
-    assert [v for v, _, _ in recorded(db)] == [1, 2, 3, 4, 5, 6, 7, 8]
+        assert (applied, adopted) == (9, 0)
+    assert [v for v, _, _ in recorded(db)] == [1, 2, 3, 4, 5, 6, 7, 8, 9]
     c = sqlite3.connect(db)
     assert c.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     c.close()

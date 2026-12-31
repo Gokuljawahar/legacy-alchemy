@@ -1,20 +1,18 @@
-"""Index a source tree into the store: scan, parse, resolve, persist.
+"""Index a source tree into the canonical Relate graph.
 
-    with open_store(legacy_dir / "state.db") as store:
-        report = index_project(store, source_root)
+    with open_store(legacy_dir / "state.db") as state:
+        report = index_project(state, source_root)
 
-R2.5: a file is parsed only when its hash or its parser's version differs from
-the cached run. Its facts are kept in `source_files.facts_json`; resolution
-always covers the whole project, because a change in one file can change the
-targets of edges in others.
+SQLite keeps project and workflow history. Parsed files, units, relationships,
+data stores, dependencies, diagnostics and the incremental parse cache live in
+``code.rl`` beside it.
 
-R2.6: everything is written in one transaction and committed at the end. If the
-process dies before the commit, SQLite rolls back and the store holds the old
-index; after it, the new one. There is no state in between.
+A file is parsed only when its hash or parser version differs from the cached
+Relate record. Resolution still covers the whole project because one changed
+file can change targets in unchanged files.
 
-A parser that cannot run (its grammar is not built) still yields a file with a
-diagnostic, but that result is not cached: it is parsed again once the grammar
-is there, even if the file is unchanged.
+The complete next graph is committed to a temporary Relate file and atomically
+renamed. A crash leaves either the previous complete graph or the next one.
 """
 
 from __future__ import annotations
@@ -26,18 +24,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from legacy_alchemy.core.model import Diagnostic, ParsedFile, ParsedProject
-from legacy_alchemy.graph.resolver import ResolvedProject, resolve
-from legacy_alchemy.parsers.lookup import parse_bytes
-from legacy_alchemy.parsers.project import iter_source_files, not_legacy_files
-from legacy_alchemy.parsers.registry import ParserRegistry, default_registry
-from legacy_alchemy.store import Store
-from legacy_alchemy.store.models import (
+from legacy_alchemy.cypher import relate_graph
+from legacy_alchemy.cypher.models import (
     DataStoreRef,
     DependencyInput,
     EdgeInput,
     EntityInput,
     FileInput,
 )
+from legacy_alchemy.graph.resolver import ResolvedProject, resolve
+from legacy_alchemy.parsers.lookup import parse_bytes
+from legacy_alchemy.parsers.project import iter_source_files, not_legacy_files
+from legacy_alchemy.parsers.registry import ParserRegistry, default_registry
+from legacy_alchemy.store import Store
 
 #: Stages reported to `on_stage`, in order. Tests stop the process at each.
 STAGES = ("parsed", "resolved", "written", "committed")
@@ -81,59 +80,99 @@ def index_project(
     owner = (project_root or root).resolve()
     stage = on_stage or (lambda _s: None)
     project = store.projects.ensure(name or owner.name, str(owner), str(root))
-    cache = {} if force else store.files.cached_facts(project.id)
+    # Project identity and workflow state live in SQLite. Commit that small piece
+    # before building the independently atomic Relate graph.
+    store.commit()
+    graph_path = relate_graph.graph_path(store.database_path)
+    with relate_graph.write_lock(graph_path):
+        return _index_graph(project.id, root, reg, graph_path, stage, force)
+
+
+def _index_graph(
+    project_id: int,
+    root: Path,
+    registry: ParserRegistry,
+    graph_path: Path,
+    stage: Callable[[str], None],
+    force: bool,
+) -> IndexReport:
+    """Build one graph generation while holding its single-writer lock."""
+    cache = {} if force else relate_graph.cached_facts(graph_path)
+    previous_snapshot = (
+        relate_graph.load(graph_path)
+        if relate_graph.generation_of(graph_path) is not None
+        else None
+    )
+    previous = previous_snapshot.files if previous_snapshot is not None else ()
 
     files: list[ParsedFile] = []
     sizes: dict[str, int] = {}
     cacheable: set[str] = set()
     parsed: list[str] = []
     reused: list[str] = []
-    for path, rel, language in iter_source_files(root, reg):
+    for path, relative_path, language in iter_source_files(root, registry):
         raw = path.read_bytes()
         sha = hashlib.sha256(raw).hexdigest()
-        sizes[rel] = len(raw)
-        parser = reg.get_parser_for(rel)
+        sizes[relative_path] = len(raw)
+        parser = registry.get_parser_for(relative_path)
         version = parser.version if parser is not None else None
-        hit = cache.get(rel)
+        hit = cache.get(relative_path)
         if hit is not None and hit.sha256 == sha and hit.parser_version == version:
             files.append(ParsedFile.from_dict(hit.facts))
-            reused.append(rel)
-            cacheable.add(rel)
+            reused.append(relative_path)
+            cacheable.add(relative_path)
             continue
-        result = parse_bytes(rel, raw, reg)
+        result = parse_bytes(relative_path, raw, registry)
         if result is None:  # no parser: listed, hashed, nothing else
             result = ParsedFile(
-                path=rel,
+                path=relative_path,
                 language=language,
                 lines=raw.decode("utf-8", errors="replace").count("\n") + 1,
                 sha256=sha,
             )
         files.append(result)
-        parsed.append(rel)
+        parsed.append(relative_path)
         if getattr(parser, "available", True):
-            cacheable.add(rel)
+            cacheable.add(relative_path)
     stage("parsed")
+    on_disk = {file.path for file in files}
+    removed = sorted(file.path for file in previous if file.path not in on_disk)
+    if not parsed and not removed and previous_snapshot is not None:
+        # Resolution and persistence are deterministic functions of the unchanged
+        # cached facts, so keep the same immutable generation.
+        stage("resolved")
+        stage("written")
+        stage("committed")
+        return IndexReport(
+            project_id=project_id,
+            parsed=(),
+            reused=tuple(reused),
+            removed=(),
+            entities=len(previous_snapshot.entities),
+            edges=len(previous_snapshot.edges),
+            not_legacy=not_legacy_files(root),
+        )
 
     resolved = resolve(
-        ParsedProject(root=str(root), files=tuple(files)), reg.resolvers()
+        ParsedProject(root=str(root), files=tuple(files)), registry.resolvers()
     )
     stage("resolved")
 
-    on_disk = {f.path for f in files}
-    removed = sorted(
-        f.path for f in store.files.for_project(project.id) if f.path not in on_disk
+    prepared = relate_graph.prepare(
+        graph_path,
+        project_id,
+        _graph_data(files, resolved, registry, sizes, cacheable),
     )
-    with store.transaction():
-        for gone in removed:
-            store.files.delete(project.id, gone)
-        _write(store, project.id, files, resolved, reg, sizes, cacheable)
-        store.graph_state.bump(project.id)
-    stage("written")
-    store.commit()
+    try:
+        stage("written")
+        prepared.install()
+    except BaseException:
+        prepared.discard()
+        raise
     stage("committed")
 
     return IndexReport(
-        project_id=project.id,
+        project_id=project_id,
         parsed=tuple(parsed),
         reused=tuple(reused),
         removed=tuple(removed),
@@ -171,94 +210,106 @@ def parse_problem(diagnostics: Sequence[Diagnostic]) -> str:
     return f"parse errors on {lines} line(s)"
 
 
-def _write(
-    store: Store,
-    project_id: int,
+def _graph_data(
     files: list[ParsedFile],
     resolved: ResolvedProject,
     registry: ParserRegistry,
     sizes: dict[str, int],
     cacheable: set[str],
-) -> None:
+) -> relate_graph.GraphData:
+    """Convert parser and resolver output to the canonical Relate records."""
     status = {n.path: n.parse_status for n in resolved.nodes if n.kind == "module"}
-    nodes_by_file: dict[str, list[EntityInput]] = {}
-    for n in resolved.nodes:
-        e = n.entity
-        nodes_by_file.setdefault(n.path, []).append(
-            EntityInput(
-                n.node_id,
-                e.kind,
-                e.name,
-                e.qualified_name,
-                e.span.start_line,
-                e.span.end_line,
-                n.parent_id,
-                e.signature,
-                e.docstring,
-                e.decorators,
-                e.spelling,
+    entities: list[tuple[str, EntityInput]] = []
+    for node in resolved.nodes:
+        entity = node.entity
+        entities.append(
+            (
+                node.path,
+                EntityInput(
+                    node.node_id,
+                    entity.kind,
+                    entity.name,
+                    entity.qualified_name,
+                    entity.span.start_line,
+                    entity.span.end_line,
+                    node.parent_id,
+                    entity.signature,
+                    entity.docstring,
+                    entity.decorators,
+                    entity.spelling,
+                ),
             )
         )
-    for f in files:
-        parser = registry.get_parser_for(f.path)
-        saved = store.files.upsert(
-            project_id,
+
+    graph_files = []
+    for file in files:
+        parser = registry.get_parser_for(file.path)
+        graph_files.append(
             FileInput(
-                f.path,
-                f.language,
-                f.sha256,
-                f.lines,
-                sizes.get(f.path, 0),
+                file.path,
+                file.language,
+                file.sha256,
+                file.lines,
+                sizes.get(file.path, 0),
                 parser=type(parser).__name__ if parser is not None else None,
                 parser_version=parser.version if parser is not None else None,
-                parse_status=status.get(f.path, "unparsed"),
-                diagnostics=tuple(d.to_dict() for d in f.diagnostics),
-                facts=f.to_dict() if f.path in cacheable else None,
-            ),
-        )
-        store.entities.replace_for_file(
-            project_id, saved.id, nodes_by_file.get(f.path, [])
+                parse_status=status.get(file.path, "unparsed"),
+                diagnostics=tuple(d.to_dict() for d in file.diagnostics),
+                facts=file.to_dict() if file.path in cacheable else None,
+            )
         )
 
     edges = [
         EdgeInput(
-            e.kind,
-            e.src_id,
-            e.dst_id,
-            e.dst_ref,
-            e.line,
-            e.resolution,
-            e.reason,
-            e.candidates,
+            edge.kind,
+            edge.src_id,
+            edge.dst_id,
+            edge.dst_ref,
+            edge.line,
+            edge.resolution,
+            edge.reason,
+            edge.candidates,
         )
-        for e in resolved.edges
+        for edge in resolved.edges
     ]
-    for a in resolved.accesses:
+    for access in resolved.accesses:
         edges.append(
             EdgeInput(
                 "ACCESSES",
-                a.src_id,
+                access.src_id,
                 None,
-                a.dst_ref,
-                a.line,
-                a.resolution,
-                a.reason,
-                a.candidates,
+                access.dst_ref,
+                access.line,
+                access.resolution,
+                access.reason,
+                access.candidates,
                 dst_store=(
-                    DataStoreRef(a.store.kind, a.store.name, a.store.qualifier)
-                    if a.store is not None
+                    DataStoreRef(
+                        access.store.kind,
+                        access.store.name,
+                        access.store.qualifier,
+                    )
+                    if access.store is not None
                     else None
                 ),
-                op=a.op,
+                op=access.op,
             )
         )
-    store.edges.replace_all(project_id, edges)
-    store.dependencies.replace_all(
-        project_id,
-        [
-            DependencyInput(
-                d.source_file, d.target, d.kind, d.target_path, d.line, d.resolution
-            )
-            for d in resolved.dependencies
-        ],
+    dependencies = tuple(
+        DependencyInput(
+            dep.source_file,
+            dep.target,
+            dep.kind,
+            dep.target_path,
+            dep.line,
+            dep.resolution,
+        )
+        for dep in resolved.dependencies
+    )
+    return relate_graph.GraphData(
+        tuple(graph_files),
+        tuple(entities),
+        tuple(edges),
+        dependencies,
+        {file.path: parse_problem(file.diagnostics) for file in files},
     )

@@ -19,6 +19,7 @@ from pathlib import Path
 from large_codebases import default_cache
 
 from legacy_alchemy.services.indexing import index_project
+from legacy_alchemy.services.query import QueryService
 from legacy_alchemy.store import open_store
 
 _NAME = r"([A-Z0-9_-]+)"
@@ -63,26 +64,27 @@ def check(name: str) -> tuple[Counter[str], list[str]]:
         open_store(Path(tmp) / "state.db") as store,
     ):
         project = index_project(store, root, project_root=root).project_id
-        for e in store.edges.for_project(project, ("ACCESSES",)):
-            path = e.src_node_id.partition("::")[0]
-            if e.reason == "store-not-declared":
+        graph = QueryService(store, project)
+        for edge in (edge for edge in graph.edge_rows if edge.kind == "ACCESSES"):
+            path = edge.src_node_id.partition("::")[0]
+            if edge.reason == "store-not-declared":
                 seen["file not known"] += 1
                 continue
-            if e.dst_store is None or e.dst_store.kind != "file":
+            if edge.dst_store is None or edge.dst_store.kind != "file":
                 continue
-            if not e.dst_store.qualifier:  # a CICS file
+            if not edge.dst_store.qualifier:  # a CICS file
                 continue
             if path not in scans:
                 raw = (root / path).read_text(encoding="utf-8", errors="replace")
                 scans[path] = scan(raw)
             programs, records = scans[path]
-            program, owner = programs.get(e.line, ""), e.dst_store.qualifier
+            program, owner = programs.get(edge.line, ""), edge.dst_store.qualifier
             right = owner in (path, program) or owner.endswith(f".{program}")
-            if e.reason == "record-of-file":
-                right &= records.get((program, e.dst_ref)) == {e.dst_store.name}
+            if edge.reason == "record-of-file":
+                right &= records.get((program, edge.dst_ref)) == {edge.dst_store.name}
             seen["right" if right else "WRONG"] += 1
             if not right:
-                wrong.append(f"{path}:{e.line} {e.dst_ref} -> {e.dst_store}")
+                wrong.append(f"{path}:{edge.line} {edge.dst_ref} -> {edge.dst_store}")
     return seen, wrong
 
 

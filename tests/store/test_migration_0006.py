@@ -1,9 +1,9 @@
-"""Migration 0006: specs, rules, citations, reviews and run costs (task 15).
+"""Migrations 0006 through 0009 preserve workflow history.
 
-A database at version 5 with data in every older table upgrades without
-losing a row, and the new tables enforce what the contracts promise: a run may
-not review its own spec, a retry keeps the rejected spec and its review, and
-unreported usage is NULL, never 0.
+A database at version 5 keeps projects, runs, tasks and legacy workflow records.
+Migration 0009 deliberately retires its SQLite code graph because Relate is now
+canonical. The specs tables still enforce independent review, retained attempts
+and unknown usage as NULL.
 """
 
 from __future__ import annotations
@@ -32,6 +32,14 @@ OLD_TABLES = (
     "agent_memory",
     "meta",
 )
+GRAPH_TABLES = {
+    "source_files",
+    "entities",
+    "edges",
+    "dependencies",
+    "data_stores",
+    "graph_state",
+}
 
 
 def connect(db: Path) -> sqlite3.Connection:
@@ -84,10 +92,16 @@ def v5_with_data(db: Path) -> None:
 def dump(db: Path) -> dict[str, list[tuple[object, ...]]]:
     conn = sqlite3.connect(db)
     try:
+        existing = {
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
         return {
-            t: conn.execute(f'SELECT * FROM "{t}" ORDER BY 1').fetchall()
-            for t in OLD_TABLES
-            if t != "meta"
+            table: conn.execute(f'SELECT * FROM "{table}" ORDER BY 1').fetchall()
+            for table in OLD_TABLES
+            if table != "meta" and table in existing
         }
     finally:
         conn.close()
@@ -105,14 +119,25 @@ def test_a_v5_database_upgrades_without_losing_data(db: Path) -> None:
     assert all(before.values()), [t for t, rows in before.items() if not rows]
     with open_store(db) as store:
         report = store.migration_report  # type: ignore[attr-defined]
-    assert (report.from_version, report.to_version, report.applied) == (5, 8, (6, 7, 8))
+    assert (report.from_version, report.to_version, report.applied) == (
+        5,
+        9,
+        (6, 7, 8, 9),
+    )
     assert report.backup == db.with_name("state.db.bak-v5")
+    assert dump(report.backup) == before
     after = dump(db)
-    # 0008 adds agent_runs.agent_started_at as the last column: unknown (NULL)
-    # for runs recorded before it; every other value is unchanged
-    assert [r[-1] for r in after["agent_runs"]] == [None] * len(before["agent_runs"])
-    after["agent_runs"] = [r[:-1] for r in after["agent_runs"]]
-    assert after == before
+    # 0008 adds agent_started_at (unknown/NULL for old runs); 0009 adds the
+    # unknown Relate graph generation as 0. Every earlier value is unchanged.
+    assert [row[-2] for row in after["agent_runs"]] == [None] * len(
+        before["agent_runs"]
+    )
+    assert [row[-1] for row in after["agent_runs"]] == [0] * len(before["agent_runs"])
+    after["agent_runs"] = [row[:-2] for row in after["agent_runs"]]
+    assert GRAPH_TABLES.isdisjoint(after)
+    assert after == {
+        table: rows for table, rows in before.items() if table not in GRAPH_TABLES
+    }
     conn = connect(db)
     try:
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []

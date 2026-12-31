@@ -1,6 +1,6 @@
 # Kiro prompts
 
-Each numbered file is one Kiro session and one pull request. They follow the revised [architecture](../ARCHITECTURE.md) and replace the open tasks of `.kiro/specs/platform-v1/tasks.md`.
+Each numbered file is one Kiro session and one pull request. They follow the revised [architecture](../ARCHITECTURE.md) and replace the archived platform task list in [`docs/archive/kiro-specs/platform-v1/`](../archive/kiro-specs/platform-v1/).
 
 ## How to use
 
@@ -33,7 +33,8 @@ The screens are designed already: [`docs/design/`](../design/README.md). Look at
 | [x] | [04 Session engine](04-session-engine.md) | commands in, events out, no UI yet | 03 |
 | [x] | [05 Terminal session](05-terminal-session.md) | `legacy-alchemy` opens an interactive session | 04 |
 | [x] | [05b What did we miss?](05b-what-did-we-miss.md) | which code no rule mentions, without a model | 04 |
-| [ ] | [09 Proof](09-proof.md) | evidence whether this beats plain Claude Code and Anthropic's modernization plugin ([prepared](../COMPARISON.md); the maintainer checks the answer keys and starts the runs) | 05b |
+| [ ] | [16 Relate graph and SQLite history](16-relate-storage.md) | Relate owns code context; SQLite owns durable questions, decisions and modernization progress | 05b |
+| [ ] | [09 Proof](09-proof.md) | evidence whether this beats plain Claude Code and Anthropic's modernization plugin ([prepared](../COMPARISON.md); the maintainer checks the answer keys and starts the runs) | 05b, 16A-B |
 | [ ] | [15 Read COBOL properly](15-cobol-reading.md) | file reads and writes (done), datasets, copybooks, the open COBOL issues | 02c |
 | [ ] | [14 Grammars and release](14-grammars-and-release.md) | installs in minutes, first PyPI release | 02c, 02d |
 | [ ] | [06 Agents in the session](06-agents-in-the-session.md) | start, watch, stop and approve agents on screen | 05 |

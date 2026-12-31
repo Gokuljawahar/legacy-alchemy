@@ -1,6 +1,6 @@
 # Tasks: legacy-alchemy-core
 
-> **Superseded.** T1 to T6 are done. T7 to T21 are replaced by `.kiro/specs/platform-v1/tasks.md`. Do not start them.
+> **Superseded.** T1 to T6 are done. T7 to T21 are replaced by [`docs/kiro/`](../../../kiro/README.md). This file is historical; do not start its tasks.
 
 Implements `requirements.md` and `design.md`. Work one task at a time, in order.
 

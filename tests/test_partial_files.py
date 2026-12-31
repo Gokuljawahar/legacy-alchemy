@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 import pytest
+import relate
 from click.testing import CliRunner
 
 from legacy_alchemy import mcp_server as m
@@ -122,9 +123,6 @@ def test_python_files_from_an_earlier_index_are_dropped_and_reported(
 ) -> None:
     """A project indexed when Python was parsed still opens; the next index
     drops those files and says so."""
-    from legacy_alchemy.store import open_store
-    from legacy_alchemy.store.models import FileInput
-
     src = tmp_path / "src"
     src.mkdir()
     (src / "a.tl").write_text("def a\n", encoding="utf-8")
@@ -132,19 +130,29 @@ def test_python_files_from_an_earlier_index_are_dropped_and_reported(
     monkeypatch.chdir(tmp_path)
     assert runner.invoke(main, ["init"]).exit_code == 0
     assert runner.invoke(main, ["index", "src"]).exit_code == 0
-    with open_store(tmp_path / ".legacy-alchemy" / "state.db") as store:
-        project = store.projects.get_by_root(str(tmp_path.resolve()))
-        assert project is not None
-        store.files.upsert(project.id, FileInput("old.py", "python", "0" * 64, 1))
-        store.commit()
+    legacy = tmp_path / ".legacy-alchemy"
+    graph_path = legacy / "code.rl"
+    conn = relate.connect(str(graph_path))
+    try:
+        conn.execute(
+            """
+            CREATE (:File {key: 'file:old.py', project_id: 1, row_id: 99,
+                path: 'old.py', language: 'python', sha256: $sha, lines: 1,
+                size_bytes: 6, parser: 'OldPythonParser', parser_version: '1',
+                parse_status: 'parsed', parse_error: '', diagnostics_json: '[]',
+                facts_json: null, parsed_at: ''})
+            """,
+            {"sha": "0" * 64},
+        )
+        conn.commit()
+    finally:
+        conn.close()
     assert runner.invoke(main, ["status"]).exit_code == 0  # still opens
     out = " ".join(runner.invoke(main, ["index", "src"]).output.split())
     assert "1 removed" in out
     assert "1 Python file(s) not indexed: not a legacy language" in out
-    with open_store(tmp_path / ".legacy-alchemy" / "state.db") as store:
-        project = store.projects.get_by_root(str(tmp_path.resolve()))
-        assert project is not None
-        assert store.files.get(project.id, "old.py") is None
+    with open_query(legacy) as graph:
+        assert "old.py" not in {file["relative_path"] for file in graph.all_files()}
 
 
 def test_a_folder_with_only_python_says_why_nothing_was_indexed(

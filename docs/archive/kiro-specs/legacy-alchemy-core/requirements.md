@@ -1,6 +1,6 @@
 # Requirements: legacy-alchemy-core
 
-Evolves the existing pipeline (see `docs/analysis/current-state.md`). Requirements use EARS wording. IDs are referenced by `design.md` and, later, `tasks.md`.
+Evolves the earlier pipeline (see `docs/analysis/pre-platform-reset.md`). Requirements use EARS wording. IDs are referenced by `design.md` and, later, `tasks.md`.
 
 ## Decisions carried over from Phase 1 review
 

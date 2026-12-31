@@ -387,7 +387,12 @@ def _blocked_by(state: SpecRunState, unit: int) -> str | None:
 
 
 def _start_run(
-    store: Store, project_id: int, role: str, contract: str, data: dict[str, Any]
+    store: Store,
+    project_id: int,
+    role: str,
+    contract: str,
+    data: dict[str, Any],
+    graph_generation: int,
 ) -> int:
     """A started run for this module and role, reusing one a crash left
     behind before it reached the checkpoint."""
@@ -395,9 +400,18 @@ def _start_run(
         if isinstance(run.input, dict) and run.input.get("module_path") == data.get(
             "module_path"
         ):
-            if run.input.get("spec_run_id") == data.get("spec_run_id"):
+            if (
+                run.input.get("spec_run_id") == data.get("spec_run_id")
+                and run.graph_generation == graph_generation
+            ):
                 return run.id
-    return store.runs.start(project_id, role, contract, data).id
+    return store.runs.start(
+        project_id,
+        role,
+        contract,
+        data,
+        graph_generation=graph_generation,
+    ).id
 
 
 def _current_wave(state: SpecRunState) -> list[int] | None:
@@ -471,7 +485,9 @@ def _dispatch(
                         p.update(status="needs_human", reason=f"missing: {exc}")
                         updates[m] = p
                         continue
-                    p["run_id"] = _start_run(store, pid, role, contract, data)
+                    p["run_id"] = _start_run(
+                        store, pid, role, contract, data, graph.generation
+                    )
                     if role == "reviewer":
                         store.specs.set_status(p["spec_id"], "in_review")
                     if left is not None:
@@ -548,7 +564,13 @@ def start_host_run(graph: QueryService, store: Store, module: str) -> AnalystInp
         graph, 1, module, unit=unit, dependency_specs=deps
     ).model_dump(mode="json")
     data.pop("run_id")
-    run = store.runs.start(graph.project_id, HOST_AGENT, ANALYST_INPUT, data)
+    run = store.runs.start(
+        graph.project_id,
+        HOST_AGENT,
+        ANALYST_INPUT,
+        data,
+        graph_generation=graph.generation,
+    )
     return AnalystInput.model_validate({**data, "run_id": run.id})
 
 

@@ -13,13 +13,15 @@ import pytest
 
 from legacy_alchemy import grammars
 from legacy_alchemy.core.model import Diagnostic, ParsedFile, Span, Unit
+from legacy_alchemy.cypher import relate_graph
+from legacy_alchemy.cypher.models import DataStoreRef
 from legacy_alchemy.graph.resolver import resolve
 from legacy_alchemy.languages import find_languages
 from legacy_alchemy.parsers.project import parse_project
 from legacy_alchemy.parsers.registry import ParserRegistry
 from legacy_alchemy.services.indexing import index_project
+from legacy_alchemy.services.query import QueryService
 from legacy_alchemy.store import Store, open_store
-from legacy_alchemy.store.models import DataStoreRef
 from tests.linelang import LineLangParser
 
 LANGUAGES = Path(__file__).parents[2] / "src" / "legacy_alchemy" / "languages"
@@ -41,34 +43,44 @@ def write(root: Path, files: dict[str, str]) -> Path:
 
 
 def snapshot(store: Store, project_id: int) -> dict[str, Any]:
-    """Everything indexing writes, in a comparable form."""
-    files = store.files.for_project(project_id)
-    entities = sorted(
-        (e.node_id, e.kind, e.parent_id is not None, e.start_line, e.end_line)
-        for f in files
-        for e in store.entities.list_for_file(f.id)
-    )
-    edges = sorted(
-        (
-            e.kind,
-            e.src_node_id,
-            e.dst_node_id or "",
-            e.dst_ref,
-            e.line,
-            e.resolution,
-            e.reason,
-            e.candidates,
-            e.op or "",
+    """Everything indexing writes to Relate, in a comparable form."""
+    query = QueryService(store, project_id)
+    try:
+        entities = sorted(
+            (
+                entity.node_id,
+                entity.kind,
+                entity.parent_id is not None,
+                entity.start_line,
+                entity.end_line,
+            )
+            for entity in query.entity_rows
         )
-        for node_id, *_ in entities
-        for e in store.edges.outgoing(project_id, node_id)
-    )
-    return {
-        "files": [(f.path, f.sha256, f.parse_status) for f in files],
-        "entities": entities,
-        "edges": edges,
-        "stores": store.data_stores.for_project(project_id),
-    }
+        edges = sorted(
+            (
+                edge.kind,
+                edge.src_node_id,
+                edge.dst_node_id or "",
+                edge.dst_ref,
+                edge.line,
+                edge.resolution,
+                edge.reason,
+                edge.candidates,
+                edge.op or "",
+            )
+            for edge in query.edge_rows
+        )
+        return {
+            "files": [
+                (file.path, file.sha256, file.parse_status)
+                for file in query.source_files
+            ],
+            "entities": entities,
+            "edges": edges,
+            "stores": list(query.data_stores),
+        }
+    finally:
+        query.close()
 
 
 @pytest.fixture
@@ -157,9 +169,11 @@ def test_only_the_changed_file_is_parsed_and_edges_follow_it(
     report = index_project(store, root)
     assert sorted(parses) == ["app/models.tl", "app/service.tl"]
     assert report.reused == ("app/__init__.tl",)
+    query = QueryService(store, pid)
     targets = [
-        e.dst_node_id
-        for e in store.edges.outgoing(pid, "app/service.tl::app.service.run")
+        edge.dst_node_id
+        for edge in query.edge_rows
+        if edge.src_node_id == "app/service.tl::app.service.run"
     ]
     assert "app/models.tl::app.models.delete" in targets
 
@@ -173,10 +187,12 @@ def test_an_unchanged_file_is_resolved_again_when_another_changes(
     write(root, {"app/models.tl": "def other\n"})
     report = index_project(store, root)
     assert "app/service.tl" in report.reused
+    query = QueryService(store, pid)
     (call,) = [
-        e
-        for e in store.edges.outgoing(pid, "app/service.tl::app.service.run")
-        if e.kind == "CALLS"
+        edge
+        for edge in query.edge_rows
+        if edge.kind == "CALLS"
+        and edge.src_node_id == "app/service.tl::app.service.run"
     ]
     assert call.resolution == "unresolved"
 
@@ -189,8 +205,11 @@ def test_a_removed_file_is_dropped_with_its_entities(
     (root / "app" / "service.tl").unlink()
     report = index_project(store, root)
     assert report.removed == ("app/service.tl",)
-    assert store.files.get(pid, "app/service.tl") is None
-    assert store.entities.get_by_node_id(pid, "app/service.tl::app.service") is None
+    query = QueryService(store, pid)
+    assert "app/service.tl" not in {file.path for file in query.source_files}
+    assert "app/service.tl::app.service" not in {
+        entity.node_id for entity in query.entity_rows
+    }
 
 
 def test_a_new_parser_version_parses_again(
@@ -234,11 +253,13 @@ def test_a_result_from_a_missing_grammar_is_not_cached(
     reg = ParserRegistry()
     reg.add(flaky)
     pid = index_project(store, root, registry=reg).project_id
-    assert store.files.get(pid, "x.fk").parse_status == "partial"  # type: ignore[union-attr]
+    query = QueryService(store, pid)
+    assert query.source_files[0].parse_status == "partial"
     flaky.available = True
     report = index_project(store, root, registry=reg)
     assert report.parsed == ("x.fk",), "parsed again once the grammar exists"
-    assert store.files.get(pid, "x.fk").parse_status == "parsed"  # type: ignore[union-attr]
+    query = QueryService(store, pid)
+    assert query.source_files[0].parse_status == "parsed"
     assert index_project(store, root, registry=reg).reused == ("x.fk",)
 
 
@@ -257,7 +278,7 @@ def test_an_error_while_writing_leaves_the_old_index(
     def boom(*args: object, **kwargs: object) -> None:
         raise RuntimeError("disk full")
 
-    monkeypatch.setattr(type(store.edges), "replace_all", boom)
+    monkeypatch.setattr(relate_graph, "prepare", boom)
     with pytest.raises(RuntimeError, match="disk full"):
         index_project(store, root)
     assert snapshot(store, pid) == before
@@ -319,7 +340,9 @@ def _scenario(tmp_path: Path) -> tuple[Path, Path, dict[str, Any], dict[str, Any
             "app/jobs.tl": "def nightly\ncall delete\n",
         },
     )
-    with open_store(tmp_path / "reference.db", backup=False) as ref:
+    reference = tmp_path / "reference"
+    reference.mkdir()
+    with open_store(reference / "state.db", backup=False) as ref:
         new = snapshot(ref, index_project(ref, root).project_id)
     assert old != new
     return db, root, old, new
@@ -361,21 +384,29 @@ def test_cobol_includes_and_accesses_reach_the_store(
     )
     write(root, {"CVACT01Y.cpy": "       01  ACCT-REC PIC X.\n"})
     pid = index_project(store, root).project_id
+    query = QueryService(store, pid)
 
-    (inc,) = store.edges.outgoing(pid, "basic.cbl::CBACT01C", "INCLUDES")[:1]
+    (inc,) = [
+        edge
+        for edge in query.edge_rows
+        if edge.kind == "INCLUDES" and edge.src_node_id == "basic.cbl::CBACT01C"
+    ][:1]
     assert (inc.dst_node_id, inc.resolution) == ("CVACT01Y.cpy::CVACT01Y", "exact")
 
-    account = store.edges.accessing(pid, DataStoreRef("table", "ACCOUNT", "PROD"))
-    assert [(e.op, e.resolution) for e in account] == [("read", "exact")]
-    via_variable = [
-        e
-        for e in store.edges.accessing(pid, DataStoreRef("file", "ACCTDAT"))
-        if e.dst_ref == "WS-FILE"
+    account = [
+        edge
+        for edge in query.edge_rows
+        if edge.dst_store == DataStoreRef("table", "ACCOUNT", "PROD")
     ]
-    assert [(e.resolution, e.reason) for e in via_variable] == [
+    assert [(edge.op, edge.resolution) for edge in account] == [("read", "exact")]
+    via_variable = [
+        edge
+        for edge in query.edge_rows
+        if edge.dst_store == DataStoreRef("file", "ACCTDAT")
+        and edge.dst_ref == "WS-FILE"
+    ]
+    assert [(edge.resolution, edge.reason) for edge in via_variable] == [
         ("heuristic", "constant-variable")
     ]
-    para = store.entities.get_by_node_id(
-        pid, "basic.cbl::CBACT01C.0000-MAIN.0000-START"
-    )
+    para = query.unit("basic.cbl::CBACT01C.0000-MAIN.0000-START")
     assert para is not None and para.kind == "paragraph"

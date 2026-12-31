@@ -19,13 +19,7 @@ from types import TracebackType
 from legacy_alchemy.store.migrate import MigrationReport, migrate
 from legacy_alchemy.store.models import StoreError
 from legacy_alchemy.store.repos import (
-    SqliteDataStores,
     SqliteDecisions,
-    SqliteDependencies,
-    SqliteEdges,
-    SqliteEntities,
-    SqliteFiles,
-    SqliteGraphState,
     SqliteMemory,
     SqliteProjects,
     SqliteRuns,
@@ -76,23 +70,24 @@ class SqliteStore:
         conn: sqlite3.Connection,
         clock: Callable[[], str] = _utc_now,
         report: MigrationReport | None = None,
+        database_path: Path | None = None,
     ) -> None:
         self._conn = conn
         self.migration_report = report
+        self._database_path = database_path
         self._depth = 0
         self._closed = False
         self.projects = SqliteProjects(conn, clock)
-        self.files = SqliteFiles(conn, clock)
-        self.entities = SqliteEntities(conn, clock)
-        self.edges = SqliteEdges(conn, clock)
-        self.data_stores = SqliteDataStores(conn, clock)
-        self.dependencies = SqliteDependencies(conn, clock)
-        self.graph_state = SqliteGraphState(conn, clock)
         self.tasks = SqliteTasks(conn, clock)
         self.runs = SqliteRuns(conn, clock)
         self.decisions = SqliteDecisions(conn, clock)
         self.specs = SqliteSpecs(conn, clock)
         self.memory = SqliteMemory(conn, clock)
+
+    @property
+    def database_path(self) -> Path | None:
+        """The state database file, or ``None`` for an in-memory store."""
+        return self._database_path
 
     @classmethod
     def open(
@@ -126,7 +121,7 @@ class SqliteStore:
         except BaseException:
             conn.close()
             raise
-        return cls(conn, clock, report)
+        return cls(conn, clock, report, db_path)
 
     # -- session ------------------------------------------------------------
 

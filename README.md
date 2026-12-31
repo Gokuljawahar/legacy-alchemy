@@ -7,9 +7,10 @@ Turn a legacy codebase into a queryable graph and source-cited, language-agnosti
 ## How it works
 
 1. Parsers extract programs, paragraphs, events, calls and data access. No model is involved.
-2. The result becomes a code graph on your machine.
-3. Your coding agent reads the graph through MCP and writes a spec for each module.
-4. Legacy Alchemy rejects any business rule that does not cite source lines that exist.
+2. The facts and relationships become a Relate graph on your machine.
+3. SQLite records agent runs, decisions, approvals and modernization progress, tied to the Relate generation used.
+4. Your coding agent reads the graph and relevant history through MCP and writes a spec for each module.
+5. Legacy Alchemy rejects any business rule that does not cite source lines that exist.
 
 There are no API keys and no telemetry. Source code is seen only by the agent you connect.
 
