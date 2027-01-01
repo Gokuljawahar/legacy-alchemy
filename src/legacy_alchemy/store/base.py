@@ -1,40 +1,27 @@
-"""Repository interfaces. A second SQL engine implements these, nothing else changes.
+"""Repository interfaces for durable workflow and modernization history.
 
-Application code depends on these protocols and on `store.models`, never on
-`sqlite3`. Writes made through a store belong to its current transaction: they
-become durable when the store is committed (leaving a `with` block commits).
+Application code depends on these protocols and on ``store.models``, never on
+``sqlite3``. Parsed legacy-code facts are owned by Relate.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
+from pathlib import Path
 from types import TracebackType
 from typing import Any, Protocol
 
 from legacy_alchemy.store.models import (
     AgentRun,
-    CachedFacts,
     CitationInput,
     CostRow,
-    Counts,
-    DataStoreRef,
     Decision,
     DecisionKind,
-    DependencyInput,
-    DependencyRow,
-    EdgeInput,
-    EdgeKind,
-    EdgeRow,
-    EntityInput,
-    EntityKind,
-    EntityRow,
-    FileInput,
     Project,
     ReviewRow,
     RuleInput,
     RunStatus,
-    SourceFile,
     SpecRow,
     SpecStatus,
     Task,
@@ -47,64 +34,6 @@ class ProjectRepo(Protocol):
     def get(self, project_id: int) -> Project | None: ...
     def get_by_root(self, root_path: str) -> Project | None: ...
     def ensure(self, name: str, root_path: str, source_root: str = "") -> Project: ...
-
-
-class FileRepo(Protocol):
-    def upsert(self, project_id: int, file: FileInput) -> SourceFile: ...
-    def get(self, project_id: int, path: str) -> SourceFile | None: ...
-    def for_project(self, project_id: int) -> list[SourceFile]: ...
-    def delete(self, project_id: int, path: str) -> bool: ...
-    def hashes(self, project_id: int) -> dict[str, str]: ...
-    def cached_facts(self, project_id: int) -> dict[str, CachedFacts]: ...
-    def partial(self, project_id: int) -> list[SourceFile]: ...
-
-
-class EntityRepo(Protocol):
-    def replace_for_file(
-        self, project_id: int, file_id: int, entities: Sequence[EntityInput]
-    ) -> None: ...
-    def get_by_node_id(self, project_id: int, node_id: str) -> EntityRow | None: ...
-    def list_for_file(self, file_id: int) -> list[EntityRow]: ...
-    def find(
-        self,
-        project_id: int,
-        text: str,
-        kinds: Sequence[EntityKind] = (),
-        limit: int = 20,
-    ) -> list[EntityRow]: ...
-    def counts(self, project_id: int) -> Counts: ...
-
-
-class EdgeRepo(Protocol):
-    def replace_all(self, project_id: int, edges: Sequence[EdgeInput]) -> None: ...
-    def outgoing(
-        self, project_id: int, node_id: str, kind: EdgeKind | None = None
-    ) -> list[EdgeRow]: ...
-    def incoming(
-        self, project_id: int, node_id: str, kind: EdgeKind | None = None
-    ) -> list[EdgeRow]: ...
-    def for_project(
-        self, project_id: int, kinds: Sequence[EdgeKind] = ()
-    ) -> list[EdgeRow]: ...
-    def accessing(self, project_id: int, store: DataStoreRef) -> list[EdgeRow]: ...
-    def unresolved(
-        self, project_id: int, reason: str | None = None
-    ) -> list[EdgeRow]: ...
-    def counts(self, project_id: int) -> Counts: ...
-
-
-class DependencyRepo(Protocol):
-    def replace_all(self, project_id: int, deps: Sequence[DependencyInput]) -> None: ...
-    def for_project(self, project_id: int) -> list[DependencyRow]: ...
-
-
-class GraphStateRepo(Protocol):
-    def generation(self, project_id: int) -> int: ...
-    def bump(self, project_id: int) -> int: ...
-
-
-class DataStoreRepo(Protocol):
-    def for_project(self, project_id: int) -> list[DataStoreRef]: ...
 
 
 class TaskRepo(Protocol):
@@ -143,6 +72,7 @@ class RunRepo(Protocol):
         task_id: int | None = None,
         persona: str | None = None,
         lens: str | None = None,
+        graph_generation: int = 0,
     ) -> AgentRun: ...
     def agent_started(self, run_id: int) -> None: ...
     def finish(
@@ -225,23 +155,12 @@ class MemoryRepo(Protocol):
 
 
 class Store(Protocol):
-    """A database session: repositories plus transaction control."""
+    """A SQLite workflow-state session with transaction control."""
 
-    # Read-only properties, so an implementation may narrow each repository type.
+    @property
+    def database_path(self) -> Path | None: ...
     @property
     def projects(self) -> ProjectRepo: ...
-    @property
-    def files(self) -> FileRepo: ...
-    @property
-    def entities(self) -> EntityRepo: ...
-    @property
-    def edges(self) -> EdgeRepo: ...
-    @property
-    def data_stores(self) -> DataStoreRepo: ...
-    @property
-    def dependencies(self) -> DependencyRepo: ...
-    @property
-    def graph_state(self) -> GraphStateRepo: ...
     @property
     def tasks(self) -> TaskRepo: ...
     @property
@@ -268,16 +187,11 @@ class Store(Protocol):
 
 
 __all__ = [
-    "DataStoreRepo",
     "DecisionRepo",
-    "SpecRepo",
-    "DependencyRepo",
-    "GraphStateRepo",
-    "EdgeRepo",
-    "EntityRepo",
-    "FileRepo",
+    "MemoryRepo",
     "ProjectRepo",
     "RunRepo",
+    "SpecRepo",
     "Store",
     "TaskRepo",
 ]

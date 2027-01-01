@@ -1,6 +1,6 @@
 # Legacy Alchemy architecture
 
-Status: **revised 2026-12-24** (session-first; decisions A10 to A14). This is the target for 1.0. Sections marked *today* or "As built" describe code that exists; everything else is to be built.
+Status: **revised 2026-12-31** (Relate code graph, SQLite work history; decisions A3 and A10 to A19). This is the target for 1.0. Sections marked *today* or "As built" describe code that exists; everything else is to be built.
 Work order: [`docs/kiro/README.md`](kiro/README.md). Milestones: [`ROADMAP.md`](ROADMAP.md).
 
 ## 1. What it is
@@ -53,10 +53,10 @@ Checked against `main` at tag `pre-architecture-reset` (2026-12-24).
 
 | Area | Today | Consequence |
 |---|---|---|
-| Facts | One model, one parser engine, resolvers for COBOL and PowerBuilder, all stored in SQLite. | **Keep.** This is the solid part. |
+| Facts | One model and one parser engine; parsers and resolvers write the complete legacy-code graph directly to Relate. | **Keep.** Relate is the source of truth for code context (A3). |
 | Python as a source language | Its own parser, resolver and import rules: about 1,200 lines. Much of the test suite uses Python files as samples, partly because CI can parse nothing else. | Remove (A15). |
 | Catalog | 19 languages listed, 2 usable. | List only what works or is being worked on (section 1). |
-| Graph | SQLite answers every product read. Relate is a copy, rebuilt on demand for Cypher. | Keep (A3). Nothing depends on Relate except `la_graph_cypher`. |
+| Graph | Relate answers every product graph read and Cypher query. SQLite stores workflow history and records which Relate generation each agent used. | Keep (A3). A missing or damaged Relate graph requires deterministic reindexing from source. |
 | Multi-agent | LangGraph runs Analyst and Reviewer agents in parallel, with resume and approval (`workflow/run.py`, `workflow/stages/specs.py`). | Works, but hard to notice: it is reached only through `run`, and shows nothing until it ends. |
 | Specs | **Two systems that do not share data.** `run` saves reviewed specs in the `specs` tables. `analyze`, `status`, `spec list` and the `la_spec_*` tools use the older `agents/` pipeline: Markdown files and the `modules` table. | After a successful `run`, `spec list` prints "No specs generated yet". Remove the older one first (section 7). |
 | "Agents" without a model | `agents/orchestrator.py` and `agents/archaeologist.py` are plain Python steps named after agents. `ask` prints checklists and calls no agent. | Remove. An agent is something a model runs (section 8). |
@@ -90,17 +90,19 @@ Checked against `main` at tag `pre-architecture-reset` (2026-12-24).
 ┌─────────────────────────────────────────────────────────────────▼──────┐
 │ services/   indexing · query · specs · estimate                         │
 ├─────────────────────────────────────────────────────────────────────────┤
-│ core/ model   parsers/   graph/resolver/   contracts/   store/ (SQLite) │
-└─────────────────────────────────────────────────────────────────────────┘
-                                         optional export: cypher/ (Relate)
+│ core/model · parsers · graph/resolver · contracts · adapters            │
+├───────────────────────────────┬─────────────────────────────────────────┤
+│ cypher/  Relate code graph    │ store/  SQLite workflow history         │
+└───────────────────────────────┴─────────────────────────────────────────┘
 ```
 
 The four parts to remember:
 
-1. **Facts.** Parsers turn code into units and edges in SQLite. No model is involved.
-2. **Workflow.** LangGraph gives modules to agents, checks their output and stops at gates.
-3. **Session engine.** Takes commands, emits events. It knows nothing about the screen.
-4. **Screens.** The terminal UI, the scripted commands and the MCP server. They hold no logic.
+1. **Facts.** Parsers turn code into units and relationships in Relate. No model is involved.
+2. **History.** SQLite records questions, runs, decisions, approvals, costs and work status, linked to the Relate generation used.
+3. **Workflow.** LangGraph gives modules to agents, checks their output and stops at gates.
+4. **Session engine.** Takes commands, emits events. It knows nothing about the screen.
+5. **Screens.** The terminal UI, the scripted commands and the MCP server. They hold no logic.
 
 ### A small kernel with plug-ins
 
@@ -145,7 +147,7 @@ Dependency rules, enforced by a test:
 - `contracts/` holds each agent's input and output models, written with Pydantic (section 12). It sits beside the adapters: it may import `core`, and `core` never imports it. Decided in task 15; earlier versions of this document put `contracts.py` in `core`, which the standard-library rule does not allow.
 - Screens, commands and MCP tools hold no logic. They call the same functions, so they cannot disagree.
 - Only `store/` contains SQL. Only `cypher/` imports `relate`. Only `workflow/` imports `langgraph`. Only `tui/` imports `textual`. Our code imports no LLM SDK or HTTP client.
-- One owner per fact. Specs, rules, reviews and costs live in the store's tables; Markdown is written from them and never read back as the truth.
+- One owner per fact. Parsed code facts live in Relate. Specs, decisions, reviews, runs and costs live in SQLite. Markdown is output and is never read back as truth.
 
 ### Target package layout
 
@@ -206,14 +208,14 @@ A heuristic edge must never be presented as fact. Partially parsed files are fla
 ## 5. Indexing pipeline
 
 ```
-scan ──► parse (parallel, per file) ──► resolve (whole project) ──► persist (one transaction) ──► mark specs stale
+scan ──► parse (parallel, per file) ──► resolve (whole project) ──► build Relate ──► atomic replace
 ```
 
 1. **Scan** walks the source root, applies `.legacyignore`, hashes files, and detects language by extension, then by content for shared extensions.
 2. **Parse** is a pure function `(path, text) → ParsedFile`. It never raises on bad input; it returns diagnostics. Unchanged hashes are skipped.
 3. **Resolve** is pure. A generic resolver handles names and scopes. Languages with their own binding rules supply a strategy: COBOL needs `COPY` and dynamic `CALL`, PowerBuilder needs ancestor lookup.
-4. **Persist** replaces the affected rows in one SQLite transaction. A crash leaves the old index or the new one, never a mixture.
-5. **Stale marking** flags specs whose source, or whose direct dependencies' specs, changed.
+4. **Persist** writes the complete next graph and parse cache to a temporary Relate file, commits it, then atomically replaces `code.rl`. A crash leaves the old complete generation or the new one.
+5. **History linkage** records the immutable Relate generation on every agent run and spec in SQLite. Source hashes still decide when a spec is stale.
 
 ### Merging the two stacks
 
@@ -228,7 +230,7 @@ scan ──► parse (parallel, per file) ──► resolve (whole project) ─�
 
 As built (tasks 5 and 6): the engine is `parsers/query_driven.py`, and `parsers/languages/catalog_languages.py` registers one parser per catalog language that has a query file. They move to `languages/` with task 12. Each file gets a `module` unit whose qualified name is its path. A capture `@variable` on the name node marks a target written as a data name (`CALL WS-PGM`). The grammar and query load when the parser is created, so `parse_file` reads only its arguments. Differences from `parsing.py`, each with its reason, are in `docs/analysis/parser-comparison.md`.
 
-As built (task 7): `graph/resolver/strategy.py` defines `ResolverStrategy`; `python.py` (T5 rules, unchanged), `cobol.py` and `powerbuilder.py` implement it, and each module's docstring lists its rules and reason codes. COBOL writes to a data item (MOVE, INITIALIZE, ACCEPT, READ INTO, STRING, UNSTRING, SET, COMPUTE, CALL USING) are `ValueBinding`s with `initial: false`, so `CALL WS-PGM` resolves only when WS-PGM has one VALUE and none of these touch it. Even then the edge is `heuristic`: a write to a group item that contains WS-PGM is not seen, because the model has no data hierarchy yet. Recording level numbers would allow `exact` for 01/77 items that nothing redefines. Copybooks are listed as `copybook` files from the catalog, so `COPY` can resolve. The store accepts `INCLUDES` edges from migration 0004 (task 8).
+As built (task 7): `graph/resolver/strategy.py` defines `ResolverStrategy`; `python.py` (T5 rules, unchanged), `cobol.py` and `powerbuilder.py` implement it, and each module's docstring lists its rules and reason codes. COBOL writes to a data item (MOVE, INITIALIZE, ACCEPT, READ INTO, STRING, UNSTRING, SET, COMPUTE, CALL USING) are `ValueBinding`s with `initial: false`, so `CALL WS-PGM` resolves only when WS-PGM has one VALUE and none of these touch it. Even then the edge is `heuristic`: a write to a group item that contains WS-PGM is not seen, because the model has no data hierarchy yet. Recording level numbers would allow `exact` for 01/77 items that nothing redefines. Copybooks are listed as `copybook` files from the catalog, so `COPY` can resolve. Relate stores `INCLUDES` as first-class relationships.
 
 ### Adding a language
 
@@ -253,36 +255,35 @@ Preprocessing (COBOL `COPY REPLACING`, fixed-format columns) keeps a line map, s
 
 ## 6. Storage
 
-**Decision (A3): SQLite is the only source of truth, and all product reads use it.** The relate database becomes an optional export used only by `la_graph_cypher`.
+**Decision (A3, corrected 2026-12-31): Relate is the source of truth for legacy-code context. SQLite is the source of truth for work history.** They have different jobs and no parsed code fact has two writable owners.
 
-The earlier design (D2, tasks T7 to T13) answered questions from relate and therefore needed a write-ahead protocol, drift detection, checksums, crash recovery and refusal logic between two databases. `store/` already holds entities and edges. Callers, callees, impact and shortest path are indexed lookups or recursive queries in SQLite. With one read path that machinery is unnecessary: if the export's generation is behind, rebuild it.
+| Information | Owner | Examples |
+|---|---|---|
+| Legacy-code knowledge | Relate (`code.rl`) | files, units, containment, calls, includes, inheritance, data access, datasets, parse diagnostics and cached parser output |
+| Work history | SQLite (`state.db`) | projects, questions, agent runs, decisions, tasks, specs, reviews, approvals, costs and pending/completed status |
+| Source and deliverables | Git/filesystem | original legacy source, modernized source, tests and reviewed Markdown specs |
+| Workflow continuation | SQLite checkpointer (`workflow.db`) | LangGraph checkpoints and call limits |
 
-As built (task 8, migration 0004): `entities.kind` is open (only `''` is refused) and has a `spelling` column; `data_stores` holds one row per (kind, schema, name) a project uses; `edges` accept `INCLUDES` and `ACCESSES`. An `ACCESSES` edge points at a data store and carries `op`; CHECK constraints keep store targets and `op` to `ACCESSES` only. `edges.replace_all` replaces the project's data stores with its edges, so no store is left that nothing uses.
+`cypher/relate_graph.py` is the only adapter that imports `relate`. It writes `File`, `Entity`, `Symbol` and `DataStore` nodes. Resolver edges with known targets are first-class `DEFINES`, `CALLS`, `INCLUDES`, `INHERITS`, `IMPORTS` and `ACCESSES` relationships with source line, resolution and reason. Unresolved references are compact metadata on their source entity because they are not real graph connections. `File`, `Symbol` and their documented properties remain available to `la_graph_cypher`; nested containment uses entity-to-entity `DEFINES`, and every symbol carries its file path. Structured product questions and arbitrary read-only Cypher use this same graph.
 
-As built (task 9): `services/indexing.py` `index_project(store, root)`. Migration 0005 adds `source_files.facts_json`, the cached `ParsedFile` of each file; a file is parsed again only when its hash or parser version changes, and a result from a parser whose grammar is not built is never cached. Resolution always covers the whole project. All writes happen in one transaction, committed last; tests kill the process just before and just after the commit. `ACCESSES` edges come from `graph/resolver/data.py`, which shares the variable rule (`strategy.variable_value`) with COBOL `CALL`. Deviation: the specs tables planned as migration 0005 (task 21) become 0006. Not persisted yet: Python module dependencies (no repository for `dependencies`). The CLI and MCP still use the old pipeline until task 10.
+`services/indexing.py` reads unchanged `ParsedFile` values from Relate, resolves the complete project and writes the next complete graph to a temporary `.rl` file. Relate commits that file before an atomic rename replaces `code.rl`. Tests terminate the process before and after the rename: the visible graph is always one complete generation. A missing or damaged graph is never reconstructed from SQLite; reads fail closed and `index` deterministically rebuilds it from source.
 
-As built (task 10): `services/query.py` answers every read from SQLite: `find_units`, `callers`, `callees`, `impact` (certain, likely, blind spots) and `path`, each with `path:start-end`, plus the questions the relate-backed `CodeGraph` answered, under the same names, so `analyze`, `ask`, the archaeologist, the spec writer and the MCP tools switched by receiving it. NetworkX does paths, components and the dependency order (a cycle is one block). A file depends on another through an internal import (the `dependencies` table, now persisted) or a resolved cross-file `CALLS` or `INCLUDES` edge, so COBOL `CALL` and `COPY` order specs too. Call results carry their `resolution`. Until task 14 removes them, the role lenses behind `ask` run Cypher, which since task 11 reads the export built from SQLite. `search` and `status` read SQLite through the module-progress class (FTS over module summaries, module progress).
+SQLite schema 9 adds `graph_generation` to `agent_runs` and `specs`. Every agent result therefore names the immutable Relate generation that supplied its context. Source and context-file hashes still provide fine-grained staleness checks. The same migration removes the obsolete SQLite graph tables after backing up the pre-migration database; product code contains no SQLite graph repository.
 
-As built (task 11): `cypher/relate_export.py` is the only module that imports `relate`. `analyze` no longer builds relate. Each committed index bumps `graph_state.generation`; `QueryService.cypher()` rebuilds `code.rl` from the SQLite index when the export is missing, unreadable or of another generation, writing a temporary file first and replacing the old one only when complete. The export keeps the schema `la_graph_cypher` documents (`File`, `Symbol`, `DEFINES`, `IMPORTS`, `CALLS`), adds `INCLUDES` between files and a `resolution` on `CALLS`, and records its generation in `(:Meta {key: 'export'})`. A test deletes the file after `analyze` and checks that every committed output is unchanged.
-
-As built (task 12): `parsing.py`, `resolver.py` and `graph/legacy.py` are deleted; `analyze` takes files, languages and parse problems from the index, and `scanner.py` keeps only `.legacyignore`, decoding and language detection. Deviation: `state.py` (per-module status, business rules, agent memory, summary search) moved unchanged into `store/progress.py` instead of being rewritten as repositories, because the LangGraph workflow and the specs tables replace it in M2 (tasks 15 and 17). All SQL is now under `store/`; the SQL guard test has no exceptions left. `tests/test_import_direction.py` enforces the layer order (core, adapters, services, agents, interfaces). Catalog languages without a query file are `experimental`; a test keeps them from being marked `validated`.
-
-Main tables: `source_files`, `entities`, `edges`, `dependencies` *(today)*; `data_stores`, `specs`, `spec_rules`, `rule_citations`, `capabilities`, `reviews`, `run_costs` *(new)*; `mod_tasks`, `task_deps`, `agent_runs`, `decisions` *(today, unused)*.
-
-As built (task 15, migration 0006): `specs` holds one row per Analyst run, keyed by module, source hash and attempt; a retry adds the next attempt, so a rejected spec and its reviews are kept. `spec_rules` and `rule_citations` hold the rules, and each citation keeps the cited file's hash, since a rule may cite any file of the module's context, such as a copybook. `reviews` records the Reviewer run, and a trigger refuses a review by the run that wrote the spec. `run_costs` stores NULL for usage a runner did not report, shown as `unknown`. `capabilities` comes with L2 specs. Nothing writes these tables before the workflow (task 17).
+This split avoids a distributed write protocol. Indexing commits project identity in SQLite first, then atomically replaces the independently rebuildable Relate graph. Workflow operations write SQLite and only read an immutable Relate generation. No operation tries to commit the same fact to both databases.
 
 What goes where in the user's project:
 
 ```
 .legacy-alchemy/
-  config.toml     commit    source root, languages, budgets
-  specs/          commit    reviewed Markdown: the product's output
-  state.db        ignore    rebuildable index, plus coordination state
-  runs.db         ignore    LangGraph checkpoints, so runs can resume
-  graph.rl        ignore    optional Cypher export
+  config.toml     commit    source root, languages and budgets
+  specs/          commit    reviewed Markdown output
+  code.rl         ignore    canonical, rebuildable legacy-code graph
+  state.db        ignore    durable workflow and modernization history
+  workflow.db     ignore    LangGraph checkpoints and call limits
 ```
 
-Specs are committed so that teams can review them in pull requests. The database keeps parsed copies and `specs import` restores them on a fresh clone. Approvals are stored in the spec's front matter for the same reason. Coordination state is local in 1.0.
+Specs are committed so teams can review them in pull requests. SQLite remains the structured record of attempts, reviews and approvals. Coordination state is local in 1.0.
 
 ## 7. Specs
 
@@ -598,7 +599,7 @@ COBOL proves the quality, because public samples exist. PowerBuilder is where th
 |---|---|---|---|
 | A1 | Coding agents do all reasoning, started by us or by the user | no keys in our code, works with several agents | quality varies by agent; validation must be strict |
 | A2 | One IR and one parser engine | the two stacks already diverge | an up-front merge with no visible feature |
-| A3 | SQLite is the source of truth, relate is an export. **Replaces D2** | removes cross-database consistency work | path queries need care to stay fast |
+| A3 | Relate is canonical for legacy-code context; SQLite is canonical for work history. **Supersedes the earlier SQLite-graph decision.** | graph traversal and Cypher belong in a graph database; workflow events and checkpoints need transactional history | two stores need stable entity ids and explicit graph generations |
 | A4 | **LangGraph runs the workflow. Replaces the custom work queue** | parallel steps, retries, checkpoints and approvals already exist and are tested | about 40 installed packages including its dependencies; tracing must be switched off |
 | A5 | Rules are structured records with ids | traceability and coverage | stricter spec format; existing specs need conversion |
 | A6 | Only a person approves, in the session or with `approve`; never an MCP tool | clear accountability | an extra step |
@@ -629,4 +630,4 @@ COBOL proves the quality, because public samples exist. PowerBuilder is where th
 | Host configuration formats change | small adapters, contract tests, `doctor` |
 | Anthropic's terms | Its documentation does not permit third-party developers to offer Claude.ai login, or to route requests through users' subscription plans; users may sign in to the unmodified Claude Code themselves. We never touch credentials, we document API keys as the way to use Claude, and **the maintainer asks Anthropic before the first release** |
 | Grammars without a licence file | The PowerBuilder and VB6 grammars declare MIT in `package.json` but include no licence text or copyright line. Ask their authors to add it before we ship compiled copies |
-| `relate-db` stalls |
+| `relate-db` stalls or changes its API | pin the supported major version, keep one adapter, test all platforms, and retain deterministic reindexing from source |

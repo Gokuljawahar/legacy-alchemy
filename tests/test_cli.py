@@ -156,8 +156,8 @@ def test_analyze_creates_state_db(tmp_path: Path) -> None:
     assert (project_root / ".legacy-alchemy" / "state.db").exists()
 
 
-def test_analyze_builds_the_index_and_cypher_builds_the_export(tmp_path: Path) -> None:
-    """Task 11: relate is only an export, made from SQLite when Cypher needs it."""
+def test_analyze_builds_the_canonical_relate_graph(tmp_path: Path) -> None:
+    """Indexing writes Relate directly; Cypher reads that same graph."""
     from legacy_alchemy import mcp_server as m
 
     project_root, src_dir = _setup_project(tmp_path)
@@ -170,7 +170,7 @@ def test_analyze_builds_the_index_and_cypher_builds_the_export(tmp_path: Path) -
         os.chdir(orig)
     legacy = project_root / ".legacy-alchemy"
     assert (legacy / "state.db").exists()
-    assert not (legacy / "code.rl").exists()
+    assert (legacy / "code.rl").exists()
     out = json.loads(
         m.la_graph_cypher(str(project_root), "MATCH (f:File) RETURN count(f) AS n")
     )

@@ -29,12 +29,13 @@ We still call no model and hold no key.
 5. Proposals. `la_propose` does nothing except return "shown to the user". The session sees the tool call, checks it against its own command table and shows it with a confirmation. Only the user's key press runs it. `/approve` and `/reject` can never be proposed.
 6. Agents are plug-ins: `resources/agents.toml` (from prompt 02d) gets the command that starts ACP mode, and the user's `config.toml` can add one. No Python per agent. Whether read-only holds is tested, not assumed, before an agent is listed.
    `/agent <name>` picks the agent and saves it in `config.toml`. `/lens <name>` adds that Markdown checklist to the next messages. `/new` starts a new conversation.
-7. Record usage per message in `run_costs` with the stage `guide`. Not reported means unknown, not zero.
+7. Durable context. Add SQLite sessions and interactions as specified in prompt 16C. Each message records its actor, Relate generation and referenced node ids. Before a message goes to the Guide, combine a bounded Relate neighborhood and source lines with relevant accepted decisions, completed work, pending work and prior interactions from SQLite. Raw old answers are history, never established truth. Do not send the whole history.
+8. Record usage per message in `run_costs` with the stage `guide`. Not reported means unknown, not zero.
 
 ## Take care
 
 - Asking must work while the workflow runs. Both use the same database, so the MCP server only reads.
-- `la_graph_cypher` rebuilds the Relate file when it is outdated. Two processes may do that at the same moment. Test it.
+- `la_graph_cypher` reads the canonical Relate file. Indexing builds a temporary generation and atomically replaces it; test concurrent readers and refuse concurrent writers.
 - Ctrl+C cancels the answer and keeps the conversation. Quitting leaves no process behind, on Windows too.
 - Clear messages for: agent not installed, not signed in, session gone, limit reached.
 - Never pass an option that trusts all tools or skips permission checks.
@@ -48,7 +49,7 @@ A stand-in ACP agent built with the same SDK. Cover: streamed text, tool lines, 
 
 ## Line budget
 
-About 300 lines.
+About 400 lines.
 
 ## Try it yourself
 

@@ -94,8 +94,8 @@ CASES: dict[str, Callable[[CliRunner, Path], str]] = {
     "mcp_cypher_symbols": lambda r, p: mcp_json(
         m.la_graph_cypher(
             str(p),
-            "MATCH (f:File)-[:DEFINES]->(s:Symbol) "
-            "RETURN f.path AS path, s.name AS name, s.kind AS kind ORDER BY path, name",
+            "MATCH (s:Symbol) "
+            "RETURN s.path AS path, s.name AS name, s.kind AS kind ORDER BY path, name",
         )
     ),
 }

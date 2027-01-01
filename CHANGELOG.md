@@ -33,11 +33,11 @@ Notable changes for users. The format follows [Keep a Changelog](https://keepach
 - `la_spec_context` returns the input `run` gives its Analyst, and `la_spec_write` takes the spec as JSON, checks it against that input and saves it as a draft that the next `run` has reviewed. Errors name the field. A module that a working `run` is on is not offered by `la_spec_next`.
 - `search` and `la_search` look through unit names, spec purposes and rule statements, as plain text.
 
-- The state database is upgraded on first open (schemas 4 to 6), so it can hold COBOL and PowerBuilder units, `COPY` includes, data access, cached parse results, and the specs, reviews and run costs the coming workflow writes. The previous file is kept as `state.db.bak-v<old version>`.
+- The SQLite state database is upgraded to schema 9 for workflow history. Agent runs and specs now record the immutable Relate graph generation that supplied their context. Obsolete SQLite graph tables and repository code are removed; the pre-migration database is kept as `state.db.bak-v<old version>`, and `index` rebuilds `code.rl` from source.
 
-- `analyze` indexes into SQLite, and `ask`, `analyze` and the MCP tools read from it. COBOL `CALL`, `PERFORM` and `COPY` and PowerBuilder calls now appear in callers, callees and `used_by`, each with its resolution (`exact`, `heuristic` or `unresolved`).
+- `index` writes parsed files, units, calls, includes, data access, diagnostics and the parse cache directly to Relate. Product graph queries and MCP tools read that same graph. SQLite stores workflow history, not legacy-code context.
 
-- `.legacy-alchemy/code.rl` is now a rebuildable export used only for Cypher queries. It is created on the first query and refreshed after each `analyze`; deleting it is safe.
+- `.legacy-alchemy/code.rl` is the canonical, local code graph. Each index builds and commits a complete temporary Relate generation, then atomically replaces it. A missing or damaged graph requires `index`; reads never reconstruct it from SQLite.
 - `ask` prints graph facts and lens checklists instead of role-agent findings. Each of the 17 roles is now a lens file with the same id, so `--role`, `--list-roles`, `--max-roles` and `--no-save` work as before. A finding's conditional concerns are now checks to read against the facts, and the "Additional context" block is replaced by "Graph facts" (file counts are of distinct files).
 - Tables in PowerBuilder embedded SQL are read with sqlglot instead of pattern matching. A statement it cannot read is reported as a warning and gives no tables.
 - New dependencies: `pydantic` (already installed with `mcp`) and `sqlglot`.

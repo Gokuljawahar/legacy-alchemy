@@ -176,23 +176,31 @@ def _peak_memory_bytes() -> int | None:
 
 def measure_one(project: Project, folder: Path, db: Path) -> dict[str, Any]:
     """Index *folder* into a fresh *db* and describe the result."""
+    from legacy_alchemy.cypher.relate_graph import graph_path
     from legacy_alchemy.services.indexing import index_project
+    from legacy_alchemy.services.query import QueryService
     from legacy_alchemy.store import open_store
 
-    for p in db.parent.glob(db.name + "*"):
-        p.unlink()
+    graph_file = graph_path(db)
+    for path in [*db.parent.glob(db.name + "*"), graph_file]:
+        path.unlink(missing_ok=True)
+    for path in graph_file.parent.glob(f"{graph_file.stem}.tmp-*{graph_file.suffix}"):
+        path.unlink(missing_ok=True)
     start = time.perf_counter()
     with open_store(db, backup=False) as store:
         report = index_project(store, folder)
         seconds = time.perf_counter() - start
-        files = store.files.for_project(report.project_id)
-        edges = store.edges.for_project(report.project_id)
-        # R2.5: a second run on unchanged files parses nothing and changes nothing
+        graph = QueryService(store, report.project_id)
+        files = list(graph.source_files)
+        edges = list(graph.edge_rows)
+        # Incremental parse cache is in Relate: a second run parses nothing and
+        # reconstructs an identical canonical graph.
         start = time.perf_counter()
         again = index_project(store, folder)
         reindex_seconds = time.perf_counter() - start
-        same = sorted(_edge_key(e) for e in store.edges.for_project(again.project_id))
-        identical = same == sorted(_edge_key(e) for e in edges)
+        graph = QueryService(store, again.project_id)
+        same = sorted(_edge_key(edge) for edge in graph.edge_rows)
+        identical = same == sorted(_edge_key(edge) for edge in edges)
     status: Counter[str] = Counter()
     lines = 0
     for f in files:
@@ -364,22 +372,20 @@ def sample(
     import random
 
     from legacy_alchemy.scanner import source_lines
+    from legacy_alchemy.services.query import QueryService
     from legacy_alchemy.store import open_store
 
     with open_store(db, backup=False) as store:
-        (pid,) = [
-            p.id for p in [store.projects.get_by_root(str(folder.resolve()))] if p
-        ]
-        units = {
-            e.node_id: e
-            for f in store.files.for_project(pid)
-            for e in store.entities.list_for_file(f.id)
-        }
+        project_row = store.projects.get_by_root(str(folder.resolve()))
+        if project_row is None:
+            raise RuntimeError(f"{folder} has not been indexed")
+        graph = QueryService(store, project_row.id)
+        units = {entity.node_id: entity for entity in graph.entity_rows}
         edges = sorted(
             (
-                e
-                for e in store.edges.for_project(pid, SAMPLE_KINDS)
-                if e.resolution != "unresolved"
+                edge
+                for edge in graph.edge_rows
+                if edge.kind in SAMPLE_KINDS and edge.resolution != "unresolved"
             ),
             key=_edge_key,
         )

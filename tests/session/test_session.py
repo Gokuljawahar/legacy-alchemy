@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import sqlite3
 import threading
 from collections.abc import Callable, Iterator
-from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
+import relate
 
 from legacy_alchemy.session.commands import COMMANDS
 from legacy_alchemy.session.engine import Session
@@ -299,9 +298,14 @@ def test_a_name_with_several_units_is_never_guessed(open_session: Open) -> None:
 def test_impact_separates_certain_from_likely(open_session: Open) -> None:
     s = open_session(FILES)
     assert "Certain" in _words(s("/impact b"))
-    with closing(sqlite3.connect(s.session.legacy_dir / "state.db")) as db:
-        db.execute("UPDATE edges SET resolution = 'heuristic'")
-        db.commit()
+    graph = relate.connect(str(s.session.legacy_dir / "code.rl"))
+    try:
+        graph.execute(
+            "MATCH (:Entity)-[r:CALLS]->(:Entity) SET r.resolution = 'heuristic'"
+        )
+        graph.commit()
+    finally:
+        graph.close()
     words = _words(s("/impact b"))
     assert "Likely" in words and "Certain" not in words and "a.tl" in words
     assert "likely" in _words(s("/callers b"))
